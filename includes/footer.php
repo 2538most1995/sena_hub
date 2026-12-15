@@ -161,7 +161,7 @@ try {
         id="supportWidget"
         data-endpoint="<?= e(BASE_URL . '/contact_submit.php') ?>"
         data-tracking-url="<?= e(buildAppUrl('services.php#request-status')) ?>"
-        style="position:fixed;right:18px;bottom:78px;z-index:2147483000;pointer-events:none;"
+        style="position:fixed;right:16px;bottom:72px;z-index:2147483000;pointer-events:none;"
     >
         <button
             type="button"
@@ -171,7 +171,7 @@ try {
             aria-haspopup="dialog"
             aria-controls="supportWidgetPanel"
             aria-expanded="false"
-            style="display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:8px 14px 8px 9px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b3d2e 0%,#14532d 48%,#1f6b45 100%);color:#fff;box-shadow:0 10px 26px rgba(11,61,46,.24);cursor:pointer;pointer-events:auto;"
+            style="display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:7px 14px 7px 8px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b3d2e 0%,#14532d 48%,#1f6b45 100%);color:#fff;box-shadow:0 8px 22px rgba(11,61,46,.24);cursor:pointer;pointer-events:auto;"
         >
             <span class="support-widget-trigger-ring"></span>
             <span class="support-widget-trigger-icon">
@@ -193,7 +193,17 @@ try {
                 <div class="support-widget-hero">
                     <span class="support-widget-kicker">Support Desk</span>
                     <h3 id="supportWidgetHeading"><?= e($contactWidgetTitle) ?></h3>
-                    <p><?= e($contactWidgetSubtitle) ?></p>
+                    <div class="support-widget-quickchips">
+                        <?php if ($phoneNumber !== ''): ?>
+                        <a href="tel:<?= e($phoneNumber) ?>"><i data-lucide="phone-call" style="width:13px;height:13px"></i> <?= e($settings['phone'] ?? $phoneNumber) ?></a>
+                        <?php endif; ?>
+                        <?php if (!empty($settings['line_id'])): ?>
+                        <span><i data-lucide="message-circle" style="width:13px;height:13px"></i> LINE: <?= e($settings['line_id']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($emailAddress !== ''): ?>
+                        <a href="mailto:<?= e($emailAddress) ?>"><i data-lucide="mail" style="width:13px;height:13px"></i> <?= e($emailAddress) ?></a>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <div class="support-widget-layout">
@@ -279,7 +289,7 @@ try {
 
                         <label class="support-widget-field">
                             <span>รายละเอียด</span>
-                            <textarea name="message" rows="6" placeholder="อธิบายคำถามหรือปัญหาที่พบ" required></textarea>
+                            <textarea name="message" rows="3" placeholder="อธิบายคำถามหรือปัญหาที่พบสั้นๆ" required></textarea>
                         </label>
 
                         <div class="support-widget-feedback" id="supportWidgetFeedback" hidden></div>
@@ -304,9 +314,9 @@ try {
         aria-haspopup="dialog"
         aria-controls="supportWidgetPanel"
         aria-expanded="false"
-        style="display:none;position:fixed;left:auto;top:auto;right:14px;bottom:14px;width:52px;height:52px;min-width:52px;min-height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b6b3a 0%,#0f7a42 55%,#167f49 100%);color:#fff;box-shadow:0 10px 26px rgba(11,107,58,.30);align-items:center;justify-content:center;cursor:pointer;z-index:2147483646;transform:translate3d(0,0,0);"
+        style="display:none;position:fixed;left:auto;top:auto;right:14px;bottom:14px;width:46px;height:46px;min-width:46px;min-height:46px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b6b3a 0%,#0f7a42 55%,#167f49 100%);color:#fff;box-shadow:0 8px 20px rgba(11,107,58,.28);align-items:center;justify-content:center;cursor:pointer;z-index:2147483646;transform:translate3d(0,0,0);"
     >
-        <i data-lucide="messages-square" style="width:22px;height:22px"></i>
+        <i data-lucide="messages-square" style="width:20px;height:20px"></i>
     </button>
 
     <script>
@@ -352,7 +362,7 @@ try {
         function syncFab() {
             var metrics = getViewportMetrics();
             var isMobile = metrics.width > 0 && metrics.width <= 768;
-            var size = 52;
+            var size = 46;
             var gap = 14;
             var fabLeft = Math.max(gap, metrics.left + metrics.width - size - gap);
             var fabTop = Math.max(gap, metrics.top + metrics.height - size - gap);

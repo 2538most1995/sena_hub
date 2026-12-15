@@ -3852,9 +3852,11 @@ function getPublicDownloadGroups(): array {
  */
 function getDocCategories() {
     return [
+        'คู่มือ/แนวทาง',
+        'คำสั่ง',
+        'หนังสือราชการ',
         'กฎหมาย',
         'หลักสูตร',
-        'คู่มือ/แนวทาง',
         'เอกสารวิชาการ',
         'ทั่วไป'
     ];

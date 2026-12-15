@@ -414,7 +414,7 @@ function initSupportWidget() {
 
         const viewport = getViewportMetrics();
         const isMobileViewport = viewport.width > 0 && viewport.width <= 768;
-        const mobileFabSize = 52;
+        const mobileFabSize = 46;
         const mobileFabGap = 14;
         const mobileFabLeft = Math.max(mobileFabGap, viewport.left + viewport.width - mobileFabSize - mobileFabGap);
         const mobileFabTop = Math.max(mobileFabGap, viewport.top + viewport.height - mobileFabSize - mobileFabGap);
@@ -423,8 +423,8 @@ function initSupportWidget() {
             ['position', 'fixed'],
             ['left', 'auto'],
             ['top', 'auto'],
-            ['right', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-right) + 14px))' : '18px'],
-            ['bottom', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-bottom) + 14px))' : '78px'],
+            ['right', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-right) + 14px))' : '16px'],
+            ['bottom', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-bottom) + 14px))' : '72px'],
             ['display', 'block'],
             ['width', 'auto'],
             ['height', 'auto'],
@@ -441,17 +441,17 @@ function initSupportWidget() {
             ['position', 'relative'],
             ['align-items', 'center'],
             ['justify-content', 'center'],
-            ['gap', isMobileViewport ? '0' : '9px'],
-            ['min-height', isMobileViewport ? '52px' : '50px'],
-            ['width', isMobileViewport ? '52px' : 'auto'],
-            ['height', isMobileViewport ? '52px' : 'auto'],
-            ['min-width', isMobileViewport ? '52px' : '0'],
-            ['padding', isMobileViewport ? '0' : '8px 14px 8px 9px'],
+            ['gap', isMobileViewport ? '0' : '8px'],
+            ['min-height', isMobileViewport ? '46px' : '46px'],
+            ['width', isMobileViewport ? '46px' : 'auto'],
+            ['height', isMobileViewport ? '46px' : 'auto'],
+            ['min-width', isMobileViewport ? '46px' : '0'],
+            ['padding', isMobileViewport ? '0' : '7px 14px 7px 8px'],
             ['border', '0'],
             ['border-radius', '999px'],
             ['background', 'linear-gradient(135deg, #0b3d2e 0%, #14532d 48%, #1f6b45 100%)'],
             ['color', '#ffffff'],
-            ['box-shadow', isMobileViewport ? '0 10px 26px rgba(11, 61, 46, 0.30)' : '0 10px 26px rgba(11, 61, 46, 0.24)'],
+            ['box-shadow', isMobileViewport ? '0 8px 20px rgba(11, 61, 46, 0.28)' : '0 8px 22px rgba(11, 61, 46, 0.24)'],
             ['cursor', 'pointer'],
             ['opacity', '1'],
             ['pointer-events', 'auto'],
@@ -473,8 +473,8 @@ function initSupportWidget() {
 
         if (triggerIcon) {
             [
-                ['width', isMobileViewport ? '52px' : '34px'],
-                ['height', isMobileViewport ? '52px' : '34px'],
+                ['width', isMobileViewport ? '46px' : '32px'],
+                ['height', isMobileViewport ? '46px' : '32px'],
                 ['border-radius', '50%'],
                 ['display', 'inline-flex'],
                 ['align-items', 'center'],
@@ -495,16 +495,16 @@ function initSupportWidget() {
                 ['top', `${mobileFabTop}px`],
                 ['right', 'auto'],
                 ['bottom', 'auto'],
-                ['width', '52px'],
-                ['height', '52px'],
-                ['min-width', '52px'],
-                ['min-height', '52px'],
+                ['width', '46px'],
+                ['height', '46px'],
+                ['min-width', '46px'],
+                ['min-height', '46px'],
                 ['border', '0'],
                 ['border-radius', '999px'],
                 ['padding', '0'],
                 ['background', 'linear-gradient(135deg, #0b6b3a 0%, #0f7a42 55%, #167f49 100%)'],
                 ['color', '#ffffff'],
-                ['box-shadow', '0 10px 26px rgba(11, 107, 58, 0.30)'],
+                ['box-shadow', '0 8px 20px rgba(11, 107, 58, 0.28)'],
                 ['align-items', 'center'],
                 ['justify-content', 'center'],
                 ['opacity', isMobileViewport ? '1' : '0'],
@@ -919,6 +919,47 @@ function initHomeAgencyBlocks() {
                     const show = target === 'all' || card.dataset.mrepType === target;
                     card.hidden = !show;
                 });
+            });
+        });
+    });
+
+    // 1b. Unified Procurement / Manuals / Orders / Official Letters Tabs
+    document.querySelectorAll('[data-proc-tabs]').forEach((bar) => {
+        const section = bar.closest('.home-procurement') || document;
+        const list = section.querySelector('[data-proc-list]');
+        const emptyBox = section.querySelector('[data-proc-empty]');
+        const emptyTitle = section.querySelector('[data-proc-empty-title]');
+        if (!list) return;
+        const rows = Array.from(list.querySelectorAll('[data-proc-bucket]'));
+        const tabs = Array.from(bar.querySelectorAll('[data-proc-tab]'));
+        const emptyLabels = {
+            procurement: 'ยังไม่มีประกาศจัดซื้อจัดจ้างที่เผยแพร่ในระบบขณะนี้',
+            manual: 'ยังไม่มีคู่มือหรือแนวทางปฏิบัติในระบบขณะนี้',
+            order: 'ยังไม่มีเอกสารคำสั่งที่เผยแพร่ในระบบขณะนี้',
+            letter: 'ยังไม่มีหนังสือราชการในระบบขณะนี้',
+            all: 'ยังไม่มีประกาศหรือเอกสารเผยแพร่ในขณะนี้',
+        };
+
+        tabs.forEach((tab) => {
+            tab.addEventListener('click', () => {
+                const target = tab.dataset.procTab || 'all';
+                tabs.forEach((t) => {
+                    const active = t === tab;
+                    t.classList.toggle('is-active', active);
+                    t.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                let visible = 0;
+                rows.forEach((row) => {
+                    const show = target === 'all' || row.dataset.procBucket === target;
+                    row.hidden = !show;
+                    if (show) visible++;
+                });
+                if (emptyBox) {
+                    emptyBox.hidden = visible > 0;
+                }
+                if (emptyTitle) {
+                    emptyTitle.textContent = emptyLabels[target] || emptyLabels.all;
+                }
             });
         });
     });

@@ -1978,6 +1978,10 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
     }
 
     if ($preset === 'downloads') {
+        // Merged into the unified homepage Notices & Documents section (#procurement) to avoid duplication.
+        if (!$adminPreview && ($page['page_type'] ?? '') === 'home') {
+            return '';
+        }
         $downloads = function_exists('getDownloads') ? getDownloads(8) : [];
         if (empty($downloads) && !$adminPreview) {
             return '';
@@ -2005,6 +2009,10 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
     }
 
     if ($preset === 'document_tabs') {
+        // Merged into the unified homepage Notices & Documents section (#procurement) to avoid duplication.
+        if (!$adminPreview && ($page['page_type'] ?? '') === 'home') {
+            return '';
+        }
         $categories = function_exists('getDocCategories') ? getDocCategories() : [];
         if (empty($categories) && !$adminPreview) {
             return '';

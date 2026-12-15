@@ -433,10 +433,27 @@ function renderHomeMonthlyReportsSection(PDO $db, int $limit = 6): string {
     return (string)ob_get_clean();
 }
 
-function renderHomeProcurementSection(PDO $db, int $limit = 6): string {
+function classifyDownloadBucket(array $dl): array {
+    $title = (string)($dl['title'] ?? '');
+    $cat = (string)($dl['doc_category'] ?? '');
+    $hay = $cat . ' ' . $title;
+
+    if (preg_match('/คำสั่ง/u', $hay)) {
+        return ['bucket' => 'order', 'label' => 'คำสั่ง', 'tone' => 'amber'];
+    }
+    if (preg_match('/คู่มือ|หลักสูตร|แนวทาง|กรอบการ|วิชาการ/u', $hay)) {
+        return ['bucket' => 'manual', 'label' => 'คู่มือ / แนวทาง', 'tone' => 'purple'];
+    }
+    if (preg_match('/หนังสือราชการ|กฎหมาย|ระเบียบ|ประกาศ/u', $hay)) {
+        return ['bucket' => 'letter', 'label' => 'หนังสือราชการ', 'tone' => 'blue'];
+    }
+    return ['bucket' => 'letter', 'label' => 'หนังสือราชการ / แบบฟอร์ม', 'tone' => 'slate'];
+}
+
+function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
     $notices = getProcurementNotices($db, $limit);
     $types = procurementNoticeTypes();
-    $rows = [];
+    $procRows = [];
     foreach ($notices as $n) {
         $url = '';
         $external = false;
@@ -446,21 +463,98 @@ function renderHomeProcurementSection(PDO $db, int $limit = 6): string {
             $url = monthlyReportSafeUrl((string)$n['external_url']);
             $external = true;
         }
-        $rows[] = [
+        $tKey = isset($types[$n['notice_type']]) ? (string)$n['notice_type'] : 'invitation';
+        $procRows[] = [
+            'bucket' => 'procurement',
+            'badge_label' => $types[$tKey]['label'],
+            'badge_tone' => $types[$tKey]['tone'],
             'title' => (string)$n['title'],
-            'notice_type' => (string)$n['notice_type'],
             'reference_no' => (string)$n['reference_no'],
             'fiscal_year' => (string)$n['fiscal_year'],
             'budget_amount' => $n['budget_amount'],
             'published_date' => (string)$n['published_date'],
+            'file_meta' => '',
             'url' => $url,
             'external' => $external,
+            'is_pdf' => $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf'),
         ];
     }
 
-    if (empty($rows)) {
-        $rows = getFallbackProcurementItems($db, $limit);
+    if (empty($procRows)) {
+        foreach (getFallbackProcurementItems($db, 4) as $fb) {
+            $tKey = isset($types[$fb['notice_type']]) ? (string)$fb['notice_type'] : 'invitation';
+            $procRows[] = [
+                'bucket' => 'procurement',
+                'badge_label' => $types[$tKey]['label'],
+                'badge_tone' => $types[$tKey]['tone'],
+                'title' => (string)$fb['title'],
+                'reference_no' => '',
+                'fiscal_year' => (string)($fb['fiscal_year'] ?? ''),
+                'budget_amount' => null,
+                'published_date' => (string)($fb['published_date'] ?? ''),
+                'file_meta' => '',
+                'url' => (string)$fb['url'],
+                'external' => !empty($fb['external']),
+                'is_pdf' => str_ends_with(strtolower(parse_url((string)$fb['url'], PHP_URL_PATH) ?? ''), '.pdf'),
+            ];
+        }
     }
+
+    // Pull active official documents (คู่มือ / คำสั่ง / หนังสือราชการ) directly from downloads
+    $docRows = [];
+    try {
+        $downloads = function_exists('getDownloads') ? getDownloads(24) : [];
+        foreach ($downloads as $dl) {
+            $url = function_exists('getDownloadUrl') ? getDownloadUrl($dl) : '';
+            $cls = classifyDownloadBucket($dl);
+            $fType = strtoupper(trim((string)($dl['file_type'] ?? 'PDF')));
+            $fSize = trim((string)($dl['file_size'] ?? ''));
+            $isLocalPdf = !empty($dl['file_path']) && str_ends_with(strtolower((string)$dl['file_path']), '.pdf')
+                && resolveStoredUploadPath((string)$dl['file_path']) !== null;
+            $previewUrl = $isLocalPdf ? BASE_URL . '/' . ltrim((string)$dl['file_path'], '/') : '';
+            $docRows[] = [
+                'bucket' => $cls['bucket'],
+                'badge_label' => $cls['label'],
+                'badge_tone' => $cls['tone'],
+                'title' => (string)($dl['title'] ?? ''),
+                'reference_no' => '',
+                'fiscal_year' => '',
+                'budget_amount' => null,
+                'published_date' => !empty($dl['created_at']) ? substr((string)$dl['created_at'], 0, 10) : '',
+                'file_meta' => $fType . ($fSize !== '' ? ' · ' . $fSize : ''),
+                'url' => $url,
+                'preview_url' => $previewUrl,
+                'external' => !empty($dl['file_url']),
+                'is_pdf' => $isLocalPdf,
+            ];
+        }
+    } catch (Throwable $e) {
+    }
+
+    $allRows = array_merge($procRows, $docRows);
+    $counts = [
+        'all' => count($allRows),
+        'procurement' => count($procRows),
+        'manual' => 0,
+        'order' => 0,
+        'letter' => 0,
+    ];
+    foreach ($docRows as $r) {
+        if (isset($counts[$r['bucket']])) {
+            $counts[$r['bucket']]++;
+        }
+    }
+
+    $tabs = [
+        'all' => ['label' => 'ทั้งหมด', 'icon' => 'layers'],
+        'procurement' => ['label' => 'จัดซื้อจัดจ้าง', 'icon' => 'file-check-2'],
+        'manual' => ['label' => 'คู่มือ / แนวทาง', 'icon' => 'book-open'],
+        'order' => ['label' => 'คำสั่ง', 'icon' => 'file-badge'],
+        'letter' => ['label' => 'หนังสือราชการ', 'icon' => 'mail-open'],
+    ];
+
+    // Show "ทั้งหมด" by default when documents exist so published คู่มือ/คำสั่ง/หนังสือราชการ are visible immediately
+    $defaultTab = $counts['all'] > 0 ? 'all' : 'procurement';
 
     ob_start();
     ?>
@@ -469,8 +563,8 @@ function renderHomeProcurementSection(PDO $db, int $limit = 6): string {
             <div class="agency-sec-title">
                 <span class="agency-sec-icon is-emerald" aria-hidden="true"><i data-lucide="file-check-2"></i></span>
                 <div>
-                    <h2 id="procurement-heading">ประกาศจัดซื้อจัดจ้าง</h2>
-                    <p>ประกาศเชิญชวน ราคากลาง ผู้ชนะการเสนอราคา แผนและสรุปผลการจัดซื้อจัดจ้าง (ITA / OIT)</p>
+                    <h2 id="procurement-heading">ประกาศจัดซื้อจัดจ้าง · คู่มือ · คำสั่ง · หนังสือราชการ</h2>
+                    <p>ศูนย์เผยแพร่ประกาศจัดซื้อจัดจ้าง คู่มือปฏิบัติงาน คำสั่ง และหนังสือราชการ (ITA / OIT)</p>
                 </div>
             </div>
             <div class="agency-sec-links">
@@ -479,80 +573,98 @@ function renderHomeProcurementSection(PDO $db, int $limit = 6): string {
                     <i data-lucide="external-link" style="width:13px;height:13px" aria-hidden="true"></i>
                 </a>
                 <a href="<?= BASE_URL ?>/procurement.php" class="agency-sec-more">
-                    <span>ดูทั้งหมด</span>
-                    <i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i>
+                    <span>จัดซื้อจัดจ้าง</span>
+                    <i data-lucide="arrow-right" style="width:14px;height:14px" aria-hidden="true"></i>
+                </a>
+                <a href="<?= BASE_URL ?>/downloads.php" class="agency-sec-more">
+                    <span>คลังเอกสาร</span>
+                    <i data-lucide="arrow-right" style="width:14px;height:14px" aria-hidden="true"></i>
                 </a>
             </div>
         </div>
 
-        <?php if (!empty($rows)): ?>
-            <div class="proc-list">
-                <?php foreach ($rows as $row):
-                    $tKey = isset($types[$row['notice_type']]) ? $row['notice_type'] : 'invitation';
-                    $tInfo = $types[$tKey];
-                    $isPdf = $row['url'] !== '' && str_ends_with(strtolower(parse_url($row['url'], PHP_URL_PATH) ?? ''), '.pdf');
-                ?>
-                <article class="proc-item">
-                    <div class="proc-item-main">
-                        <div class="proc-item-meta">
-                            <span class="proc-badge tone-<?= e($tInfo['tone']) ?>"><?= e($tInfo['label']) ?></span>
-                            <?php if (!empty($row['published_date'])): ?>
-                                <time datetime="<?= e($row['published_date']) ?>"><i data-lucide="calendar" style="width:13px;height:13px" aria-hidden="true"></i> <?= e(thaiDateShort($row['published_date'])) ?></time>
-                            <?php endif; ?>
-                            <?php if (!empty($row['reference_no'])): ?>
-                                <span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span>
-                            <?php endif; ?>
-                            <?php if (!empty($row['fiscal_year'])): ?>
-                                <span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span>
-                            <?php endif; ?>
-                            <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?>
-                                <span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span>
-                            <?php endif; ?>
-                        </div>
-                        <h3>
-                            <?php if ($row['url'] !== ''): ?>
-                                <a href="<?= e($row['url']) ?>"<?= $row['external'] || $isPdf ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
-                            <?php else: ?>
-                                <?= e($row['title']) ?>
-                            <?php endif; ?>
-                        </h3>
-                    </div>
-                    <?php if ($row['url'] !== ''): ?>
-                    <div class="proc-item-action">
-                        <?php if ($isPdf): ?>
-                            <button
-                                type="button"
-                                class="proc-doc-btn"
-                                data-media-preview
-                                data-media-title="<?= e($row['title']) ?>"
-                                data-media-embed="<?= e($row['url']) ?>"
-                                data-media-open="<?= e($row['url']) ?>"
-                                data-media-mode="doc"
-                                data-media-label="ประกาศจัดซื้อจัดจ้าง (PDF)"
-                            >
-                                <i data-lucide="file-text" style="width:14px;height:14px" aria-hidden="true"></i>
-                                <span>ดูประกาศ PDF</span>
-                            </button>
-                        <?php else: ?>
-                            <a href="<?= e($row['url']) ?>" class="proc-doc-btn"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
-                                <i data-lucide="<?= $row['external'] ? 'external-link' : 'arrow-right' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
-                                <span>ดูรายละเอียด</span>
-                            </a>
+        <div class="mrep-filter-bar proc-tabs-bar" role="tablist" aria-label="หมวดประกาศและเอกสารเผยแพร่" data-proc-tabs>
+            <?php foreach ($tabs as $tKey => $tInfo): ?>
+                <button
+                    type="button"
+                    class="mrep-filter-pill<?= $defaultTab === $tKey ? ' is-active' : '' ?>"
+                    data-proc-tab="<?= e($tKey) ?>"
+                    aria-selected="<?= $defaultTab === $tKey ? 'true' : 'false' ?>"
+                >
+                    <i data-lucide="<?= e($tInfo['icon']) ?>" style="width:13px;height:13px" aria-hidden="true"></i>
+                    <span><?= e($tInfo['label']) ?></span>
+                    <span class="proc-tab-count">(<?= (int)$counts[$tKey] ?>)</span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="proc-list" data-proc-list>
+            <?php foreach ($allRows as $row):
+                $hidden = ($defaultTab !== 'all' && $row['bucket'] !== $defaultTab);
+                $previewHref = (string)($row['preview_url'] ?? ($row['is_pdf'] ? $row['url'] : ''));
+            ?>
+            <article class="proc-item" data-proc-bucket="<?= e($row['bucket']) ?>"<?= $hidden ? ' hidden' : '' ?>>
+                <div class="proc-item-main">
+                    <div class="proc-item-meta">
+                        <span class="proc-badge tone-<?= e($row['badge_tone']) ?>"><?= e($row['badge_label']) ?></span>
+                        <?php if (!empty($row['published_date'])): ?>
+                            <time datetime="<?= e($row['published_date']) ?>"><i data-lucide="calendar" style="width:13px;height:13px" aria-hidden="true"></i> <?= e(thaiDateShort($row['published_date'])) ?></time>
+                        <?php endif; ?>
+                        <?php if (!empty($row['file_meta'])): ?>
+                            <span class="proc-ref"><?= e($row['file_meta']) ?></span>
+                        <?php endif; ?>
+                        <?php if (!empty($row['reference_no'])): ?>
+                            <span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span>
+                        <?php endif; ?>
+                        <?php if (!empty($row['fiscal_year'])): ?>
+                            <span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?>
+                            <span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span>
                         <?php endif; ?>
                     </div>
-                    <?php endif; ?>
-                </article>
-                <?php endforeach; ?>
-            </div>
-        <?php else: ?>
-            <div class="agency-empty-box">
-                <i data-lucide="file-search" style="width:22px;height:22px" aria-hidden="true"></i>
-                <div>
-                    <strong>ยังไม่มีประกาศจัดซื้อจัดจ้างที่เผยแพร่ในระบบขณะนี้</strong>
-                    <p style="margin:2px 0 0;font-size:.82rem;">สามารถติดตามประกาศจัดซื้อจัดจ้างของหน่วยงานผ่าน <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer">ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP) กรมบัญชีกลาง</a> หรือ <a href="<?= BASE_URL ?>/ita.php">ศูนย์ข้อมูล ITA/OIT</a></p>
+                    <h3>
+                        <?php if ($row['url'] !== ''): ?>
+                            <a href="<?= e($row['url']) ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
+                        <?php else: ?>
+                            <?= e($row['title']) ?>
+                        <?php endif; ?>
+                    </h3>
                 </div>
+                <?php if ($row['url'] !== ''): ?>
+                <div class="proc-item-action">
+                    <?php if ($previewHref !== ''): ?>
+                        <button
+                            type="button"
+                            class="proc-doc-btn"
+                            data-media-preview
+                            data-media-title="<?= e($row['title']) ?>"
+                            data-media-embed="<?= e($previewHref) ?>"
+                            data-media-open="<?= e($row['url']) ?>"
+                            data-media-mode="doc"
+                            data-media-label="<?= e($row['badge_label']) ?> (PDF)"
+                        >
+                            <i data-lucide="eye" style="width:14px;height:14px" aria-hidden="true"></i>
+                            <span>เปิดอ่าน</span>
+                        </button>
+                    <?php endif; ?>
+                    <a href="<?= e($row['url']) ?>" class="proc-doc-btn<?= $previewHref !== '' ? ' is-secondary' : '' ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
+                        <i data-lucide="<?= $row['external'] ? 'external-link' : 'download' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
+                        <span><?= $row['external'] ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?></span>
+                    </a>
+                </div>
+                <?php endif; ?>
+            </article>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="agency-empty-box" data-proc-empty<?= $counts[$defaultTab] > 0 ? ' hidden' : '' ?>>
+            <i data-lucide="file-search" style="width:22px;height:22px" aria-hidden="true"></i>
+            <div>
+                <strong data-proc-empty-title>ยังไม่มีรายการในหมวดนี้ขณะนี้</strong>
+                <p style="margin:2px 0 0;font-size:.82rem;">สามารถตรวจสอบประกาศเพิ่มเติมผ่าน <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer">ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP) กรมบัญชีกลาง</a> หรือ <a href="<?= BASE_URL ?>/downloads.php">คลังเอกสารทั้งหมด</a></p>
             </div>
-        <?php endif; ?>
+        </div>
     </section>
     <?php
     return (string)ob_get_clean();
