@@ -72,7 +72,7 @@ if ($page) {
         .news-template-preview main > .smc-document, .news-template-preview .preview-fallback { padding: 14px; }
     </style>
     <script defer src="<?= e(assetUrl('js/home-news-layout.js')) ?>"></script>
-    <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script defer src="<?= e(assetUrl('js/lucide.min.js')) ?>"></script>
     <script>document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());</script>
 </head>
 <body class="news-template-preview" data-preview-template="<?= e($template) ?>" data-preview-options="<?= e(http_build_query($options ?? [])) ?>">

@@ -67,7 +67,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <fieldset class="news-style-display" data-news-display-options <?= $showOptions ? '' : 'hidden disabled' ?>>
                 <legend>ตั้งค่าการแสดงผล</legend>
-                <label>จำนวนข่าวสูงสุด <input class="form-control" name="options[limit]" type="number" min="1" max="8" required value="<?= $options['limit'] ?>"></label>
+                <label>จำนวนข่าวสูงสุด <input class="form-control" name="options[limit]" type="number" min="1" max="12" required value="<?= $options['limit'] ?>"></label>
                 <label>จำนวนคอลัมน์ <input class="form-control" name="options[columns]" type="number" min="1" max="3" required value="<?= $options['columns'] ?>"></label>
                 <label>สีหลัก <input name="options[accent]" type="color" value="<?= e($options['accent']) ?>"></label>
                 <?php foreach (homeNewsMetadataLabels() as $key=>$label): ?>
@@ -81,7 +81,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <div class="news-style-choices">
                         <?php foreach ($groupTemplates as $key => $info): ?>
                             <label class="news-style-choice">
-                                <input type="radio" name="template" value="<?= e($key) ?>" data-label="<?= e($info['label']) ?>" data-display-options="<?= isset($info['classic']) ? 'false' : 'true' ?>" <?= $key === $selection ? 'checked' : '' ?>>
+                                <input type="radio" name="template" value="<?= e($key) ?>" data-label="<?= e($info['label']) ?>" data-display-options="true" <?= $key === $selection ? 'checked' : '' ?>>
                                 <span class="news-style-diagram news-style-diagram-<?= e($info['classic'] ?? $key) ?>" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                                 <span><strong><?= e($info['label']) ?></strong><small><?= e($info['description']) ?></small></span>
                             </label>

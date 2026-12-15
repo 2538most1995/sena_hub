@@ -1845,7 +1845,7 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
         $html = $sectionOpen('news-section section-padding', 'news') . '<div class="container">' . $headerHtml('ข่าวประชาสัมพันธ์');
         $seeAll = '<div class="see-all-btn fade-in"><a href="' . cmsEscape($baseUrl . '/news.php') . '">ดูข่าวทั้งหมด <i data-lucide="arrow-right" style="width:16px;height:16px"></i></a></div>';
         $afterNewsHtml = '';
-        if (!$adminPreview && ($page['page_type'] ?? '') === 'home' && function_exists('getDB')) {
+        if (!$adminPreview && $templatePreview === null && ($page['page_type'] ?? '') === 'home' && function_exists('getDB')) {
             require_once __DIR__ . '/home_agency_blocks.php';
             $afterNewsHtml = renderHomeMonthlyReportsSection(getDB(), 6) . renderHomeProcurementSection(getDB(), 6);
         }

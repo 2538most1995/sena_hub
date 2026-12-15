@@ -42,8 +42,7 @@ function normalizeHomeNewsTemplate(mixed $value, bool $preferClassic = false): s
 }
 
 function homeNewsTemplateUsesOptions(string $template): bool {
-    $info = homeNewsTemplates()[$template] ?? null;
-    return $info !== null && !isset($info['classic']);
+    return isset(homeNewsTemplates()[$template]);
 }
 
 function publishedHomeNewsTemplate(): string {
@@ -58,7 +57,7 @@ function publishedHomeNewsTemplate(): string {
 function homeNewsDisplayOptions(mixed $raw = []): array {
     $raw = is_array($raw) ? $raw : [];
     $options = [
-        'limit'=>max(1,min(8,filter_var($raw['limit'] ?? 8,FILTER_VALIDATE_INT) ?: 8)),
+        'limit'=>max(1,min(12,filter_var($raw['limit'] ?? 8,FILTER_VALIDATE_INT) ?: 8)),
         'columns'=>max(1,min(3,filter_var($raw['columns'] ?? 3,FILTER_VALIDATE_INT) ?: 3)),
         'accent'=>is_string($raw['accent'] ?? null) && preg_match('/^#[a-f0-9]{6}$/iD',$raw['accent']) ? $raw['accent'] : '#6734C6',
     ];
@@ -85,8 +84,8 @@ function homeNewsDay(mixed $value): string {
 function renderHomeNewsTemplate(string $template, array $items, ?array $options = null, int $category = 0): string {
     $info = homeNewsTemplates()[$template] ?? null;
     if ($info === null) return '';
-    if (isset($info['classic'])) return renderClassicHomeNewsTemplate($template, $info['classic'], $items);
     $options = $options === null ? publishedHomeNewsOptions() : homeNewsDisplayOptions($options);
+    if (isset($info['classic'])) return renderClassicHomeNewsTemplate($template, $info['classic'], $items, $options);
     $limit = $template === 'grid' ? min($options['limit'], 2 * $options['columns']) : $options['limit'];
     $day = $template === 'calendar' ? homeNewsDay($_GET['news_day'] ?? '') : '';
     if ($day !== '') $items = getPublishedNewsItems(getDB(), $limit, 0, $category, '', $day);
@@ -211,10 +210,12 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
     return ob_get_clean();
 }
 
-function renderClassicHomeNewsTemplate(string $key, string $template, array $items): string {
+function renderClassicHomeNewsTemplate(string $key, string $template, array $items, ?array $options = null): string {
+    $options = $options === null ? publishedHomeNewsOptions() : homeNewsDisplayOptions($options);
+    $items = array_slice($items, 0, $options['limit']);
     ob_start();
     ?>
-    <div class="home-news-layout home-news-layout-<?= e($template) ?>" data-home-news-template="<?= e($key) ?>">
+    <div class="home-news-layout home-news-layout-<?= e($template) ?>" data-home-news-template="<?= e($key) ?>" style="--news-columns:<?= (int)$options['columns'] ?>;--news-accent:<?= e($options['accent']) ?>">
         <?php if (!$items): ?>
             <p class="home-news-empty">ยังไม่มีข่าวประชาสัมพันธ์</p>
         <?php else: ?>
@@ -244,9 +245,11 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                             <?php endif; ?>
                             <div class="home-news-copy">
                                 <div class="home-news-meta">
-                                    <?php if ($date !== ''): ?><time datetime="<?= e(gmdate(DATE_ATOM, (int)$item['published_at'])) ?>"><?= e($date) ?></time><?php endif; ?>
-                                    <?php if (!empty($item['external_url'])): ?><span>Facebook <span aria-hidden="true">↗</span></span><?php endif; ?>
-                                    <?php if (!empty($item['is_pinned'])): ?><strong>ข่าวสำคัญ</strong><?php endif; ?>
+                                    <?php if ($options['date'] && $date !== ''): ?><time datetime="<?= e(gmdate(DATE_ATOM, (int)$item['published_at'])) ?>"><?= e($date) ?></time><?php endif; ?>
+                                    <?php if ($options['category'] && !empty($item['category_name'])): ?><span class="home-news-cat"><?= e($item['category_name']) ?></span><?php endif; ?>
+                                    <?php if ($options['facebook'] && (!empty($item['external_url']) || !empty($item['facebook_id']))): ?><span>Facebook <span aria-hidden="true">↗</span></span><?php endif; ?>
+                                    <?php if ($options['pin'] && !empty($item['is_pinned'])): ?><strong>ข่าวปักหมุด</strong><?php endif; ?>
+                                    <?php if ($options['views'] && isset($item['views'])): ?><span>อ่าน <?= number_format((int)$item['views']) ?> ครั้ง</span><?php endif; ?>
                                 </div>
                                 <h3><?= e($item['title']) ?></h3>
                                 <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
