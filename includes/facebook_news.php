@@ -157,7 +157,155 @@ function saveFacebookNewsPost(PDO $db, string $pageId, string $postId, ?int $cat
     }
 }
 
+function ensureFacebookNewsDeletedTable(PDO $db): void {
+    static $ready = false;
+    if ($ready) {
+        return;
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS facebook_news_deleted (
+        page_id VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        post_id VARCHAR(190) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        permalink_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+        title VARCHAR(255) NOT NULL DEFAULT '',
+        published_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (page_id, post_id),
+        KEY idx_deleted_permalink (page_id, permalink_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $ready = true;
+}
+
+function getFacebookNewsDeletedLookup(PDO $db, string $pageId): array {
+    $ids = [];
+    $hashes = [];
+    try {
+        $stmt = $db->prepare('SELECT post_id, permalink_hash FROM facebook_news_deleted WHERE page_id = ?');
+        $stmt->execute([$pageId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $ids[(string)$row['post_id']] = true;
+            if (!empty($row['permalink_hash'])) {
+                $hashes[(string)$row['permalink_hash']] = true;
+            }
+        }
+    } catch (PDOException $e) {
+        // Table not yet created; no deleted posts.
+    }
+    return ['ids' => $ids, 'hashes' => $hashes];
+}
+
+function countFacebookNewsDeletedPosts(PDO $db, string $pageId): int {
+    try {
+        $stmt = $db->prepare('SELECT COUNT(*) FROM facebook_news_deleted WHERE page_id = ?');
+        $stmt->execute([$pageId]);
+        return (int)$stmt->fetchColumn();
+    } catch (PDOException $e) {
+        return 0;
+    }
+}
+
+function listFacebookNewsDeletedPosts(PDO $db, string $pageId, int $limit = 100): array {
+    try {
+        $stmt = $db->prepare('SELECT post_id, title, published_at, deleted_at FROM facebook_news_deleted WHERE page_id = ? ORDER BY deleted_at DESC LIMIT ' . max(1, min(200, $limit)));
+        $stmt->execute([$pageId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        return [];
+    }
+}
+
+function deleteFacebookNewsPost(PDO $db, string $pageId, string $postId): array {
+    ensureFacebookNewsDeletedTable($db);
+    $db->beginTransaction();
+    try {
+        $currentPage = $db->query('SELECT page_id FROM facebook_news_feed WHERE id = 1 FOR UPDATE')->fetchColumn();
+        $post = $currentPage === $pageId ? getFacebookNewsPost($db, $pageId, $postId) : null;
+        if (!$post) {
+            throw new RuntimeException('ไม่พบโพสต์นี้ในเพจที่เชื่อมต่อ กรุณาเปิดรายการโพสต์อีกครั้ง');
+        }
+
+        $record = $db->prepare('INSERT INTO facebook_news_deleted (page_id, post_id, permalink_hash, title, published_at)
+            VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE title = VALUES(title), published_at = VALUES(published_at), deleted_at = CURRENT_TIMESTAMP');
+        $record->execute([
+            $pageId,
+            $postId,
+            (string)($post['permalink_hash'] ?? hash('sha256', (string)($post['permalink'] ?? ''))),
+            (string)($post['title'] ?? ''),
+            (int)($post['published_at'] ?? 0),
+        ]);
+
+        $db->prepare('DELETE FROM facebook_news_overrides WHERE page_id = ? AND post_id = ?')->execute([$pageId, $postId]);
+        $db->prepare('DELETE FROM facebook_news_posts WHERE page_id = ? AND post_id = ?')->execute([$pageId, $postId]);
+        $db->commit();
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
+
+    // Remove locally cached cover & miss marker so disk stays tidy.
+    $coverFile = facebookNewsCoverFile($pageId, $postId);
+    if (is_file($coverFile)) {
+        @unlink($coverFile);
+    }
+    facebookNewsCoverClearMiss($pageId, $postId);
+
+    return $post;
+}
+
+function restoreFacebookNewsDeletedPost(PDO $db, string $pageId, string $postId): bool {
+    ensureFacebookNewsDeletedTable($db);
+    $stmt = $db->prepare('DELETE FROM facebook_news_deleted WHERE page_id = ? AND post_id = ?');
+    $stmt->execute([$pageId, $postId]);
+    if ($stmt->rowCount() < 1) {
+        return false;
+    }
+
+    // Best-effort immediate re-fetch of the single post from Graph API so it reappears right away.
+    try {
+        $storedToken = (string)$db->query('SELECT access_token FROM facebook_news_feed WHERE id = 1')->fetchColumn();
+        $token = $storedToken !== '' ? facebookNewsReadToken($storedToken) : '';
+        if ($token !== '' && function_exists('curl_init') && preg_match('/\A[A-Za-z0-9_-]{1,190}\z/', $postId)) {
+            $params = [
+                'fields' => 'id,message,created_time,permalink_url,full_picture,attachments.limit(1){media{image{src}},subattachments.limit(1){media{image{src}}}}',
+            ];
+            $ch = curl_init('https://graph.facebook.com/' . FACEBOOK_NEWS_API_VERSION . '/' . rawurlencode($postId) . '?' . http_build_query($params));
+            curl_setopt_array($ch, [
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $token],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT => 8,
+            ]);
+            $body = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            unset($ch);
+            if ($status === 200 && is_string($body)) {
+                $payload = json_decode($body, true);
+                if (is_array($payload) && !isset($payload['error'])) {
+                    $normalized = normalizeFacebookNewsPosts([$payload]);
+                    if ($normalized) {
+                        storeFacebookNewsPosts($db, $pageId, $normalized);
+                        facebookNewsWarmCoversFromPosts($pageId, $normalized, 1);
+                    }
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        // Post is unblocked and will reappear on next sync even if instant fetch fails.
+    }
+    return true;
+}
+
 function storeFacebookNewsPosts(PDO $db, string $pageId, array $posts): void {
+    $deleted = getFacebookNewsDeletedLookup($db, $pageId);
+    if (!empty($deleted['ids']) || !empty($deleted['hashes'])) {
+        $posts = array_values(array_filter($posts, static function (array $post) use ($deleted): bool {
+            $pid = (string)($post['id'] ?? '');
+            $pHash = hash('sha256', (string)($post['url'] ?? ''));
+            return !isset($deleted['ids'][$pid]) && !isset($deleted['hashes'][$pHash]);
+        }));
+    }
+    if (!$posts) {
+        return;
+    }
     foreach (array_chunk($posts, FACEBOOK_NEWS_PAGE_SIZE) as $batch) {
         $values = [];
         foreach ($batch as $post) {
