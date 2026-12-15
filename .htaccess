@@ -1,6 +1,6 @@
 Options -Indexes
 DirectoryIndex index.php
 RedirectMatch 404 "(^|/)\.(?!well-known(?:/|$))"
-<FilesMatch "^(\..*|\.local-credentials\.txt|.*\.(sql|md|json|log))$">
-Require all denied
+<FilesMatch "(?i)^(\..*|\.local-credentials\.txt|database\.sql|(?:README|CHANGELOG|IMPLEMENTATION_PLAN)\.md|.*\.(?:sql|md|json|log|ini|env|bak|patch|lock))$">
+    Require all denied
 </FilesMatch>

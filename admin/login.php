@@ -1,26 +1,132 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php';
-header('Cache-Control: no-store');
-if (!empty($_SESSION['admin_id'])) { $account=require_account(); header('Location: '.(($account['role'] ?? 'admin')==='teacher'?'account.php':'index.php')); exit; }
-$error='';
-if ($_SERVER['REQUEST_METHOD']==='POST') {
- check_csrf();
- $username=mb_substr(trim((string)($_POST['username'] ?? '')),0,100);
- $key=hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '').'|'.mb_strtolower($username));
- try {
- $stmt=db()->prepare('SELECT * FROM login_attempts WHERE attempt_key=?'); $stmt->execute([$key]); $attempt=$stmt->fetch();
- if ($attempt && $attempt['failures']>=5 && $attempt['started_at']>time()-900) { $error='เข้าสู่ระบบไม่สำเร็จหลายครั้ง กรุณารอ 15 นาที'; }
- else {
- $stmt=db()->prepare('SELECT * FROM admins WHERE username=?'); $stmt->execute([$username]); $admin=$stmt->fetch();
- if ($admin && ($admin['active'] ?? 1) && in_array($admin['role'] ?? 'admin',['admin','teacher'],true) && password_verify((string)($_POST['password'] ?? ''),$admin['password_hash'])) {
- session_regenerate_id(true); $_SESSION['admin_id']=$admin['id']; $_SESSION['admin_username']=$admin['username']; $_SESSION['csrf']=bin2hex(random_bytes(32));
- $_SESSION['account_fingerprint']=hash('sha256',$admin['password_hash']);
- $stmt=db()->prepare('DELETE FROM login_attempts WHERE attempt_key=?'); $stmt->execute([$key]); header('Location: '.(($admin['role'] ?? 'admin')==='teacher'?'account.php':'index.php')); exit;
- }
- $stmt=db()->prepare('INSERT INTO login_attempts(attempt_key, failures, started_at) VALUES (?,1,?) ON DUPLICATE KEY UPDATE failures=IF(started_at < ?,1,failures+1),started_at=IF(started_at < ?,VALUES(started_at),started_at)'); $stmt->execute([$key,time(),time()-900,time()-900]);
- $error='ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
- }
- } catch(Throwable $err) { error_log((string)$err); $error='ยังเชื่อมต่อฐานข้อมูลไม่ได้ กรุณาตรวจสอบการติดตั้ง'; }
+/**
+ * Admin Login
+ */
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'logout') {
+    $csrf = $_POST['csrf_token'] ?? '';
+    if (!isLoggedIn() || !is_string($csrf) || !verifyCsrfToken($csrf)) {
+        http_response_code(403);
+        exit('เซสชันหมดอายุ กรุณาเปิดหน้าจัดการเว็บไซต์อีกครั้ง');
+    }
+    $_SESSION = [];
+    session_destroy();
+    header('Location: ' . BASE_URL . '/admin/login.php', true, 303);
+    exit;
 }
-head('เข้าสู่ระบบ', 'admin-ui login-ui'); ?>
-<main class="login-layout"><section class="login-intro"><?php brand('../'); ?><div class="login-message"><span class="login-eyebrow">สำหรับผู้ดูแลและครู</span><h2>ทุกบริการของเสนา<br>จัดการได้ในที่เดียว</h2><p>เพิ่มเว็บไซต์ จัดหมวดหมู่ และอัปเดตข้อมูล<br>ให้ทุกคนเข้าถึงบริการได้สะดวกขึ้น</p><div class="login-features"><span><?= icon('apps') ?> จัดการระบบ</span><span><?= icon('speakerphone') ?> ข่าวประชาสัมพันธ์</span><span><?= icon('link') ?> เชื่อมเมนู LINE</span></div></div><span class="login-org">ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา</span></section><section class="login-form-area"><div class="auth-card"><a class="login-back" href="../"><?= icon('arrow-left') ?> กลับสู่หน้า Hub</a><div class="auth-heading"><span class="auth-symbol"><?= icon('shield-lock') ?></span><h1>เข้าสู่ระบบ</h1><p>ยินดีต้อนรับสู่ SENA Digital Hub</p></div><?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?><form method="post"><input type="hidden" name="csrf" value="<?= e(csrf()) ?>"><label>ชื่อผู้ใช้<input name="username" required autocomplete="username" maxlength="100" placeholder="ชื่อผู้ใช้ของคุณ" value="<?= e($_POST['username'] ?? '') ?>"></label><label for="adminPassword">รหัสผ่าน</label><div class="password-field"><input id="adminPassword" name="password" type="password" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน"><button type="button" data-password-toggle="adminPassword" aria-pressed="false" aria-label="แสดงรหัสผ่าน">แสดง</button></div><button class="button wide login-submit">เข้าสู่ระบบ <?= icon('arrow-right') ?></button></form><p class="login-hint">สำหรับผู้ดูแลระบบและครู สกร.เสนา</p></div></section></main></body></html>
+
+// Already logged in
+if (isLoggedIn()) {
+    header('Location: ' . BASE_URL . (isReportTeacher() ? '/admin/reports.php' : '/admin/index.php'));
+    exit;
+}
+
+$error = '';
+$username = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    
+    $db = getDB();
+    $token = $_POST['csrf_token'] ?? null;
+    if (!is_string($token) || !verifyCsrfToken($token)) {
+        http_response_code(403);
+        $error = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+    } elseif (senaOperationsReady($db) && !senaRateAllowed($db, 'login', 40, 300)) {
+        http_response_code(429);
+        $error = 'มีการเข้าสู่ระบบหลายครั้ง กรุณารอ 5 นาทีแล้วลองอีกครั้ง';
+    } elseif ($username !== '' && mb_strlen($username) <= 50 && $password !== '' && strlen($password) <= 1024) {
+        $stmt = $db->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+        $stmt->execute([$username]);
+        $id = $stmt->fetchColumn();
+        $user = $id ? senaAccount($db, (int)$id) : null;
+        $validPassword = password_verify($password, $user['password'] ?? '$2y$10$hGGOSLwm9nNtvJPgf3PyuOrLcsOKR.MqqY4tuuoAO7zgRpWgk5OfC');
+
+        if ($user && empty($user['disabled_at']) && $validPassword) {
+            session_regenerate_id(true);
+            $_SESSION['admin_id'] = $user['id'];
+            $_SESSION['admin_username'] = $user['username'];
+            $_SESSION['admin_fullname'] = $user['fullname'];
+            $_SESSION['admin_role'] = $user['role'];
+            $_SESSION['sena_session_stamp'] = senaSessionStamp($user);
+            unset($_SESSION['csrf_token']);
+            header('Location: ' . BASE_URL . (isReportTeacher() ? '/admin/reports.php' : '/admin/index.php'));
+            exit;
+        } else {
+            $error = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+        }
+    } else {
+        $error = 'กรุณากรอกข้อมูลให้ครบ';
+    }
+}
+$site = getSettings(['site_name', 'site_logo']);
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เข้าสู่ระบบ | จัดการเว็บไซต์</title>
+    <link rel="stylesheet" href="<?= e(assetUrl('admin/css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(assetUrl('admin/css/workspace.css')) ?>">
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body class="admin-login">
+    <main class="login-page">
+        <div class="login-card">
+            <div class="workspace-login-brand">
+                <span class="workspace-brand-mark" aria-hidden="true">
+                    <?php if (!empty($site['site_logo'])): ?>
+                        <img src="<?= e(BASE_URL . '/' . ltrim($site['site_logo'], '/')) ?>" alt="" width="44" height="44">
+                    <?php else: ?>สกร<?php endif; ?>
+                </span>
+                <h1>เข้าสู่ระบบจัดการเว็บไซต์</h1>
+                <p><?= e($site['site_name'] ?? 'สกร.อำเภอเสนา') ?></p>
+            </div>
+            
+            <?php if ($error): ?>
+            <div class="alert alert-danger" role="alert">
+                <i data-lucide="alert-circle" style="width:18px;height:18px;flex-shrink:0"></i>
+                <?= e($error) ?>
+            </div>
+            <?php endif; ?>
+            
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                <div class="form-group">
+                    <label for="username">ชื่อผู้ใช้</label>
+                    <input type="text" id="username" name="username" class="form-control" value="<?= e($username) ?>" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">รหัสผ่าน</label>
+                    <div class="workspace-password">
+                        <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
+                        <button type="button" class="btn btn-outline" id="showLoginPassword" aria-controls="password" aria-label="แสดงรหัสผ่าน" aria-pressed="false" hidden>แสดง</button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i data-lucide="log-in" style="width:18px;height:18px"></i>
+                    เข้าสู่ระบบ
+                </button>
+            </form>
+            
+            <a href="<?= BASE_URL ?>/" class="workspace-login-back"><i data-lucide="arrow-left" aria-hidden="true"></i> กลับหน้าเว็บไซต์</a>
+        </div>
+    </main>
+    <script>
+        const showPassword = document.getElementById('showLoginPassword');
+        const loginPassword = document.getElementById('password');
+        showPassword.hidden = false;
+        showPassword.addEventListener('click', () => {
+            const show = loginPassword.type === 'password';
+            loginPassword.type = show ? 'text' : 'password';
+            showPassword.setAttribute('aria-pressed', String(show));
+            showPassword.textContent = show ? 'ซ่อน' : 'แสดง';
+        });
+        window.lucide?.createIcons();
+    </script>
+</body>
+</html>

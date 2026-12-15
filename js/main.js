@@ -1,0 +1,1179 @@
+// =====================================================
+// Main JavaScript - เว็บประชาสัมพันธ์ สกร.อำเภอเสนา
+// =====================================================
+
+document.addEventListener('DOMContentLoaded', function() {
+    window.lucide?.createIcons();
+    initNavbar();
+    initHeroSlider();
+    document.querySelectorAll('[data-facebook-image]').forEach(image => {
+        image.addEventListener('error', () => { image.hidden = true; });
+        if (image.complete && !image.naturalWidth) image.hidden = true;
+    });
+    initScrollAnimations();
+    initCounters();
+    initBackToTop();
+    initSiteTools();
+    initSupportWidget();
+    initMobileMenu();
+    initDropdownMenus();
+    initPopulationFilters();
+    initImageLightbox();
+    initFirstVisitPopup();
+    initShareActions();
+    initHomepageMediaEmbeds();
+
+    const refreshUrl = document.body.dataset.facebookRefresh;
+    if (refreshUrl) {
+        fetch(refreshUrl, {
+            method: 'POST',
+            credentials: 'omit',
+            keepalive: true,
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        }).catch(() => {});
+    }
+});
+
+// ─── Navbar scroll effect ───
+function initNavbar() {
+    const navbar = document.querySelector('.navbar');
+    if (!navbar) return;
+    
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 50) {
+            navbar.classList.add('scrolled');
+        } else {
+            navbar.classList.remove('scrolled');
+        }
+    });
+}
+
+// ─── Site Tools / Accessibility Settings ───
+function initSiteTools() {
+    const settingsToggle = document.getElementById('siteSettingsToggle');
+    const settingsPanel = document.getElementById('siteSettingsPanel');
+    const settingsWrap = settingsToggle ? settingsToggle.closest('.site-settings-wrap') : null;
+    const root = document.documentElement;
+    const storagePrefix = 'sena-navbar-settings:';
+    const fontScaleKey = 'readingScale';
+    const minScale = 0.9;
+    const maxScale = 1.25;
+    const step = 0.1;
+
+    if (!settingsToggle || !settingsPanel || !settingsWrap) return;
+
+    const setPanelOpen = (open) => {
+        if (!settingsToggle || !settingsPanel) return;
+        settingsPanel.classList.toggle('open', open);
+        settingsPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+        settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        settingsPanel.inert = !open;
+    };
+
+    const getSaved = (key, fallback) => {
+        try {
+            return localStorage.getItem(storagePrefix + key) || fallback;
+        } catch (error) {
+            return fallback;
+        }
+    };
+
+    const saveValue = (key, value) => {
+        try {
+            localStorage.setItem(storagePrefix + key, String(value));
+        } catch (error) {}
+    };
+
+    const applyFontScale = (scale) => {
+        const normalized = Math.max(minScale, Math.min(maxScale, Number(scale) || 1));
+        root.style.setProperty('--site-font-scale', normalized.toFixed(2));
+        saveValue(fontScaleKey, normalized.toFixed(2));
+    };
+
+    const applyTheme = (mode) => {
+        const normalized = ['normal', 'bw', 'yellow'].includes(mode) ? mode : 'normal';
+        document.body.classList.remove('site-theme-bw', 'site-theme-yellow');
+        if (normalized !== 'normal') {
+            document.body.classList.add(`site-theme-${normalized}`);
+        }
+
+        settingsPanel.querySelectorAll('[data-theme-mode]').forEach((button) => {
+            button.classList.toggle('active', button.dataset.themeMode === normalized);
+        });
+
+        saveValue('theme', normalized);
+    };
+
+    const applyLanguage = (lang) => {
+        const normalized = lang === 'en' ? 'en' : 'th';
+        root.lang = normalized;
+
+        settingsPanel.querySelectorAll('[data-site-lang]').forEach((button) => {
+            button.classList.toggle('active', button.dataset.siteLang === normalized);
+        });
+
+        saveValue('language', normalized);
+    };
+
+    applyFontScale(getSaved(fontScaleKey, '1'));
+    applyTheme(getSaved('theme', 'normal'));
+    applyLanguage(getSaved('language', 'th'));
+    setPanelOpen(false);
+
+    settingsToggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setPanelOpen(!settingsPanel.classList.contains('open'));
+    });
+
+    settingsPanel.addEventListener('click', (event) => {
+        event.stopPropagation();
+    });
+
+    settingsPanel.querySelectorAll('[data-font-action]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const current = parseFloat(getComputedStyle(root).getPropertyValue('--site-font-scale')) || 1;
+            if (button.dataset.fontAction === 'decrease') {
+                applyFontScale(current - step);
+            } else if (button.dataset.fontAction === 'increase') {
+                applyFontScale(current + step);
+            } else {
+                applyFontScale(1);
+            }
+        });
+    });
+
+    settingsPanel.querySelectorAll('[data-theme-mode]').forEach((button) => {
+        button.addEventListener('click', () => applyTheme(button.dataset.themeMode));
+    });
+
+    settingsPanel.querySelectorAll('[data-site-lang]').forEach((button) => {
+        button.addEventListener('click', () => applyLanguage(button.dataset.siteLang));
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!settingsWrap.contains(event.target)) {
+            setPanelOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && settingsPanel.classList.contains('open')) {
+            setPanelOpen(false);
+            settingsToggle.focus();
+        }
+    });
+}
+
+// ─── Hero Slider ───
+function initHeroSlider() {
+    const banner = document.querySelector('.home-banner');
+    if (!banner) return;
+
+    const slider = banner.querySelector('.hero-slider');
+    const slides = Array.from(slider.querySelectorAll('.hero-slide'));
+    if (slides.length < 2) return;
+
+    const playback = banner.querySelector('.hero-playback');
+    const count = banner.querySelector('[data-slide-count]');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const duration = Number(slider.dataset.slideDuration) * 1000 || 5000;
+    let current = 0;
+    let timer;
+    let hovering = false;
+    let playing = Boolean(playback) && !reducedMotion.matches;
+
+    const move = step => {
+        current = (current + step + slides.length) % slides.length;
+        slides.forEach((slide, index) => {
+            const active = index === current;
+            slide.classList.toggle('active', active);
+            slide.setAttribute('aria-hidden', String(!active));
+            slide.inert = !active;
+        });
+        count.textContent = `${current + 1} / ${slides.length}`;
+    };
+
+    const updatePlayback = () => {
+        playback?.setAttribute('aria-pressed', String(playing));
+        clearInterval(timer);
+        if (playing && !hovering && !document.hidden) {
+            timer = setInterval(() => move(1), duration);
+        }
+    };
+
+    const manualMove = step => {
+        move(step);
+        updatePlayback();
+    };
+    banner.querySelector('.hero-arrow-prev').addEventListener('click', () => manualMove(-1));
+    banner.querySelector('.hero-arrow-next').addEventListener('click', () => manualMove(1));
+    playback?.addEventListener('click', () => {
+        playing = !playing;
+        updatePlayback();
+    });
+    banner.addEventListener('mouseenter', () => { hovering = true; updatePlayback(); });
+    banner.addEventListener('mouseleave', () => { hovering = false; updatePlayback(); });
+    slider.addEventListener('focusin', () => { playing = false; updatePlayback(); });
+    document.addEventListener('visibilitychange', updatePlayback);
+    reducedMotion.addEventListener('change', event => {
+        if (event.matches) { playing = false; updatePlayback(); }
+    });
+    updatePlayback();
+}
+
+// ─── Responsive media embeds ───
+function initHomepageMediaEmbeds() {
+    const cards = document.querySelectorAll('.homepage-embed-card, .cms-video-item');
+    if (!cards.length) return;
+
+    cards.forEach((card) => {
+        const frame = card.querySelector('.homepage-embed-box, .cms-video-frame');
+        const iframe = card.querySelector('iframe');
+        if (!frame || !iframe) return;
+
+        const src = String(iframe.getAttribute('src') || '').toLowerCase();
+        const title = String(iframe.getAttribute('title') || card.textContent || '').toLowerCase();
+        const width = parseFloat(iframe.getAttribute('width') || '0');
+        const height = parseFloat(iframe.getAttribute('height') || '0');
+        const styles = window.getComputedStyle(card);
+        const layoutHeight = parseFloat(styles.getPropertyValue('--item-height') || styles.getPropertyValue('--cms-video-height') || '0');
+        const renderedWidth = card.getBoundingClientRect().width || 0;
+        const looksTall = (width > 0 && height > width * 1.18)
+            || (layoutHeight > 0 && renderedWidth > 0 && layoutHeight > renderedWidth * 1.12);
+        const isVertical = src.includes('/shorts/')
+            || src.includes('youtube.com/shorts')
+            || src.includes('tiktok.com')
+            || title.includes('short')
+            || looksTall;
+
+        card.classList.toggle('is-vertical-video', isVertical);
+        frame.classList.toggle('is-vertical-video', isVertical);
+        frame.classList.add('is-responsive-media');
+    });
+}
+
+// ─── Scroll Animations (Intersection Observer) ───
+function initScrollAnimations() {
+    const elements = document.querySelectorAll('.fade-in, .fade-in-left, .fade-in-right');
+    if (elements.length === 0) return;
+    
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry, index) => {
+            if (entry.isIntersecting) {
+                setTimeout(() => {
+                    entry.target.classList.add('visible');
+                }, index * 100);
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+    
+    elements.forEach(el => observer.observe(el));
+}
+
+// ─── Animated Counters ───
+function initCounters() {
+    const counters = document.querySelectorAll('.stat-number[data-count]');
+    if (counters.length === 0) return;
+    
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                animateCounter(entry.target);
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.5 });
+    
+    counters.forEach(counter => observer.observe(counter));
+}
+
+function animateCounter(element) {
+    const rawTarget = String(element.getAttribute('data-count') || '').replace(/,/g, '').trim();
+    const target = Number(rawTarget);
+    if (!Number.isFinite(target)) return;
+
+    const normalizedTarget = Math.max(0, Math.round(target));
+    if (normalizedTarget === 0) {
+        element.textContent = '0';
+        return;
+    }
+
+    const duration = 1400;
+    const step = Math.max(1, Math.ceil(normalizedTarget / (duration / 16)));
+    let current = 0;
+    
+    function update() {
+        current += step;
+        if (current >= normalizedTarget) {
+            element.textContent = normalizedTarget.toLocaleString();
+            return;
+        }
+        element.textContent = current.toLocaleString();
+        requestAnimationFrame(update);
+    }
+    
+    update();
+}
+
+// ─── Back to Top ───
+function initBackToTop() {
+    const btn = document.querySelector('.back-to-top');
+    if (!btn) return;
+    
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 400) {
+            btn.classList.add('visible');
+        } else {
+            btn.classList.remove('visible');
+        }
+    });
+    
+    btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+}
+
+// ─── Floating Support Widget ───
+function initSupportWidget() {
+    const widget = document.getElementById('supportWidget');
+    const trigger = document.getElementById('supportWidgetTrigger');
+    const mobileFab = document.getElementById('supportWidgetMobileFab');
+    const panel = document.getElementById('supportWidgetPanel');
+    const closeButton = document.getElementById('supportWidgetClose');
+    const form = document.getElementById('supportWidgetForm');
+    const feedback = document.getElementById('supportWidgetFeedback');
+    const submitButton = document.getElementById('supportWidgetSubmit');
+
+    if (!widget || !trigger || !panel || !form || !submitButton) return;
+
+    const endpoint = String(widget.dataset.endpoint || '').trim();
+    const pageUrlInput = form.querySelector('input[name="page_url"]');
+    const triggerText = trigger.querySelector('.support-widget-trigger-text');
+    const triggerIcon = trigger.querySelector('.support-widget-trigger-icon');
+    const triggerRing = trigger.querySelector('.support-widget-trigger-ring');
+
+    if (pageUrlInput && !pageUrlInput.value) {
+        pageUrlInput.value = window.location.href;
+    }
+
+    const setFeedback = (message, type) => {
+        if (!feedback) return;
+        feedback.hidden = !message;
+        feedback.textContent = message || '';
+        feedback.className = 'support-widget-feedback';
+        if (type) {
+            feedback.classList.add(type);
+        }
+    };
+
+    const getViewportMetrics = () => {
+        const viewport = window.visualViewport;
+        const fallbackWidth = document.documentElement?.clientWidth || window.innerWidth || 0;
+        const fallbackHeight = window.innerHeight || document.documentElement?.clientHeight || 0;
+
+        if (viewport && viewport.width && viewport.height) {
+            return {
+                width: Math.max(0, Math.round(viewport.width)),
+                height: Math.max(0, Math.round(viewport.height)),
+                left: Math.max(0, Math.round(viewport.offsetLeft || 0)),
+                top: Math.max(0, Math.round(viewport.offsetTop || 0)),
+            };
+        }
+
+        return {
+            width: Math.max(0, Math.round(fallbackWidth)),
+            height: Math.max(0, Math.round(fallbackHeight)),
+            left: 0,
+            top: 0,
+        };
+    };
+
+    const syncSupportWidgetLayout = () => {
+        if (widget.parentElement !== document.body) {
+            document.body.appendChild(widget);
+        }
+
+        if (mobileFab && mobileFab.parentElement !== document.body) {
+            document.body.appendChild(mobileFab);
+        }
+
+        const viewport = getViewportMetrics();
+        const isMobileViewport = viewport.width > 0 && viewport.width <= 768;
+        const mobileFabSize = 62;
+        const mobileFabGap = 14;
+        const mobileFabLeft = Math.max(mobileFabGap, viewport.left + viewport.width - mobileFabSize - mobileFabGap);
+        const mobileFabTop = Math.max(mobileFabGap, viewport.top + viewport.height - mobileFabSize - mobileFabGap);
+
+        [
+            ['position', 'fixed'],
+            ['left', 'auto'],
+            ['top', 'auto'],
+            ['right', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-right) + 14px))' : 'clamp(16px, 2vw, 24px)'],
+            ['bottom', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-bottom) + 14px))' : 'clamp(88px, 8vw, 96px)'],
+            ['display', 'block'],
+            ['width', 'auto'],
+            ['height', 'auto'],
+            ['overflow', 'visible'],
+            ['opacity', '1'],
+            ['pointer-events', 'none'],
+            ['z-index', '2147483000'],
+        ].forEach(([property, value]) => {
+            widget.style.setProperty(property, value, 'important');
+        });
+
+        [
+            ['display', 'inline-flex'],
+            ['position', 'relative'],
+            ['align-items', 'center'],
+            ['justify-content', 'center'],
+            ['gap', isMobileViewport ? '0' : '12px'],
+            ['min-height', isMobileViewport ? '62px' : '68px'],
+            ['width', isMobileViewport ? '62px' : 'auto'],
+            ['height', isMobileViewport ? '62px' : 'auto'],
+            ['min-width', isMobileViewport ? '62px' : '0'],
+            ['padding', isMobileViewport ? '0' : '12px 18px 12px 12px'],
+            ['border', '0'],
+            ['border-radius', isMobileViewport ? '999px' : '999px'],
+            ['background', 'linear-gradient(135deg, #0b3d2e 0%, #14532d 48%, #1f6b45 100%)'],
+            ['color', '#ffffff'],
+            ['box-shadow', isMobileViewport ? '0 14px 34px rgba(11, 61, 46, 0.34)' : '0 18px 38px rgba(11, 61, 46, 0.28)'],
+            ['cursor', 'pointer'],
+            ['opacity', '1'],
+            ['pointer-events', 'auto'],
+            ['touch-action', 'manipulation'],
+            ['z-index', '2147483001'],
+        ].forEach(([property, value]) => {
+            trigger.style.setProperty(property, isMobileViewport ? (property === 'display' ? 'none' : value) : value, 'important');
+        });
+
+        trigger.hidden = false;
+
+        if (triggerText) {
+            triggerText.style.setProperty('display', isMobileViewport ? 'none' : 'flex', 'important');
+        }
+
+        if (triggerRing) {
+            triggerRing.style.setProperty('display', isMobileViewport ? 'none' : 'block', 'important');
+        }
+
+        if (triggerIcon) {
+            [
+                ['width', isMobileViewport ? '62px' : '44px'],
+                ['height', isMobileViewport ? '62px' : '44px'],
+                ['border-radius', '50%'],
+                ['display', 'inline-flex'],
+                ['align-items', 'center'],
+                ['justify-content', 'center'],
+                ['background', isMobileViewport ? 'transparent' : 'rgba(255,255,255,0.16)'],
+                ['backdrop-filter', isMobileViewport ? 'none' : 'blur(8px)'],
+                ['flex-shrink', '0'],
+            ].forEach(([property, value]) => {
+                triggerIcon.style.setProperty(property, value, 'important');
+            });
+        }
+
+        if (mobileFab) {
+            [
+                ['display', isMobileViewport ? 'inline-flex' : 'none'],
+                ['position', 'fixed'],
+                ['left', `${mobileFabLeft}px`],
+                ['top', `${mobileFabTop}px`],
+                ['right', 'auto'],
+                ['bottom', 'auto'],
+                ['width', '62px'],
+                ['height', '62px'],
+                ['min-width', '62px'],
+                ['min-height', '62px'],
+                ['border', '0'],
+                ['border-radius', '999px'],
+                ['padding', '0'],
+                ['background', 'linear-gradient(135deg, #0b6b3a 0%, #0f7a42 55%, #167f49 100%)'],
+                ['color', '#ffffff'],
+                ['box-shadow', '0 16px 36px rgba(11, 107, 58, 0.34)'],
+                ['align-items', 'center'],
+                ['justify-content', 'center'],
+                ['opacity', isMobileViewport ? '1' : '0'],
+                ['pointer-events', isMobileViewport ? 'auto' : 'none'],
+                ['cursor', 'pointer'],
+                ['transform', 'translate3d(0,0,0)'],
+                ['z-index', '2147483646'],
+            ].forEach(([property, value]) => {
+                mobileFab.style.setProperty(property, value, 'important');
+            });
+        }
+
+        widget.style.zIndex = '2147483000';
+        if (isMobileViewport) {
+            panel.style.setProperty('inset', 'auto', 'important');
+            panel.style.setProperty('left', `${viewport.left}px`, 'important');
+            panel.style.setProperty('top', `${viewport.top}px`, 'important');
+            panel.style.setProperty('width', `${viewport.width}px`, 'important');
+            panel.style.setProperty('height', `${viewport.height}px`, 'important');
+        } else {
+            panel.style.setProperty('inset', '0', 'important');
+            panel.style.setProperty('left', 'auto', 'important');
+            panel.style.setProperty('top', 'auto', 'important');
+            panel.style.setProperty('width', 'auto', 'important');
+            panel.style.setProperty('height', 'auto', 'important');
+        }
+        panel.style.zIndex = '2147483647';
+    };
+
+    const openPanel = () => {
+        panel.classList.add('open');
+        panel.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('support-widget-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        if (mobileFab) {
+            mobileFab.setAttribute('aria-expanded', 'true');
+        }
+        window.setTimeout(() => {
+            const firstInput = form.querySelector('input[name="name"]');
+            if (firstInput) {
+                firstInput.focus();
+            }
+        }, 120);
+    };
+
+    const closePanel = () => {
+        panel.classList.remove('open');
+        panel.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('support-widget-open');
+        trigger.setAttribute('aria-expanded', 'false');
+        if (mobileFab) {
+            mobileFab.setAttribute('aria-expanded', 'false');
+        }
+    };
+
+    const handleTriggerActivate = (event) => {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        openPanel();
+    };
+
+    trigger.addEventListener('click', handleTriggerActivate);
+    trigger.addEventListener('touchend', handleTriggerActivate, { passive: false });
+    if (mobileFab && !mobileFab.dataset.mainBound) {
+        mobileFab.addEventListener('click', handleTriggerActivate);
+        mobileFab.addEventListener('touchend', handleTriggerActivate, { passive: false });
+        mobileFab.dataset.mainBound = '1';
+    }
+
+    syncSupportWidgetLayout();
+    window.requestAnimationFrame(syncSupportWidgetLayout);
+    window.setTimeout(syncSupportWidgetLayout, 150);
+    window.setTimeout(syncSupportWidgetLayout, 500);
+    window.addEventListener('resize', syncSupportWidgetLayout);
+    window.addEventListener('orientationchange', syncSupportWidgetLayout);
+    window.addEventListener('pageshow', syncSupportWidgetLayout);
+    window.addEventListener('load', syncSupportWidgetLayout);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncSupportWidgetLayout);
+    }
+
+    if (closeButton) {
+        closeButton.addEventListener('click', closePanel);
+    }
+
+    panel.addEventListener('click', (event) => {
+        if (event.target.matches('[data-support-close="true"]')) {
+            closePanel();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && panel.classList.contains('open')) {
+            closePanel();
+        }
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setFeedback('', '');
+
+        const formData = new FormData(form);
+        const name = String(formData.get('name') || '').trim();
+        const subject = String(formData.get('subject') || '').trim();
+        const message = String(formData.get('message') || '').trim();
+
+        if (!name || !subject || !message) {
+            setFeedback('กรุณากรอกชื่อ หัวข้อ และรายละเอียดให้ครบก่อนส่ง', 'error');
+            return;
+        }
+
+        if (!endpoint) {
+            setFeedback('ไม่พบปลายทางสำหรับส่งข้อมูล กรุณาติดต่อผู้ดูแลระบบ', 'error');
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.classList.add('is-loading');
+
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'ไม่สามารถส่งข้อความได้ในขณะนี้');
+            }
+
+            form.reset();
+            const defaultType = form.querySelector('input[name="contact_type"][value="admin"]');
+            if (defaultType) {
+                defaultType.checked = true;
+            }
+            if (pageUrlInput) {
+                pageUrlInput.value = window.location.href;
+            }
+            setFeedback(data.message || 'ส่งข้อความเรียบร้อยแล้ว', 'success');
+            if (data.tracking_code && feedback) {
+                const code = document.createElement('p');
+                code.textContent = 'เก็บรหัสติดตามคำร้อง ' + data.tracking_code;
+                const link = document.createElement('a');
+                link.href = widget.dataset.trackingUrl;
+                link.textContent = 'ติดตามสถานะ';
+                feedback.append(code, link);
+            }
+        } catch (error) {
+            setFeedback(error.message || 'เกิดข้อผิดพลาดในการส่งข้อมูล', 'error');
+        } finally {
+            submitButton.disabled = false;
+            submitButton.classList.remove('is-loading');
+        }
+    });
+}
+
+// ─── Mobile Menu ───
+function initMobileMenu() {
+    const toggle = document.querySelector('.nav-toggle');
+    const menu = document.getElementById('navMobileMenu');
+    if (!toggle || !menu) return;
+
+    const setOpen = open => {
+        menu.classList.toggle('open', open);
+        toggle.classList.toggle('active', open);
+        menu.setAttribute('aria-hidden', String(!open));
+        toggle.setAttribute('aria-expanded', String(open));
+        menu.inert = !open;
+    };
+    setOpen(false);
+    toggle.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+    menu.addEventListener('click', event => {
+        if (event.target.closest('a')) setOpen(false);
+    });
+    document.getElementById('siteSettingsToggle')?.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && menu.classList.contains('open')) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+}
+
+// ─── Image Lazy Loading Fallback ───
+if ('loading' in HTMLImageElement.prototype) {
+    // Native lazy loading supported
+} else {
+    // Fallback for older browsers
+    const lazyImages = document.querySelectorAll('img[loading="lazy"]');
+    const imageObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const img = entry.target;
+                img.src = img.dataset.src || img.src;
+                imageObserver.unobserve(img);
+            }
+        });
+    });
+    lazyImages.forEach(img => imageObserver.observe(img));
+}
+
+// ─── Dropdown Menus ───
+function initDropdownMenus() {
+    const dropdowns = document.querySelectorAll('.nav-dropdown');
+    if (dropdowns.length === 0) return;
+    
+    dropdowns.forEach(dropdown => {
+        const toggle = dropdown.querySelector('.nav-dropdown-toggle');
+        if (!toggle) return;
+        
+        // Click toggle (primarily for mobile, also works on desktop)
+        toggle.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const isOpen = dropdown.classList.contains('open');
+            
+            // Close all other dropdowns, except those that are ancestors of the clicked one
+            dropdowns.forEach(d => {
+                if (d !== dropdown && !d.contains(dropdown)) {
+                    d.classList.remove('open');
+                    const t = d.querySelector('.nav-dropdown-toggle');
+                    if (t) t.setAttribute('aria-expanded', 'false');
+                }
+            });
+            
+            // Toggle current
+            dropdown.classList.toggle('open');
+            toggle.setAttribute('aria-expanded', !isOpen);
+        });
+        
+        // Close dropdown when clicking a link inside it
+        const links = dropdown.querySelectorAll('.nav-dropdown-menu a');
+        links.forEach(link => {
+            link.addEventListener('click', () => {
+                dropdown.classList.remove('open');
+                toggle.setAttribute('aria-expanded', 'false');
+                
+                // Also close mobile menu
+                const menu = document.getElementById('navMobileMenu');
+                const navToggle = document.querySelector('.nav-toggle');
+                if (menu) {
+                    menu.classList.remove('open');
+                    menu.setAttribute('aria-hidden', 'true');
+                }
+                if (navToggle) {
+                    navToggle.classList.remove('active');
+                    navToggle.setAttribute('aria-expanded', 'false');
+                }
+            });
+        });
+    });
+    
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.nav-dropdown')) {
+            dropdowns.forEach(d => {
+                d.classList.remove('open');
+                const t = d.querySelector('.nav-dropdown-toggle');
+                if (t) t.setAttribute('aria-expanded', 'false');
+            });
+        }
+    });
+}
+
+// ─── Population Stats Cascading Filters ───
+function initPopulationFilters() {
+    const provinceSelect = document.querySelector('#populationProvince');
+    const districtSelect = document.querySelector('#populationDistrict');
+    const subdistrictSelect = document.querySelector('#populationSubdistrict');
+    const hierarchy = window.populationAreaHierarchy;
+
+    if (!provinceSelect || !districtSelect || !subdistrictSelect || !hierarchy) return;
+
+    function populateSelect(select, optionsMap, selectedValue, defaultLabel) {
+        const fragment = document.createDocumentFragment();
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = defaultLabel;
+        fragment.appendChild(defaultOption);
+
+        Object.entries(optionsMap || {}).forEach(([value, label]) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            option.selected = String(selectedValue) === String(value);
+            fragment.appendChild(option);
+        });
+
+        select.innerHTML = '';
+        select.appendChild(fragment);
+        select.disabled = Object.keys(optionsMap || {}).length === 0;
+    }
+
+    function updateSubdistricts(resetSelection) {
+        const districtCode = districtSelect.value;
+        const subdistricts = (hierarchy.subdistricts && hierarchy.subdistricts[districtCode]) || {};
+        const selectedSubdistrict = resetSelection ? '' : (subdistrictSelect.dataset.selected || subdistrictSelect.value || '');
+
+        populateSelect(subdistrictSelect, subdistricts, selectedSubdistrict, 'ทั้งหมด');
+        subdistrictSelect.dataset.selected = subdistrictSelect.value;
+    }
+
+    function updateDistricts(resetSelection) {
+        const provinceCode = provinceSelect.value;
+        const districts = (hierarchy.districts && hierarchy.districts[provinceCode]) || {};
+        const selectedDistrict = resetSelection ? '' : (districtSelect.dataset.selected || districtSelect.value || '');
+
+        populateSelect(districtSelect, districts, selectedDistrict, 'ทั้งหมด');
+        districtSelect.dataset.selected = districtSelect.value;
+        updateSubdistricts(resetSelection);
+    }
+
+    provinceSelect.addEventListener('change', () => {
+        districtSelect.dataset.selected = '';
+        subdistrictSelect.dataset.selected = '';
+        updateDistricts(true);
+    });
+
+    districtSelect.addEventListener('change', () => {
+        subdistrictSelect.dataset.selected = '';
+        updateSubdistricts(true);
+    });
+
+    updateDistricts(false);
+}
+
+// ─── Image Lightbox ───
+function initImageLightbox() {
+    const lightbox = document.getElementById('imageLightbox');
+    const lightboxImage = document.getElementById('imageLightboxImg');
+    const lightboxCaption = document.getElementById('imageLightboxCaption');
+    const closeButton = document.getElementById('imageLightboxClose');
+
+    if (!lightbox || !lightboxImage || !closeButton) return;
+
+    const selectors = [
+        '[data-lightbox-image]',
+        '.content-wrapper .featured-image img',
+        '.content-wrapper .content-body img',
+        '.about-image img',
+        '.director-card .director-image img',
+        '.basic-info-hero-media img',
+        '.basic-info-rich img',
+        '.report-card-image img',
+        '.report-detail-image img',
+        '.report-detail-content img',
+        '.related-report-item img'
+    ];
+
+    const images = Array.from(document.querySelectorAll(selectors.join(',')));
+    if (images.length === 0) return;
+
+    const openLightbox = (image) => {
+        const source = image.currentSrc || image.getAttribute('src') || '';
+        if (!source) {
+            return;
+        }
+
+        lightboxImage.src = source;
+        lightboxImage.alt = image.getAttribute('alt') || 'รูปภาพ';
+        lightboxCaption.textContent = (image.getAttribute('alt') || '').trim();
+        lightbox.classList.add('open');
+        lightbox.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('lightbox-open');
+    };
+
+    const closeLightbox = () => {
+        lightbox.classList.remove('open');
+        lightbox.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('lightbox-open');
+        lightboxImage.src = '';
+        lightboxImage.alt = '';
+        lightboxCaption.textContent = '';
+    };
+
+    images.forEach((image) => {
+        image.classList.add('zoomable-image');
+        if (!image.closest('button')) {
+            image.setAttribute('tabindex', '0');
+            image.setAttribute('role', 'button');
+            image.setAttribute('aria-label', 'คลิกเพื่อดูรูปขนาดใหญ่');
+        }
+
+        image.addEventListener('click', (event) => {
+            const anchor = image.closest('a');
+            if (anchor) {
+                event.preventDefault();
+            }
+            event.stopPropagation();
+            openLightbox(image);
+        });
+
+        image.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') {
+                return;
+            }
+
+            event.preventDefault();
+            openLightbox(image);
+        });
+
+        const button = image.closest('.news-image-viewer');
+        if (button) {
+            button.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                openLightbox(image);
+            });
+        }
+    });
+
+    closeButton.addEventListener('click', closeLightbox);
+
+    lightbox.addEventListener('click', (event) => {
+        if (event.target === lightbox || event.target.matches('[data-lightbox-close="true"]')) {
+            closeLightbox();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && lightbox.classList.contains('open')) {
+            closeLightbox();
+        }
+    });
+}
+
+// ─── First Visit Popup ───
+function initFirstVisitPopup() {
+    const popup = document.getElementById('firstVisitPopup');
+    if (!popup) return;
+    const dialog = popup.querySelector('.first-visit-popup-dialog');
+    const popupImage = popup.querySelector('.first-visit-popup-image');
+    if (!dialog || !popupImage) return;
+
+    const popupKey = String(popup.dataset.popupKey || 'default');
+    const storageKey = 'sena-session-popup-seen:' + popupKey;
+    const legacyLocalStorageKey = 'sena-first-visit-popup-seen:' + popupKey;
+    let hasSeen = false;
+
+    try {
+        // Show once per browser session. Closing browser starts a new session.
+        hasSeen = window.sessionStorage.getItem(storageKey) === '1';
+        // Cleanup old persistent key from previous implementation.
+        window.localStorage.removeItem(legacyLocalStorageKey);
+    } catch (error) {
+        hasSeen = false;
+    }
+
+    if (hasSeen) {
+        return;
+    }
+
+    const closeButton = document.getElementById('firstVisitPopupClose');
+    let previousFocus;
+    let layoutFrame = null;
+
+    const clearPopupRuntimeLayout = () => {
+        dialog.style.position = '';
+        dialog.style.left = '';
+        dialog.style.top = '';
+        dialog.style.right = '';
+        dialog.style.bottom = '';
+        dialog.style.transform = '';
+        dialog.style.width = '';
+        dialog.style.maxWidth = '';
+        dialog.style.height = '';
+        dialog.style.maxHeight = '';
+        dialog.style.margin = '';
+        popupImage.style.width = '';
+        popupImage.style.height = '';
+        popupImage.style.maxWidth = '';
+        popupImage.style.maxHeight = '';
+    };
+
+    const updatePopupLayout = () => {
+        if (layoutFrame !== null) {
+            window.cancelAnimationFrame(layoutFrame);
+        }
+
+        layoutFrame = window.requestAnimationFrame(() => {
+            const viewport = window.visualViewport;
+            const viewportWidth = Math.round(viewport ? viewport.width : window.innerWidth || document.documentElement.clientWidth || 0);
+            const viewportHeight = Math.round(viewport ? viewport.height : window.innerHeight || document.documentElement.clientHeight || 0);
+            const offsetLeft = Math.round(viewport ? viewport.offsetLeft : 0);
+            const offsetTop = Math.round(viewport ? viewport.offsetTop : 0);
+            const isMobile = viewportWidth <= 767;
+            const isTablet = viewportWidth >= 768 && viewportWidth <= 1024;
+
+            clearPopupRuntimeLayout();
+
+            if ((!isMobile && !isTablet) || viewportWidth <= 0 || viewportHeight <= 0) {
+                return;
+            }
+
+            const dialogStyles = window.getComputedStyle(dialog);
+            const configuredWidth = isTablet
+                ? (parseFloat(dialogStyles.getPropertyValue('--popup-width-tablet')) || 520)
+                : (parseFloat(dialogStyles.getPropertyValue('--popup-width-mobile')) || 360);
+            const configuredHeight = isTablet
+                ? (parseFloat(dialogStyles.getPropertyValue('--popup-height-tablet')) || 660)
+                : (parseFloat(dialogStyles.getPropertyValue('--popup-height-mobile')) || 500);
+            const isFullscreen = !isTablet && (dialog.classList.contains('mobile-fullscreen') || viewportWidth <= 480);
+            const horizontalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
+            const verticalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
+            const availableWidth = Math.max(240, viewportWidth - (horizontalInset * 2));
+            const availableHeight = Math.max(220, viewportHeight - (verticalInset * 2));
+            const finalWidth = isFullscreen ? availableWidth : Math.min(configuredWidth, availableWidth);
+            const finalHeight = isFullscreen ? availableHeight : Math.min(configuredHeight, availableHeight);
+
+            dialog.style.position = 'fixed';
+            dialog.style.left = `${offsetLeft + Math.round(viewportWidth / 2)}px`;
+            dialog.style.top = `${offsetTop + Math.round(viewportHeight / 2)}px`;
+            dialog.style.right = 'auto';
+            dialog.style.bottom = 'auto';
+            dialog.style.transform = 'translate(-50%, -50%)';
+            dialog.style.width = `${finalWidth}px`;
+            dialog.style.maxWidth = `${availableWidth}px`;
+            dialog.style.height = 'auto';
+            dialog.style.maxHeight = `${finalHeight}px`;
+            dialog.style.margin = '0';
+
+            popupImage.style.width = 'auto';
+            popupImage.style.height = 'auto';
+            popupImage.style.maxWidth = '100%';
+            popupImage.style.maxHeight = '100%';
+        });
+    };
+
+    const closePopup = () => {
+        popup.classList.remove('open');
+        popup.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('popup-open');
+        previousFocus?.focus({ preventScroll: true });
+
+        try {
+            window.sessionStorage.setItem(storageKey, '1');
+        } catch (error) {
+            // Ignore storage write errors and allow popup close.
+        }
+    };
+
+    popup.querySelectorAll('[data-popup-close="true"]').forEach(element => {
+        element.addEventListener('click', closePopup);
+    });
+
+    if (closeButton) {
+        closeButton.addEventListener('click', closePopup);
+    }
+
+    document.addEventListener('keydown', event => {
+        if (!popup.classList.contains('open')) return;
+        if (event.key === 'Escape') closePopup();
+        if (event.key === 'Tab' && closeButton) {
+            event.preventDefault();
+            closeButton.focus();
+        }
+    });
+
+    window.addEventListener('resize', updatePopupLayout, { passive: true });
+    window.addEventListener('orientationchange', updatePopupLayout, { passive: true });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updatePopupLayout, { passive: true });
+        window.visualViewport.addEventListener('scroll', updatePopupLayout, { passive: true });
+    }
+
+    window.setTimeout(() => {
+        previousFocus = document.activeElement;
+        updatePopupLayout();
+        popup.classList.add('open');
+        popup.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('popup-open');
+        closeButton?.focus({ preventScroll: true });
+        window.setTimeout(updatePopupLayout, 60);
+    }, 250);
+}
+
+// ─── Share Actions ───
+function initShareActions() {
+    const nativeButtons = document.querySelectorAll('[data-native-share="true"]');
+    const copyButtons = document.querySelectorAll('[data-copy-url]');
+    const externalShareLinks = document.querySelectorAll('[data-share-external="true"]');
+
+    if (nativeButtons.length === 0 && copyButtons.length === 0 && externalShareLinks.length === 0) {
+        return;
+    }
+
+    const isMobileViewport = () => window.matchMedia('(max-width: 768px)').matches;
+
+    const flashButtonLabel = (button, text, isSuccess = true) => {
+        const label = button.querySelector('span');
+        if (!label) {
+            return;
+        }
+
+        if (!button.dataset.originalLabel) {
+            button.dataset.originalLabel = label.textContent || '';
+        }
+
+        label.textContent = text;
+        button.classList.toggle('is-success', isSuccess);
+
+        window.setTimeout(() => {
+            label.textContent = button.dataset.originalLabel || label.textContent;
+            button.classList.remove('is-success');
+        }, 1800);
+    };
+
+    const copyText = async (text) => {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', 'readonly');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        helper.style.pointerEvents = 'none';
+        document.body.appendChild(helper);
+        helper.select();
+
+        try {
+            return document.execCommand('copy');
+        } finally {
+            helper.remove();
+        }
+    };
+
+    externalShareLinks.forEach((link) => {
+        link.addEventListener('click', (event) => {
+            if (!isMobileViewport()) {
+                return;
+            }
+
+            event.preventDefault();
+            window.location.assign(link.href);
+        });
+    });
+
+    nativeButtons.forEach((button) => {
+        button.addEventListener('click', async () => {
+            const url = String(button.dataset.shareUrl || window.location.href);
+            const title = String(button.dataset.shareTitle || document.title || '');
+            const text = String(button.dataset.shareText || title);
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title, text, url });
+                    flashButtonLabel(button, 'แชร์แล้ว');
+                    return;
+                } catch (error) {
+                    if (error && error.name === 'AbortError') {
+                        return;
+                    }
+                }
+            }
+
+            try {
+                await copyText(url);
+                flashButtonLabel(button, 'คัดลอกลิงก์แล้ว');
+            } catch (error) {
+                flashButtonLabel(button, 'คัดลอกไม่สำเร็จ', false);
+            }
+        });
+    });
+
+    copyButtons.forEach((button) => {
+        button.addEventListener('click', async () => {
+            const url = String(button.dataset.copyUrl || window.location.href);
+
+            try {
+                await copyText(url);
+                flashButtonLabel(button, 'คัดลอกแล้ว');
+            } catch (error) {
+                flashButtonLabel(button, 'คัดลอกไม่สำเร็จ', false);
+            }
+        });
+    });
+}

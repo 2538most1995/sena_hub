@@ -1,0 +1,194 @@
+<?php
+require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/smart_documents.php';
+
+function publicCatalogTypes(): array {
+    return [
+        'all' => 'ทุกประเภท',
+        'news' => 'ข่าวประชาสัมพันธ์',
+        'page' => 'หน้าเว็บไซต์',
+        'document' => 'เอกสารดาวน์โหลด',
+    ];
+}
+
+function publicCatalogQuery(mixed $input): string {
+    return is_string($input) ? trim(mb_substr(trim($input), 0, 100)) : '';
+}
+
+function publicCatalogPattern(string $query): string {
+    return '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+}
+
+function publicCatalogFixedPages(): array {
+    return [
+        '/' => ['หน้าแรก', 'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา'],
+        '/news.php' => ['ข่าวประชาสัมพันธ์', 'ประกาศและกิจกรรมล่าสุดของหน่วยงาน'],
+        '/services.php' => ['ศูนย์บริการประชาชน', 'ช่องทางบริการ แจ้งปัญหา และติดตามคำร้อง'],
+        '/downloads.php' => ['ศูนย์ดาวน์โหลดเอกสาร', 'เอกสาร คู่มือ และแบบฟอร์ม'],
+        '/about.php' => ['เกี่ยวกับหน่วยงาน', 'ประวัติ ผู้บริหาร และข้อมูลหน่วยงาน'],
+        '/contact.php' => ['ติดต่อเรา', 'ช่องทางติดต่อและสอบถามข้อมูล'],
+        '/information.php' => ['สารสนเทศ', 'ข้อมูลและระบบสารสนเทศของสถานศึกษา'],
+        '/learning_promotion.php' => ['จัดและส่งเสริมการเรียนรู้', 'ภารกิจส่งเสริมการเรียนรู้ของหน่วยงาน'],
+        '/population_stats.php' => ['สถิติประชากร', 'ข้อมูลสถิติประชากรระดับอำเภอ'],
+    ];
+}
+
+function publicCatalogSourceSql(string $kind, string $source, string $reference, string $title, string $summary, string $stamp, string $from = ''): string {
+    // Installed sites can mix inherited and current table collations.
+    $text = static fn(string $field): string => "CONVERT($field USING utf8mb4) COLLATE utf8mb4_unicode_ci";
+    return "SELECT '$kind', {$text($source)}, {$text($reference)}, {$text($title)}, {$text($summary)}, $stamp $from";
+}
+
+function publicCatalogSources(PDO $db, string $type): array {
+    $sources = [];
+    $params = [];
+    if ($type === 'all' || $type === 'news') {
+        $sources[] = publicCatalogSourceSql('news', "'local_news'", 'id', 'title', 'excerpt', 'UNIX_TIMESTAMP(created_at)',
+            'FROM news WHERE is_active = 1');
+        foreach (['newsletter' => 'newsletters', 'article' => 'articles'] as $kind => $table) {
+            $sources[] = publicCatalogSourceSql('news', "'$kind'", 'id', 'title', 'excerpt', 'UNIX_TIMESTAMP(created_at)',
+                "FROM $table WHERE is_active = 1");
+        }
+        $feed = getPublicFacebookNewsState($db);
+        if (!empty($feed['enabled'])) {
+            $sources[] = publicCatalogSourceSql('news', "'facebook'", 'post_id', 'title', 'excerpt', 'published_at',
+                'FROM facebook_news_posts WHERE page_id = ?');
+            $params[] = $feed['page_id'];
+        }
+    }
+
+    if ($type === 'all' || $type === 'page') {
+        foreach (publicCatalogFixedPages() as $path => [$title, $summary]) {
+            $sources[] = publicCatalogSourceSql('page', "'fixed'", '?', '?', '?', '0');
+            array_push($params, $path, $title, $summary);
+        }
+        $sources[] = publicCatalogSourceSql('page', "'basic'", 'slug', 'page_title', 'intro_text', 'UNIX_TIMESTAMP(updated_at)',
+            'FROM basic_pages WHERE is_active = 1');
+        $visibility = "p.status = 'published'";
+        if (getenv('SMART_CMS_DISABLED') !== '1' && smartAvailable($db) && cmsTableExists($db, 'smart_versions')) {
+            // Match smartRelease(): a newer expired release falls back to legacy, not an older release.
+            $visibility .= " OR (
+                SELECT v.expires_at IS NULL OR v.expires_at > UTC_TIMESTAMP()
+                FROM smart_versions v JOIN smart_documents d ON d.page_id = v.page_id
+                WHERE v.page_id = p.id AND v.event = 'release' AND v.starts_at <= UTC_TIMESTAMP()
+                AND v.id > COALESCE((SELECT MAX(id) FROM smart_versions WHERE page_id = p.id AND event = 'disable'), 0)
+                ORDER BY v.starts_at DESC, v.id DESC LIMIT 1
+            )";
+        }
+        $publicCmsPage = "p.page_type <> 'home' AND p.status <> 'archived' AND ($visibility)";
+        $sources[] = publicCatalogSourceSql('page', "'custom'", 'c.slug', 'c.title', 'c.intro_text', 'UNIX_TIMESTAMP(c.updated_at)',
+            "FROM custom_pages c WHERE c.is_active = 1 AND NOT EXISTS (
+                SELECT 1 FROM cms_pages p WHERE $publicCmsPage
+                AND p.legacy_source COLLATE utf8mb4_unicode_ci = CONCAT('custom:', c.id) COLLATE utf8mb4_unicode_ci
+            )");
+        $sources[] = publicCatalogSourceSql('page', "COALESCE(p.legacy_source, 'cms')", 'p.slug', 'p.title', 'p.summary',
+            'UNIX_TIMESTAMP(COALESCE(p.published_at, p.updated_at))',
+            "FROM cms_pages p WHERE $publicCmsPage AND NOT EXISTS (
+                SELECT 1 FROM basic_pages b WHERE b.is_active = 1
+                AND p.legacy_source COLLATE utf8mb4_unicode_ci = CONCAT('basic:', b.slug) COLLATE utf8mb4_unicode_ci
+            )");
+    }
+    if ($type === 'all' || $type === 'document') {
+        $sources[] = publicCatalogSourceSql('document', "'document'", 'id', 'title', 'description', 'UNIX_TIMESTAMP(created_at)',
+            'FROM downloads WHERE ' . publicDocumentConditions());
+    }
+    return [implode(' UNION ALL ', $sources), $params];
+}
+
+function publicCatalogResults(PDO $db, string $type, string $query, int $requestedPage, int $perPage = 12): array {
+    $type = array_key_exists($type, publicCatalogTypes()) ? $type : 'all';
+    [$sources, $params] = publicCatalogSources($db, $type);
+    // The first branch changes with the filter. Name the derived columns explicitly.
+    $from = "FROM ($sources) AS catalog(kind, source, reference, title, summary, stamp)";
+    if ($query !== '') {
+        $from .= " WHERE (title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!')";
+        $pattern = publicCatalogPattern($query);
+        array_push($params, $pattern, $pattern);
+    }
+    $count = $db->prepare("SELECT COUNT(*) $from");
+    $count->execute($params);
+    $total = (int)$count->fetchColumn();
+
+    $perPage = max(1, min(200, $perPage));
+    $pages = max(1, (int)ceil($total / $perPage));
+    $page = min(max(1, $requestedPage), $pages);
+    $rows = [];
+    if ($total > 0) {
+        $offset = ($page - 1) * $perPage;
+        $stmt = $db->prepare("SELECT * $from ORDER BY stamp DESC, source, reference LIMIT $perPage OFFSET $offset");
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+    }
+    return compact('rows', 'total', 'pages', 'page');
+}
+
+function publicCatalogUrl(array $row): string {
+    $reference = (string)$row['reference'];
+    return match ($row['source']) {
+        'local_news' => publishedNewsUrl(['id' => (int)$reference]),
+        'newsletter', 'article' => publishedNewsUrl(['id' => (int)$reference, 'publication_type' => $row['source']]),
+        'facebook' => publishedNewsUrl(['facebook_id' => $reference]),
+        'document' => BASE_URL . '/download.php?id=' . (int)$reference,
+        'fixed' => BASE_URL . $reference,
+        'basic' => BASE_URL . '/basic_page.php?slug=' . rawurlencode($reference),
+        'custom' => BASE_URL . '/page.php?slug=' . rawurlencode($reference),
+        'report:lifelong', 'report:self_development', 'report:qualification' => BASE_URL . getReportTypeUrl(substr($row['source'], 7)),
+        default => BASE_URL . '/cms_page.php?slug=' . rawurlencode($reference),
+    };
+}
+
+function publicDocumentConditions(): string {
+    return "is_active = 1 AND (COALESCE(file_path, '') <> '' OR file_url LIKE 'https://%' OR file_url LIKE 'http://%')";
+}
+
+function publicDocumentCategories(PDO $db): array {
+    $category = "COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป')";
+    return $db->query("SELECT DISTINCT $category AS name FROM downloads WHERE " . publicDocumentConditions()
+        . " ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function publicDocumentResults(PDO $db, string $category, string $query, int $requestedPage): array {
+    $conditions = publicDocumentConditions();
+    $params = [];
+    if ($category !== '') {
+        $conditions .= " AND COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป') = ?";
+        $params[] = $category;
+    }
+    if ($query !== '') {
+        $conditions .= " AND (title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
+        $pattern = publicCatalogPattern($query);
+        array_push($params, $pattern, $pattern);
+    }
+    $stmt = $db->prepare("SELECT COUNT(*) FROM downloads WHERE $conditions");
+    $stmt->execute($params);
+    $total = (int)$stmt->fetchColumn();
+    $perPage = 12;
+    $pages = max(1, (int)ceil($total / $perPage));
+    $page = min(max(1, $requestedPage), $pages);
+    $offset = ($page - 1) * $perPage;
+    $rows = [];
+    if ($total > 0) {
+        $stmt = $db->prepare("SELECT id, title, description, doc_category, file_path, file_url, file_type, file_size
+            FROM downloads WHERE $conditions ORDER BY sort_order, id DESC LIMIT $perPage OFFSET $offset");
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+    }
+    return compact('rows', 'total', 'pages', 'page');
+}
+
+function renderPublicCatalogPagination(string $path, array $filters, int $page, int $pages): void {
+    if ($pages < 2) return;
+
+    $url = static function (int $number) use ($path, $filters): string {
+        $params = array_filter($filters, static fn($value) => $value !== '');
+        if ($number > 1) $params['page'] = $number;
+        return $params ? $path . '?' . http_build_query($params) : $path;
+    };
+    ?>
+    <nav class="pagination public-catalog-pagination" aria-label="หน้ารายการ">
+        <?php if ($page > 1): ?><a href="<?= e($url($page - 1)) ?>">ก่อนหน้า</a><?php endif; ?>
+        <span aria-current="page">หน้า <?= number_format($page) ?> จาก <?= number_format($pages) ?></span>
+        <?php if ($page < $pages): ?><a href="<?= e($url($page + 1)) ?>">ถัดไป</a><?php endif; ?>
+    </nav>
+    <?php
+}

@@ -1,0 +1,237 @@
+.portrait-frame {
+    --portrait-aspect: 1;
+    --portrait-width: max(1, var(--portrait-aspect));
+    --portrait-height: max(1, calc(1 / var(--portrait-aspect)));
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--admin-bg, var(--bg-section, #edf2f8));
+}
+
+.portrait-frame[data-portrait-fit="contain"] {
+    --portrait-width: min(1, var(--portrait-aspect));
+    --portrait-height: min(1, calc(1 / var(--portrait-aspect)));
+    --portrait-object-fit: contain;
+}
+
+.portrait-frame > img {
+    position: absolute;
+    top: var(--portrait-y, 50%);
+    left: var(--portrait-x, 50%);
+    width: calc(var(--portrait-size, 100%) * var(--portrait-width));
+    height: calc(var(--portrait-size, 100%) * var(--portrait-height));
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    object-fit: var(--portrait-object-fit, cover);
+    object-position: var(--portrait-x, 50%) var(--portrait-y, 50%);
+    transform: translate(calc(-1 * var(--portrait-x, 50%)), calc(-1 * var(--portrait-y, 50%)));
+}
+
+.admin-portrait-guidance {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+}
+
+.admin-portrait-guidance strong {
+    font-size: 0.9rem;
+    color: var(--admin-text);
+}
+
+[data-portrait-editor] .admin-media-toolbar > .btn,
+[data-portrait-editor] .admin-media-toolbar > .admin-media-file-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    min-height: 44px;
+}
+
+[data-portrait-editor] .admin-media-file-fallback:focus-within,
+.admin-portrait-preview [data-portrait-preview]:focus-visible {
+    outline: 2px solid var(--admin-primary);
+    outline-offset: 3px;
+}
+
+.admin-portrait-workspace {
+    display: grid;
+    grid-template-columns: minmax(160px, 235px) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px 28px;
+    width: min(100%, 740px);
+    padding: clamp(14px, 2.3vw, 24px);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--admin-bg);
+}
+
+.admin-portrait-preview {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+
+.admin-portrait-preview-label,
+.admin-portrait-help,
+.admin-portrait-dimensions {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--admin-text-muted);
+}
+
+.admin-portrait-preview-label {
+    color: var(--admin-text);
+    font-weight: 600;
+}
+
+.admin-portrait-dimensions {
+    min-height: 1.5em;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-portrait-preview] {
+    width: min(100%, 214px);
+    border: 2px solid var(--admin-primary);
+    background: #e6ecf4;
+}
+
+[data-portrait-preview].has-image {
+    touch-action: none;
+    cursor: grab;
+}
+
+[data-portrait-preview].is-dragging {
+    cursor: grabbing;
+}
+
+[data-portrait-preview] > img {
+    pointer-events: none;
+    user-select: none;
+}
+
+.admin-portrait-empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 12px;
+    color: var(--admin-text-muted);
+    font-size: 0.8rem;
+}
+
+.admin-portrait-empty[hidden],
+[data-portrait-preview] > img[hidden] {
+    display: none;
+}
+
+.admin-portrait-empty svg {
+    width: 36px;
+    height: 36px;
+}
+
+.admin-portrait-controls {
+    display: grid;
+    min-width: 0;
+    gap: 14px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.admin-portrait-controls legend {
+    padding: 0;
+    margin-bottom: 10px;
+    font-weight: 700;
+    color: var(--admin-text);
+}
+
+.admin-portrait-controls:disabled {
+    opacity: 0.65;
+}
+
+.admin-portrait-zoom-heading,
+.admin-portrait-presets,
+.admin-portrait-fit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-portrait-zoom-heading {
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+
+.admin-portrait-zoom-heading label {
+    margin: 0;
+}
+
+.admin-portrait-zoom-heading output {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--admin-primary);
+}
+
+.admin-portrait-zoom-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-portrait-controls .btn {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+.admin-portrait-zoom-row .btn {
+    justify-content: center;
+    font-size: 1.1rem;
+}
+
+.admin-portrait-zoom-row input {
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--admin-primary);
+}
+
+.admin-portrait-presets {
+    flex-wrap: wrap;
+}
+
+.admin-portrait-fit [aria-pressed="true"] {
+    border-color: var(--admin-primary);
+    color: var(--admin-primary);
+    background: rgba(21, 87, 192, 0.09);
+}
+
+.admin-portrait-controls .btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.admin-portrait-thumb {
+    width: 60px;
+    color: var(--admin-text-muted);
+}
+
+.admin-portrait-thumb svg {
+    width: 24px;
+    height: 24px;
+}
+
+.cms-image-picker-card > [data-cms-portrait-guide] {
+    padding: 0 24px 12px;
+}
+
+@media (max-width: 680px) {
+    .admin-portrait-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

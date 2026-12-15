@@ -1,0 +1,84 @@
+.news-style-heading,.news-style-preview-bar,.news-style-publish-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+.news-style-heading { margin-bottom: 18px; }
+.news-style-heading p,.news-style-preview-bar p,.news-style-publish-bar p { margin: 0; color: var(--admin-text-muted); font-size: .86rem; }
+.news-style-heading h2 { margin: 4px 0 0; font-size: clamp(1.2rem,2vw,1.55rem); }
+.news-style-workspace { display: grid; grid-template-columns: minmax(245px, 295px) minmax(0,1fr); gap: 14px; align-items: start; }
+.news-style-options,.news-style-preview { margin: 0; min-width: 0; }
+.news-style-options { padding: 13px; }
+.news-style-options fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.news-style-options legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.news-style-choices { display: grid; gap: 7px; }
+.news-style-choice {
+    display: grid; grid-template-columns: auto 35px minmax(0,1fr); align-items: center; gap: 8px;
+    min-height: 57px; padding: 7px 8px; border: 1px solid var(--admin-border); border-radius: 8px; cursor: pointer;
+}
+.news-style-choice:has(input:checked) { background: #edf4ff; border-color: var(--admin-primary); }
+.news-style-choice:focus-within { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
+.news-style-choice input { accent-color: var(--admin-primary); margin: 0; }
+.news-style-choice strong,.news-style-choice small { display: block; overflow-wrap: anywhere; }
+.news-style-choice strong { font-size: .88rem; }
+.news-style-choice small { font-size: .73rem; color: var(--admin-text-muted); line-height: 1.45; }
+.news-style-diagram {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px;
+    width: 34px; height: 29px; padding: 3px; border-radius: 4px; background: #eef2f8; border: 1px solid #c3d2e4;
+}
+.news-style-diagram i { background: #9db6d7; border-radius: 1px; }
+.news-style-diagram-featured-list i:first-child,.news-style-diagram-bento i:first-child,.news-style-diagram-magazine i:first-child { grid-column: 1 / -1; background: #5178ad; }
+.news-style-diagram-featured-list i:nth-child(n+2),.news-style-diagram-headlines i { grid-column: 1 / -1; }
+.news-style-diagram-grid,.news-style-diagram-carousel { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.news-style-diagram-grid i:last-child,.news-style-diagram-carousel i:last-child { display: none; }
+.news-style-diagram-carousel i:nth-child(2) { background: #5178ad; }
+.news-style-diagram-poster i:nth-child(n+3) { display: none; }
+.news-style-diagram-timeline { border-inline-start: 3px solid #5178ad; }
+.news-style-diagram-timeline i { grid-column: 1 / -1; }
+.news-style-diagram-split i:is(:first-child,:last-child),.news-style-diagram-photo-wall i { background: #5178ad; }
+.news-style-preview { overflow: hidden; position: sticky; top: 76px; }
+.news-style-preview-bar,.news-style-publish-bar { padding: 12px 15px; }
+.news-style-preview-bar h3 { margin: 0 0 2px; font-size: 1rem; }
+.news-style-device,.news-style-publish { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.news-style-device label { font-size: .84rem; color: var(--admin-text-muted); }
+.news-style-device .form-control { width: auto; padding-block: 8px; }
+.news-style-stage { display: grid; justify-items: center; padding: 10px; background: var(--admin-bg); border-block: 1px solid var(--admin-border); }
+.news-style-stage iframe {
+    display: block; height: min(570px, 63vh); min-height: 320px; width: min(100%, 1024px);
+    border: 1px solid var(--admin-border); border-radius: 7px; background: #fff;
+}
+.news-style-stage[data-device=mobile] iframe { width: min(100%,390px); }
+.news-style-publish-bar .btn { min-height: 42px; }
+@media (max-width: 890px) {
+    .news-style-workspace { grid-template-columns: minmax(0,1fr); }
+    .news-style-choices { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .news-style-preview { position: static; }
+}
+@media (max-width: 500px) {
+    .news-style-choices { grid-template-columns: minmax(0,1fr); max-height: 250px; overflow: auto; padding: 3px; }
+    .news-style-stage { padding: 5px; }
+}
+
+.news-style-options .news-style-display { display:grid; gap:.5rem; margin-block-end:1rem; }
+.news-style-display label:has(.form-control) { display:grid; grid-template-columns:minmax(0,1fr) 5.5em; gap:8px; align-items:center; }
+.news-style-stage[data-device=tablet] iframe { width:min(100%,600px); }
+.news-style-diagram-hero-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.news-style-diagram-hero-strip i:first-child,.news-style-diagram-spotlight i:first-child,.news-style-diagram-calendar i:first-child { grid-column:1/-1; background:#5178ad; }
+.news-style-diagram-bento i:first-child { grid-column:1; grid-row:span 2; }
+.news-style-diagram-compact i:nth-child(odd) { background:#5178ad; }
+.news-style-diagram-compact,.news-style-diagram-editorial { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+.news-style-diagram-category-columns { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.news-style-diagram-category-columns i:nth-child(-n+3) { grid-row:span 2; background:#5178ad; }
+.news-style-diagram-category-columns i:last-child { display:none; }
+.news-style-diagram-editorial i:first-child,.news-style-diagram-accordion i { grid-column:1/-1; }
+.news-style-diagram-editorial i:first-child,.news-style-diagram-dual-cover i:first-child { background:#5178ad; }
+.news-style-diagram-masonry i:first-child,.news-style-diagram-bulletin i:first-child { grid-row:span 2; }
+.news-style-diagram-masonry i:nth-child(3),.news-style-diagram-bulletin i:first-child { background:#5178ad; }
+.news-style-diagram-calendar i:nth-child(3) { outline:1px solid #5178ad; }
+.news-style-diagram-dual-cover i:first-child,.news-style-diagram-dual-cover i:last-child { grid-column:1/-1; }
+.news-style-diagram-accordion i:nth-child(2) { background:#5178ad; grid-row:span 2; }
+
+.news-style-options .news-style-display[hidden] { display:none; }
+.news-style-options .news-style-template-group + .news-style-template-group { margin-block-start:1.25rem; }

@@ -1,66 +1,620 @@
 <?php
-require __DIR__.'/app/bootstrap.php'; require __DIR__.'/app/uploads.php';
-try {
- $category=(string)($_GET['category'] ?? 'all');if($category!=='all' && !isset(categories()[$category]))$category='all';
- $view=(string)($_GET['view'] ?? (isset($_GET['category']) || !empty($_GET['q'])?'all':'home'));if(!in_array($view,['home','all','favorites','news','profile','contact'],true))$view='home';
- $activeCount=(int)db()->query('SELECT COUNT(*) FROM systems WHERE active=1')->fetchColumn();$serverCatalog=$activeCount>200;$catalogPage=1;$catalogTotal=$activeCount;
- if($serverCatalog) {
-  $query=mb_substr(trim((string)($_GET['q'] ?? '')),0,100);$where=['active=1'];$params=[];
-  if($category!=='all'){$where[]=management_ready(db())?'EXISTS (SELECT 1 FROM system_categories sc WHERE sc.system_id=systems.id AND sc.category_key=?)':'category=?';$params[]=$category;}
-  if($query!==''){$where[]='(name LIKE ? OR description LIKE ?)';$params[]='%'.$query.'%';$params[]='%'.$query.'%';}
-  $clause=' WHERE '.implode(' AND ',$where);$stmt=db()->prepare('SELECT COUNT(*) FROM systems'.$clause);$stmt->execute($params);$catalogTotal=(int)$stmt->fetchColumn();
-  $catalogPage=max(1,min((int)($_GET['page'] ?? 1),max(1,(int)ceil($catalogTotal/24))));
-  $stmt=db()->prepare('SELECT * FROM systems'.$clause.' ORDER BY sort_order,id LIMIT 24 OFFSET '.(($catalogPage-1)*24));$stmt->execute($params);$systems=$stmt->fetchAll();
- } else {$systems=db()->query('SELECT * FROM systems WHERE active=1 ORDER BY sort_order,id')->fetchAll();}
- $settings=db()->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('public_url','notice','contact')")->fetchAll(PDO::FETCH_KEY_PAIR);
- $settings=array_merge($settings,settings_for_systems(db(),array_column($systems,'id')));
-}catch(Throwable $error){unavailable($error);}
-$meta=[
- 'student'=>['ระบบสำหรับนักศึกษา','ระบบงานและบริการสำหรับนักศึกษา','school','purple'],
- 'staff'=>['ระบบครูและบุคลากร','ระบบงานสำหรับครูและบุคลากร','users','green'],
- 'management'=>['ระบบบริหาร','ระบบงานบริหารและการจัดการ','building','red'],
- 'learning'=>['แหล่งเรียนรู้','เรียนรู้ได้ทุกที่ ทุกเวลา','book','purple'],
- 'reports'=>['รายงานและสถิติ','ข้อมูลสรุปและรายงานการดำเนินงาน','chart-bar','orange'],
- 'forms'=>['แบบฟอร์ม','เอกสารและแบบฟอร์มที่จำเป็น','file-text','pink'],
- 'all'=>['ระบบทั้งหมด','ศูนย์รวมบริการดิจิทัล สกร.เสนา','apps','purple']
-];
-foreach(category_definitions() as $definition){$meta[$definition['key']]=[$definition['label'],'ระบบงานและบริการ · '.$definition['label'],$definition['icon'],$definition['tone']];}
-$current=$meta[$category];
-if($view==='profile'){header('Location: admin/account.php');exit;}
-head($view==='all'?$current[0]:'ศูนย์รวมระบบดิจิทัล','portal');
+
+/**
+ * หน้าแรก - สกร.อำเภอเสนา
+ */
+require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/smart_renderer.php';
+
+// Track visitor
+if (empty($smartPreviewHome)) trackVisitor();
+$db = getDB();
+$queueFacebookNewsRefresh = empty($smartPreviewHome) && facebookNewsRefreshDue(getPublicFacebookNewsState($db), false);
+
+// Fetch data
+$banners = getActiveBanners();
+$quickLinks = getQuickLinks();
+$newsCategories = getCategoriesByType('news');
+$sidebarMenus = getMenus('sidebar');
+$sidebarExecutives = getSidebarExecutives();
+$cmsHomePage = $smartPreviewHome['page'] ?? cmsGetPageBySlug($db, 'home', true);
+$smartHome = $smartPreviewHome ?? ($cmsHomePage ? smartRelease($db,$cmsHomePage) : null);
+$smartStyles = $smartHome !== null;
+if (!empty($smartHome['document']['theme']['seoTitle'])) $pageTitle = $smartHome['document']['theme']['seoTitle'];
+if (!empty($smartHome['document']['theme']['description'])) $pageDescription = truncateText($smartHome['document']['theme']['description'],155);
+$cmsHomeSections = $cmsHomePage && !$smartHome ? cmsGetSectionsByPageId($db, (int)$cmsHomePage['id'], false) : [];
+$useCmsHomeSections = $cmsHomePage && ($smartHome || !empty($cmsHomeSections));
+$homepageSections = $useCmsHomeSections ? [] : getHomepageSections();
+$latestNews = $useCmsHomeSections ? [] : getLatestNews(homeNewsTemplateUsesOptions(publishedHomeNewsTemplate()) ? publishedHomeNewsOptions()['limit'] : 6);
+$downloads = $useCmsHomeSections ? [] : getDownloads(8);
+$docCategories = $useCmsHomeSections ? [] : getDocCategories();
+
+include __DIR__ . '/includes/header.php';
+
+if (!empty($smartHome['document']['regions']) || !empty($smartCanvas)) {
+    smartSidebarContext($sidebarMenus,$sidebarExecutives,$newsCategories,$quickLinks,$settings);
+    if (!empty($smartCanvas)) $smartHome['document'] = smartSidebarHydrate($smartHome['document']);
+}
+$managedSidebars = !empty($smartHome['document']['regions']);
 ?>
-<div class="portal-shell">
-<header class="portal-top"><a class="portal-brand" href="./"><img src="assets/images/sena-logo.png" alt="ตรา สกร.ระดับอำเภอเสนา" width="48" height="48"><span>สกร.เสนา<small>SENA DIGITAL HUB</small></span></a><details class="portal-menu"><summary aria-label="เปิดเมนู"><?= icon('menu-2') ?></summary><nav aria-label="เมนูหลัก"><?php foreach(public_navigation('top') as $item): ?><a href="<?= e($item['target']) ?>" <?= valid_url($item['target'])?'target="_blank" rel="noopener noreferrer"':'' ?>><?= e($item['label']) ?></a><?php endforeach; ?></nav></details></header>
-<main>
-<?php if($view==='home'): ?>
-<section class="welcome" id="home"><h1>SENA DIGITAL HUB</h1><h2>ศูนย์รวมระบบ สกร.เสนา</h2><p>เรียนรู้ได้ทุกที่ ทุกเวลา เพื่ออนาคตที่ดีกว่า</p></section>
-<?php elseif($view==='all'): ?>
-<section class="category-hero tone-<?= e($current[3]) ?>"><a href="./" class="back-home" aria-label="กลับหน้าแรก"><?= icon('arrow-left') ?></a><?= icon($current[2]) ?><div><h1><?= e($current[0]) ?></h1><p><?= e($current[1]) ?></p></div></section>
+
+<?php if ($banners): ?>
+<div class="home-banner-wrap container" id="hero">
+    <section class="hero home-banner" aria-label="แบนเนอร์ประชาสัมพันธ์">
+    <?php
+    $sliderMode = strtolower(trim((string)($settings['banner_slider_mode'] ?? 'auto')));
+    if (!in_array($sliderMode, ['auto', 'manual'], true)) {
+        $sliderMode = 'auto';
+    }
+    $slideDuration = max(2, min(20, (int)($settings['banner_slide_duration'] ?? 5)));
+    $bannerOpacity = max(0, min(100, (int)($settings['banner_opacity'] ?? 85))) / 100;
+    ?>
+    <div class="hero-slider hero-slider-<?= e($sliderMode) ?>" data-slider-mode="<?= e($sliderMode) ?>" data-slide-duration="<?= $slideDuration ?>" data-autoplay="<?= $sliderMode === 'auto' ? 'true' : 'false' ?>">
+        <?php foreach ($banners as $i => $banner): ?>
+            <?php
+            $bannerTitle = trim((string)$banner['title']);
+            $bannerSubtitle = trim((string)$banner['subtitle']);
+            $bannerLink = trim((string)$banner['link']);
+            $bannerScheme = strtolower((string)parse_url($bannerLink, PHP_URL_SCHEME));
+            if (!in_array($bannerScheme, ['', 'http', 'https', 'mailto', 'tel', 'sms'], true)) {
+                $bannerLink = '';
+            }
+            $bannerAlt = $bannerTitle === '' ? 'ภาพประชาสัมพันธ์จาก' . $siteName . ' ภาพที่ ' . ($i + 1) : '';
+            ?>
+            <div class="hero-slide <?= $i === 0 ? 'active' : '' ?>" aria-hidden="<?= $i === 0 ? 'false' : 'true' ?>" <?= $i === 0 ? '' : 'inert' ?>>
+                <?php if ($banner['image']): ?>
+                    <img src="<?= BASE_URL ?>/<?= e($banner['image']) ?>" alt="<?= e($bannerAlt) ?>" class="hero-slide-bg" decoding="async" <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                <?php endif; ?>
+                <?php if ($bannerOpacity > 0): ?>
+                    <div class="hero-overlay" aria-hidden="true" style="opacity:<?= $bannerOpacity ?>"></div>
+                <?php endif; ?>
+                <?php if ($bannerTitle !== '' || $bannerSubtitle !== '' || $bannerLink !== ''): ?>
+                    <div class="home-banner-caption">
+                        <div>
+                            <?php if ($bannerTitle !== ''): ?><h2><?= e($bannerTitle) ?></h2><?php endif; ?>
+                            <?php if ($bannerSubtitle !== ''): ?><p><?= e($bannerSubtitle) ?></p><?php endif; ?>
+                        </div>
+                        <?php if ($bannerLink !== ''): ?>
+                            <a href="<?= e($bannerLink) ?>">ดูรายละเอียด <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <?php if (count($banners) > 1): ?>
+        <div class="home-banner-toolbar">
+            <button type="button" class="hero-arrow-prev" aria-label="สไลด์ก่อนหน้า"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+            <span class="home-banner-count" data-slide-count>1 / <?= count($banners) ?></span>
+            <button type="button" class="hero-arrow-next" aria-label="สไลด์ถัดไป"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <?php if ($sliderMode === 'auto'): ?>
+                <button type="button" class="hero-playback" aria-label="เล่นสไลด์อัตโนมัติ" aria-pressed="false"><i data-lucide="play" aria-hidden="true"></i><i data-lucide="pause" aria-hidden="true"></i></button>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+    </section>
+</div>
 <?php endif; ?>
-<?php if(in_array($view,['home','all'],true)): ?>
-<form class="portal-search" method="get" role="search"><?= icon('search') ?><label class="sr-only" for="systemSearch">ค้นหาระบบ</label><input id="systemSearch" name="q" type="search" value="<?= e($_GET['q'] ?? '') ?>" placeholder="<?= $category==='student'?'ค้นหาระบบนักศึกษา...':'ค้นหาระบบ เช่น N-NET, ครุภัณฑ์, คะแนน' ?>" autocomplete="off"><input type="hidden" name="view" value="all"><input type="hidden" name="category" value="<?= e($category) ?>"><?php if($serverCatalog): ?><button type="submit" class="search-reset">ค้นหา</button><?php else: ?><button type="reset" class="search-reset" aria-label="ล้างคำค้น">ล้าง</button><?php endif; ?></form>
-<?php if($view==='home'): ?>
-<div id="homeContent"><section class="banner-slider" aria-label="แนะนำ สกร.เสนา"><div class="banner-slides"><img data-slide="0" src="assets/images/sena-banner.jpg" alt="ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา แหล่งเรียนรู้และวัฒนธรรม" width="1920" height="756"><img data-slide="1" src="assets/images/sena-banner-2.jpg" alt="ส่งเสริมการเรียนรู้ พัฒนาทักษะ สร้างโอกาส และพัฒนาคุณภาพชีวิต" width="1920" height="758" hidden></div><div class="slider-controls"><button aria-label="ภาพประชาสัมพันธ์ 1" aria-pressed="true" data-slide-target="0"></button><button aria-label="ภาพประชาสัมพันธ์ 2" aria-pressed="false" data-slide-target="1"></button></div></section>
-<section class="home-menu" aria-label="หมวดหมู่บริการ"><h2 class="sr-only">เลือกบริการที่ต้องการ</h2>
-<?php foreach(category_definitions() as $tile): ?><a class="menu-tile tone-<?= e($tile['tone']) ?>" href="?category=<?= e($tile['key']) ?>"><span class="tile-icon"><?= icon($tile['icon']) ?></span><span><?= e($tile['label']) ?></span></a><?php endforeach; ?>
-<?php foreach([['news','ข่าวสาร','speakerphone','blue'],['contact','ติดต่อเรา','phone','green']] as [$key,$label,$glyph,$tone]): ?><a class="menu-tile tone-<?= $tone ?>" href="?view=<?= $key ?>"><span class="tile-icon"><?= icon($glyph) ?></span><span><?= $label ?></span></a><?php endforeach; ?>
-</section></div>
-<?php endif; ?>
-<section class="portal-catalog" id="systems" <?= $view==='home'?'hidden':'' ?> data-initial-category="<?= e($category) ?>" data-home="<?= $view==='home'?'true':'false' ?>" <?= $serverCatalog?'data-server-search="true"':'' ?>>
-<?php if($category==='all'): ?><nav class="catalog-filters" aria-label="หมวดหมู่ระบบ"><a href="?view=all" aria-current="true">ทั้งหมด</a><?php foreach(categories() as $key=>$label): ?><a href="?category=<?= $key ?>"><?= e($label) ?></a><?php endforeach; ?></nav><?php endif; ?>
-<div class="results-heading"><h2 id="resultsTitle"><?= e($current[0]) ?></h2><span id="resultCount" aria-live="polite"><?= $serverCatalog?number_format($catalogTotal).' ระบบ':'' ?></span></div>
-<div class="portal-system-grid">
-<?php foreach($systems as $i=>$s): $systemCategories=system_categories($s,$settings); $matches=$category==='all'||in_array($category,$systemCategories,true); $tones=['school'=>'blue','file-text'=>'blue','building'=>'red','compass'=>'cyan','chart-bar'=>'green','certificate'=>'purple','clipboard'=>'blue','book'=>'red','users'=>'green','apps'=>'purple']; $tone=$tones[$s['icon']] ?? 'purple'; ?>
-<article class="system-card portal-system-card tone-<?= $tone ?>" data-category="<?= e(implode(' ',$systemCategories)) ?>" data-search="<?= e($s['name'].' '.$s['description'].' '.system_category_labels($s,$settings)) ?>" <?= !$matches?'hidden':'' ?>><span class="service-icon" style="<?= $s['color']!=='#176b55'?'--tone:'.e($s['color']).';--tint:color-mix(in srgb,'.e($s['color']).' 12%,white)':'' ?>"><?php $iconMode=$settings['system_icon_'.$s['id']] ?? 'favicon'; $uploadedIcon=uploaded_icon_filename($settings,(int)$s['id']); if($iconMode==='upload' && $uploadedIcon): ?><img class="service-favicon" src="system-icon.php?id=<?= (int)$s['id'] ?>&amp;v=<?= e($uploadedIcon) ?>" alt="" width="40" height="40" loading="lazy" decoding="async" data-service-favicon><?php elseif($s['url'] && $iconMode==='favicon'): ?><img class="service-favicon" src="favicon.php?id=<?= (int)$s['id'] ?>&amp;v=<?= e($settings['favicon_rev_'.$s['id']] ?? 'v2') ?>" alt="" width="40" height="40" loading="lazy" decoding="async" data-service-favicon><?php endif; ?><span class="service-glyph" style="--glyph:url('../icons/<?= e(in_array($s['icon'],icons(),true)?$s['icon']:'apps') ?>.svg')" aria-hidden="true"></span></span><h3><?= e($s['name']) ?></h3><p><?= e($s['description']) ?></p><?php if($s['url']): ?><a class="system-open" href="<?= e($s['url']) ?>" target="_blank" rel="noopener noreferrer"><span class="sr-only">เข้าใช้งาน <?= e($s['name']) ?> (เปิดแท็บใหม่)</span><?= icon('arrow-right') ?></a><?php else: ?><span class="pending">รอเพิ่มลิงก์ระบบ</span><?php endif; ?></article>
-<?php endforeach; ?></div><div class="empty-state" id="emptyState" <?= !$serverCatalog || $catalogTotal!==0?'hidden':'' ?>><?= icon('search') ?><h3>ไม่พบระบบที่ค้นหา</h3><p>ลองใช้คำค้นอื่น หรือดูระบบทั้งหมด</p><a class="button" href="?view=all">แสดงระบบทั้งหมด</a></div><?php if($serverCatalog && $catalogTotal>24): ?><nav class="portal-pagination" aria-label="แบ่งหน้าบริการ"><span>หน้า <?= $catalogPage ?> / <?= (int)ceil($catalogTotal/24) ?></span><?php foreach([$catalogPage-1=>'ก่อนหน้า',$catalogPage+1=>'ถัดไป'] as $number=>$label):if($number<1 || $number>ceil($catalogTotal/24))continue; ?><a class="button secondary" href="?<?= e(http_build_query(array_merge($_GET,['view'=>'all','page'=>$number]))) ?>"><?= $label ?></a><?php endforeach; ?></nav><?php endif; ?><noscript><style>#systems{display:block!important}</style><p>เปิด JavaScript เพื่อค้นหาชื่อระบบ</p></noscript>
+
+<!-- ════════ SENA Digital Hub One-Stop Gateway ════════ -->
+<section class="hub-gateway-wrap container" aria-label="ทางลัดเข้าสู่ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร">
+    <div class="hub-gateway-bar">
+        <div class="hub-gateway-main">
+            <span class="hub-gateway-icon" aria-hidden="true"><i data-lucide="layout-grid"></i></span>
+            <div class="hub-gateway-copy">
+                <span class="hub-gateway-kicker">SENA DIGITAL HUB · ONE-STOP PORTAL</span>
+                <h2>ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร</h2>
+                <p>รวมทุกระบบงานทั้ง 6 หมวดภารกิจไว้หน้าเดียว ค้นหาด้วยคำคุ้นเคยเจอใน 5 วินาที พร้อมปักหมุดงานด่วน รายการโปรด และคู่มือย่อ 1 นาที</p>
+            </div>
+        </div>
+        <div class="hub-gateway-actions">
+            <div class="hub-gateway-chips">
+                <a href="<?= BASE_URL ?>/hub/?category=student">การศึกษา / ITW51</a>
+                <a href="<?= BASE_URL ?>/hub/?category=staff">ใบลา / E-Office / WFH</a>
+                <a href="<?= BASE_URL ?>/hub/?category=reports">SAR / กผ-04 / งบฯ</a>
+                <a href="<?= BASE_URL ?>/hub/?category=forms">แบบฟอร์ม / เครื่องมือ</a>
+                <a href="<?= BASE_URL ?>/hub/?view=favorites">รายการโปรด</a>
+            </div>
+            <a href="<?= BASE_URL ?>/hub/" class="hub-gateway-btn">
+                <span>เปิดศูนย์บริการครู</span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
 </section>
-<?php elseif($view==='news'||$view==='contact'): ?>
-<section class="portal-page"><div class="page-icon tone-<?= $view==='news'?'blue':'green' ?>"><?= icon($view==='news'?'speakerphone':'phone') ?></div><h1><?= $view==='news'?'ข่าวสารและประชาสัมพันธ์':'ติดต่อ สกร.เสนา' ?></h1><p><?= nl2br(e($settings[$view==='news'?'notice':'contact'] ?? '')) ?></p><a class="button" href="./">กลับหน้าแรก</a></section>
-<?php else: ?>
-<section class="portal-page"><div class="page-icon tone-<?= $view==='favorites'?'amber':'purple' ?>"><?= icon($view==='favorites'?'star':'user') ?></div><span class="coming-soon">เตรียมเปิดใช้งาน</span><h1><?= $view==='favorites'?'ระบบโปรดของคุณ':'โปรไฟล์ของคุณ' ?></h1><p><?= $view==='favorites'?'บันทึกระบบที่ใช้บ่อยไว้ในที่เดียว ฟีเจอร์นี้จะเปิดใช้งานพร้อมระบบสมาชิกในขั้นถัดไป':'เข้าใช้งานด้วย LINE และดูบริการตามสิทธิ์ของคุณ ฟีเจอร์นี้อยู่ในแผนพัฒนาขั้นถัดไป' ?></p><a class="button" href="?view=all">ดูระบบทั้งหมด</a><a class="profile-admin" href="admin/">เข้าสู่ระบบผู้ดูแล <?= icon('arrow-right') ?></a></section>
-<?php endif; ?>
-<?php if($view==='home'): ?><section class="home-help" id="contact"><p><?= nl2br(e($settings['contact'] ?? '')) ?></p><a href="?view=contact">ติดต่อเรา <?= icon('arrow-right') ?></a></section><?php endif; ?>
-</main>
-<footer class="portal-footer">ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา</footer>
-<?php $bottom=public_navigation('bottom');if($bottom): ?><nav class="bottom-nav" aria-label="แถบนำทางด้านล่าง" style="grid-template-columns:repeat(<?= count($bottom) ?>,minmax(0,1fr))"><?php foreach($bottom as $item): $target=$item['target'];$active=$target===('./')?$view==='home':($target==='?view='.$view || ($category!=='all' && $target==='?category='.$category)); ?><a href="<?= e($target) ?>" <?= $active?'aria-current="page"':'' ?> <?= valid_url($target)?'target="_blank" rel="noopener noreferrer"':'' ?>><?= icon($item['icon']) ?><span><?= e($item['label']) ?></span></a><?php endforeach; ?></nav><?php endif; ?>
-</div></body></html>
+
+<!-- 3-Column Homepage Layout -->
+<div class="homepage-layout">
+
+    <!-- ════════ Left Sidebar ════════ -->
+    <aside class="sidebar-left" id="sidebarLeft" <?= !empty($smartCanvas) ? 'data-smart-canvas-region="left"' : '' ?>>
+        <?php if ($managedSidebars): ?>
+            <?= smartRender($db,$cmsHomePage,$smartHome['document'],$smartHome['legacy'],editing:!empty($smartCanvas),frozen:$smartHome['frozen'] ?? false,region:'left') ?>
+        <?php else: ?>
+        <div class="sidebar-card">
+            <h2 class="sidebar-card-header" id="home-navigation-heading">
+                <i data-lucide="menu" aria-hidden="true"></i>
+                เมนูนำทาง
+            </h2>
+            <nav class="sidebar-nav" aria-labelledby="home-navigation-heading">
+                <?php
+                $renderSidebarMenu = function ($menus, $depth = 0) use (&$renderSidebarMenu, $currentPage, $currentUrl) {
+                    foreach ($menus as $menu) {
+                        if ($menu['type'] === 'dropdown' && !empty($menu['children'])) {
+                ?>
+                            <div class="sidebar-nav-group">
+                                <div class="sidebar-nav-group-label"><?= e($menu['title']) ?></div>
+                <?php
+                            $renderSidebarMenu($menu['children'], $depth + 1);
+                ?>
+                            </div>
+                <?php
+                        } else {
+                            $menuUrl = resolveUrl($menu['url']);
+                            $isActive = false;
+                            if ($menu['url'] === '/') {
+                                $isActive = ($currentPage === 'index' && empty($_GET['type']));
+                            } elseif (!isExternalUrl($menu['url'])) {
+                                $isActive = ($currentUrl === $menuUrl || (strlen($menu['url']) > 1 && strpos($currentUrl, $menu['url']) !== false));
+                            }
+                            $iconName = !empty($menu['icon']) ? $menu['icon'] : 'chevron-right';
+                ?>
+                            <a href="<?= e($menuUrl) ?>" target="<?= e($menu['target']) ?>"<?= $menu['target'] === '_blank' ? ' rel="noopener noreferrer"' : '' ?><?= $isActive ? ' aria-current="page"' : '' ?> class="sidebar-nav-item <?= $isActive ? 'active' : '' ?>" style="--menu-depth:<?= (int)$depth ?>;">
+                                <span class="sidebar-nav-icon" aria-hidden="true">
+                                    <i data-lucide="<?= e($iconName) ?>"></i>
+                                </span>
+                                <span class="sidebar-nav-text"><?= e($menu['title']) ?></span>
+                            </a>
+                <?php
+                        }
+                    }
+                };
+                $renderSidebarMenu($sidebarMenus);
+                ?>
+            </nav>
+        </div>
+        <?php endif; ?>
+    </aside>
+
+    <!-- ════════ Main Content ════════ -->
+    <main class="homepage-main" id="homepageMain">
+        <h1 class="sr-only"><?= e($siteName) ?></h1>
+
+        <?php if ($useCmsHomeSections): ?>
+            <div class="cms-home-main cms-public-page" <?= !empty($smartPreviewHome) ? 'data-smart-canvas-output' : '' ?> style="--cms-accent:<?= e($cmsHomePage['accent_color']) ?>;--cms-card-radius:<?= (int)$cmsHomePage['card_radius'] ?>px;">
+                <?= $smartHome ? smartRender($db,$cmsHomePage,$smartHome['document'],$smartHome['legacy'],editing:!empty($smartCanvas),frozen:$smartHome['frozen'] ?? false) : cmsRenderSectionsHtml($cmsHomePage, $cmsHomeSections, false) ?>
+            </div>
+        <?php else: ?>
+        <?php foreach ($homepageSections as $homepageSection): ?>
+            <?php
+            $sectionType = normalizeHomepageSectionType($homepageSection['section_type'] ?? '');
+            $presetKey = (string)($homepageSection['preset_key'] ?? '');
+            $sectionTitle = trim((string)($homepageSection['title'] ?? ''));
+            $sectionSubtitle = trim((string)($homepageSection['subtitle'] ?? ''));
+            $sectionIcon = normalizeLucideIconName($homepageSection['icon'] ?? 'layout-template', 'layout-template');
+            $sectionAccent = normalizeHexColor($homepageSection['accent_color'] ?? '#0d47a1', '#0d47a1');
+            $sectionBg = normalizeHomepageBackgroundStyle($homepageSection['background_style'] ?? 'plain');
+            $sectionPadding = normalizeHomepagePaddingSize($homepageSection['padding_size'] ?? 'normal');
+            $sectionLayout = normalizeHomepageLayout($homepageSection['layout'] ?? 'default');
+            $showSectionHeader = !empty($homepageSection['show_header']);
+            ?>
+
+            <?php if ($sectionType === 'preset' && $presetKey === 'news_ticker' && !empty($latestNews)): ?>
+                <section class="news-ticker-section homepage-managed-section homepage-padding-<?= e($sectionPadding) ?>" style="--section-accent:<?= e($sectionAccent) ?>;padding:1px 0 0;">
+                    <div class="container">
+                        <div class="news-ticker-container fade-in">
+                            <div class="ticker-badge">
+                                <i data-lucide="<?= e($sectionIcon) ?>" style="width:16px;height:16px"></i> <?= e($sectionTitle ?: 'ข่าว') ?>
+                            </div>
+                            <div class="ticker-content">
+                                <marquee onmouseover="this.stop();" onmouseout="this.start();" scrollamount="4">
+                                    <?php foreach ($latestNews as $i => $news): ?>
+                                        <a <?= publishedNewsLinkAttributes($news) ?> class="ticker-link"><?= e($news['title']) ?></a>
+                                        <?= $i < count($latestNews) - 1 ? '<span class="ticker-separator">&nbsp;&nbsp;•&nbsp;&nbsp;</span>' : '' ?>
+                                    <?php endforeach; ?>
+                                </marquee>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            <?php elseif ($sectionType === 'preset' && $presetKey === 'latest_news'): ?>
+                <section class="news-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" id="news" style="--section-accent:<?= e($sectionAccent) ?>;">
+                    <div class="container">
+                        <?php if ($showSectionHeader): ?>
+                            <div class="section-title fade-in">
+                                <h2><i data-lucide="<?= e($sectionIcon) ?>" style="width:32px;height:32px"></i> <?= e($sectionTitle ?: 'ข่าวประชาสัมพันธ์') ?></h2>
+                                <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($homeNewsTemplate = publishedHomeNewsTemplate()): ?>
+                            <?= renderHomeNewsTemplate($homeNewsTemplate, $latestNews) ?>
+                        <?php else: ?>
+                        <div class="news-featured-grid">
+                            <?php if (!empty($latestNews)):
+                                $featuredNews = $latestNews[0];
+                                $featuredImage = publishedNewsImageUrl($featuredNews);
+                                $otherNews = array_slice($latestNews, 1, 4);
+                            ?>
+                                <div class="news-featured-card fade-in">
+                                    <a <?= publishedNewsLinkAttributes($featuredNews) ?>>
+                                        <div class="card-image">
+                                            <?php if ($featuredImage !== ''): ?>
+                                                <img src="<?= e($featuredImage) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($featuredNews) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
+                                            <?php else: ?>
+                                                <div class="placeholder-img"><i data-lucide="image" style="width:48px;height:48px"></i></div>
+                                            <?php endif; ?>
+                                            <span class="card-badge">เรื่องเด่น</span>
+                                        </div>
+                                        <div class="card-overlay">
+                                            <div class="card-date">
+                                                <i data-lucide="calendar" style="width:14px;height:14px"></i> <?= e(publishedNewsDate($featuredNews)) ?>
+                                                <?php if ($featuredNews['external_url']): ?><span class="news-source-label">Facebook <i data-lucide="arrow-up-right" aria-hidden="true"></i></span><?php endif; ?>
+                                                <?php if ($featuredNews['is_pinned']): ?><span class="news-important-label">ข่าวสำคัญ</span><?php endif; ?>
+                                            </div>
+                                            <h3 class="card-title"><?= e($featuredNews['title']) ?></h3>
+                                            <p class="card-excerpt"><?= e($featuredNews['excerpt'] ?: truncateText((string)$featuredNews['content'], 100)) ?></p>
+                                        </div>
+                                    </a>
+                                </div>
+
+                                <div class="news-list-cards">
+                                    <?php foreach ($otherNews as $news): ?>
+                                        <?php $imageUrl = publishedNewsImageUrl($news); ?>
+                                        <a <?= publishedNewsLinkAttributes($news) ?> class="news-list-item fade-in">
+                                            <div class="list-item-image">
+                                                <?php if ($imageUrl !== ''): ?>
+                                                    <img src="<?= e($imageUrl) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($news) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
+                                                <?php else: ?>
+                                                    <div class="placeholder-img"><i data-lucide="image" style="width:24px;height:24px"></i></div>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="list-item-content">
+                                                <h4 class="list-item-title"><?= e($news['title']) ?></h4>
+                                                <div class="list-item-meta">
+                                                    <span class="card-date"><i data-lucide="calendar" style="width:12px;height:12px"></i> <?= e(publishedNewsDate($news)) ?></span>
+                                                    <?php if ($news['is_pinned']): ?><span class="news-important-label">ข่าวสำคัญ</span><?php endif; ?>
+                                                    <?php if ($news['external_url']): ?>
+                                                        <span class="news-source-label">Facebook <i data-lucide="arrow-up-right" aria-hidden="true"></i></span>
+                                                    <?php else: ?>
+                                                        <span class="card-views"><i data-lucide="eye" style="width:12px;height:12px"></i> <?= number_format((int)$news['views']) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if (empty($latestNews)): ?>
+                            <div style="text-align:center; padding:40px; color:var(--text-muted);">
+                                <i data-lucide="inbox" style="width:48px;height:48px;margin-bottom:16px;display:inline-block"></i>
+                                <p>ยังไม่มีข่าวประกาศ</p>
+                            </div>
+                        <?php endif; ?>
+                        <?php endif; ?>
+
+                        <div class="see-all-btn fade-in">
+                            <a href="<?= BASE_URL ?>/news.php">ดูข่าวทั้งหมด <i data-lucide="arrow-right" style="width:16px;height:16px"></i></a>
+                        </div>
+                    </div>
+                </section>
+            <?php elseif ($sectionType === 'preset' && $presetKey === 'downloads' && !empty($downloads)): ?>
+                <section class="downloads-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" id="downloads" style="--section-accent:<?= e($sectionAccent) ?>;">
+                    <div class="container">
+                        <?php if ($showSectionHeader): ?>
+                            <div class="section-title fade-in">
+                                <h2><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px"></i> <?= e($sectionTitle ?: 'เอกสาร / ดาวน์โหลด') ?></h2>
+                                <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="downloads-list">
+                            <?php foreach ($downloads as $dl):
+                                $typeClass = strtolower($dl['file_type'] ?? 'pdf');
+                                if (in_array($typeClass, ['doc', 'docx'])) $typeClass = 'doc';
+                                elseif (in_array($typeClass, ['xls', 'xlsx'])) $typeClass = 'xls';
+                                else $typeClass = 'pdf';
+
+                                $iconName = $typeClass === 'doc' ? 'file-text' : ($typeClass === 'xls' ? 'file-spreadsheet' : 'file');
+                            ?>
+                                <div class="download-item fade-in">
+                                    <div class="dl-icon <?= $typeClass ?>">
+                                        <i data-lucide="<?= $iconName ?>" style="width:22px;height:22px"></i>
+                                    </div>
+                                    <div class="dl-info">
+                                        <div class="dl-title"><?= e($dl['title']) ?></div>
+                                        <div class="dl-meta"><?= strtoupper($dl['file_type'] ?? 'PDF') ?> <?= $dl['file_size'] ? '• ' . e($dl['file_size']) : '' ?></div>
+                                    </div>
+                                    <a href="<?= e(getDownloadUrl($dl)) ?>" class="dl-btn">
+                                        <i data-lucide="download" style="width:14px;height:14px"></i> ดาวน์โหลด
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </section>
+            <?php elseif ($sectionType === 'preset' && $presetKey === 'document_tabs' && !empty($docCategories)): ?>
+                <?php $docTabPrefix = 'main-tab-' . (int)$homepageSection['id'] . '-'; ?>
+                <section class="main-document-tabs section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
+                    <div class="container">
+                        <?php if ($showSectionHeader): ?>
+                            <div class="section-title fade-in" style="display:flex; justify-content:space-between; align-items:flex-end;">
+                                <div>
+                                    <h2 style="display:flex;align-items:center;gap:8px;color:var(--section-accent);"><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px;"></i> <?= e($sectionTitle ?: 'เอกสาร') ?></h2>
+                                    <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
+                                </div>
+                                <a href="<?= BASE_URL ?>/downloads.php" style="color:var(--section-accent); font-weight:600; font-size:0.9rem; display:flex; align-items:center; gap:4px;">ดูทั้งหมด <i data-lucide="arrow-right" style="width:16px;height:16px;"></i></a>
+                            </div>
+                        <?php endif; ?>
+                        <div class="main-doc-container fade-in">
+                            <div class="doc-tabs-nav-main">
+                                <?php foreach ($docCategories as $i => $cat): ?>
+                                    <button class="doc-tab-btn-main <?= $i === 0 ? 'active' : '' ?>" data-tab="<?= e($docTabPrefix . $i) ?>">
+                                        <?php
+                                        $catIcon = 'file';
+                                        if (strpos($cat, 'กฎหมาย') !== false) $catIcon = 'scale';
+                                        elseif (strpos($cat, 'หลักสูตร') !== false) $catIcon = 'book-open';
+                                        elseif (strpos($cat, 'คู่มือ') !== false) $catIcon = 'file-text';
+                                        elseif (strpos($cat, 'วิชาการ') !== false) $catIcon = 'book';
+                                        ?>
+                                        <i data-lucide="<?= $catIcon ?>" style="width:16px;height:16px;"></i> <?= e($cat) ?>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="doc-tabs-content-main">
+                                <?php foreach ($docCategories as $i => $cat): ?>
+                                    <?php $catDownloads = getDownloadsByCategory($cat, 10); ?>
+                                    <div class="doc-tab-pane-main <?= $i === 0 ? 'active' : '' ?>" id="<?= e($docTabPrefix . $i) ?>">
+                                        <?php if (!empty($catDownloads)): ?>
+                                            <div class="main-doc-grid">
+                                                <?php foreach ($catDownloads as $dl): ?>
+                                                    <div class="main-doc-item">
+                                                        <div class="doc-item-title"><?= e($dl['title']) ?></div>
+                                                        <a href="<?= e(getDownloadUrl($dl)) ?>" class="doc-item-link">
+                                                            <i data-lucide="folder" style="width:14px;height:14px;"></i> <?= e($cat) ?>
+                                                        </a>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <div class="empty-state" style="padding:40px;text-align:center;color:var(--text-muted);">ยังไม่มีเอกสารหมวดนี้</div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            <?php elseif ($sectionType === 'preset' && $presetKey === 'calendar' && !empty($settings['google_calendar_embed_url'])): ?>
+                <section class="main-calendar-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
+                    <div class="container">
+                        <?php if ($showSectionHeader): ?>
+                            <div class="section-title fade-in">
+                                <h2 style="display:flex;align-items:center;gap:8px;color:var(--section-accent);"><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px;"></i> <?= e($sectionTitle ?: 'แผนปฏิบัติงาน') ?></h2>
+                                <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                        <div class="calendar-embed-container-main fade-in" style="position:relative; padding-bottom:70%; height:0; overflow:hidden; border-radius:var(--radius-lg); border:1px solid var(--border-color); background:#fff; box-shadow:var(--shadow-sm);">
+                            <iframe src="<?= e($settings['google_calendar_embed_url']) ?>" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" frameborder="0" scrolling="no"></iframe>
+                        </div>
+                    </div>
+                </section>
+            <?php elseif ($sectionType !== 'preset'): ?>
+                <section class="homepage-custom-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?> homepage-layout-<?= e($sectionLayout) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
+                    <div class="container">
+                        <?php if ($showSectionHeader): ?>
+                            <div class="section-title fade-in">
+                                <h2><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px"></i> <?= e($sectionTitle) ?></h2>
+                                <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($sectionType === 'content'): ?>
+                            <div class="homepage-rich-content fade-in">
+                                <?= $homepageSection['content'] ?>
+                            </div>
+                        <?php elseif ($sectionType === 'embed'): ?>
+                            <?php $homepageEmbeds = cmsPublicVideoItems(decodeHomepageEmbeds($homepageSection['embeds_json'] ?? '[]', $homepageSection['embed_url'] ?? '', $homepageSection['content'] ?? '')); ?>
+                            <?php if (!empty($homepageEmbeds)): ?>
+                                <?php
+                                $embedHasFreeLayout = !empty(array_filter($homepageEmbeds, 'homepageItemHasFreeLayout'));
+                                if ($embedHasFreeLayout) {
+                                    $homepageEmbeds = applyHomepageFreeLayoutFallback($homepageEmbeds, $sectionLayout, 260);
+                                }
+                                $embedLayoutHeight = getHomepageFreeLayoutHeight($homepageEmbeds, 260);
+                                ?>
+                                <div class="homepage-embed-grid <?= $embedHasFreeLayout ? 'homepage-free-layout' : '' ?> fade-in" <?= $embedHasFreeLayout ? 'style="min-height:' . (int)$embedLayoutHeight . 'px;"' : '' ?>>
+                                    <?php foreach ($homepageEmbeds as $embed): ?>
+                                        <?php $embedWidth = normalizeHomepageItemWidth($embed['width'] ?? 0); ?>
+                                        <?php $embedX = normalizeHomepageItemPosition($embed['x'] ?? 0); ?>
+                                        <?php $embedY = normalizeHomepageItemOffset($embed['y'] ?? 0); ?>
+                                        <?php $embedHeight = normalizeHomepageItemHeight($embed['height'] ?? 0); ?>
+                                        <?php $embedTitleFontSize = normalizeFontSizeValue($embed['title_font_size'] ?? 16, 16, 12, 34); ?>
+                                        <article class="homepage-embed-card" style="--embed-title-font-size:<?= (int)$embedTitleFontSize ?>px;<?= $embedWidth > 0 ? '--item-width:' . (int)$embedWidth . '%;' : '' ?><?= $embedHasFreeLayout ? '--item-x:' . $embedX . '%;--item-y:' . $embedY . 'px;' : '' ?><?= $embedHeight > 0 ? '--item-height:' . (int)$embedHeight . 'px;' : '' ?>">
+                                            <?php if ($embed['title'] !== ''): ?><h3><?= nl2br(e($embed['title'])) ?></h3><?php endif; ?>
+                                            <div class="homepage-embed-box">
+                                                <?php if ($embed['url'] !== ''): ?>
+                                                    <iframe src="<?= e($embed['url']) ?>" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                                <?php else: ?>
+                                                    <?= $embed['code'] ?>
+                                                <?php endif; ?>
+                                            </div>
+                                        </article>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        <?php elseif ($sectionType === 'cards'): ?>
+                            <?php $homepageCards = decodeHomepageCards($homepageSection['cards_json'] ?? '[]'); ?>
+                            <?php if (!empty($homepageCards)): ?>
+                                <?php
+                                $cardHasFreeLayout = !empty(array_filter($homepageCards, 'homepageItemHasFreeLayout'));
+                                if ($cardHasFreeLayout) {
+                                    $homepageCards = applyHomepageFreeLayoutFallback($homepageCards, $sectionLayout, 220);
+                                }
+                                $cardLayoutHeight = getHomepageFreeLayoutHeight($homepageCards, 220);
+                                ?>
+                                <div class="homepage-info-cards <?= $cardHasFreeLayout ? 'homepage-free-layout' : '' ?> fade-in" <?= $cardHasFreeLayout ? 'style="min-height:' . (int)$cardLayoutHeight . 'px;"' : '' ?>>
+                                    <?php foreach ($homepageCards as $card): ?>
+                                        <?php $cardWidth = normalizeHomepageItemWidth($card['width'] ?? 0); ?>
+                                        <?php $cardX = normalizeHomepageItemPosition($card['x'] ?? 0); ?>
+                                        <?php $cardY = normalizeHomepageItemOffset($card['y'] ?? 0); ?>
+                                        <?php $cardHeight = normalizeHomepageItemHeight($card['height'] ?? 0); ?>
+                                        <?php $cardTitleFontSize = normalizeFontSizeValue($card['title_font_size'] ?? 17, 17, 12, 34); ?>
+                                        <?php $cardTextFontSize = normalizeFontSizeValue($card['text_font_size'] ?? 15, 15, 12, 28); ?>
+                                        <article class="homepage-info-card" style="--card-accent:<?= e($card['color']) ?>;--card-title-font-size:<?= (int)$cardTitleFontSize ?>px;--card-text-font-size:<?= (int)$cardTextFontSize ?>px;<?= $cardWidth > 0 ? '--item-width:' . (int)$cardWidth . '%;' : '' ?><?= $cardHasFreeLayout ? '--item-x:' . $cardX . '%;--item-y:' . $cardY . 'px;' : '' ?><?= $cardHeight > 0 ? '--item-height:' . (int)$cardHeight . 'px;' : '' ?>">
+                                            <div class="homepage-info-card-icon"><i data-lucide="<?= e($card['icon']) ?>" style="width:22px;height:22px"></i></div>
+                                            <h3><?= nl2br(e($card['title'])) ?></h3>
+                                            <?php if ($card['text'] !== ''): ?><p><?= nl2br(e($card['text'])) ?></p><?php endif; ?>
+                                            <?php if ($card['link'] !== ''): ?>
+                                                <a href="<?= e($card['link']) ?>" class="homepage-info-card-link">
+                                                    <?= e($card['button'] !== '' ? $card['button'] : 'ดูเพิ่มเติม') ?>
+                                                    <i data-lucide="arrow-right" style="width:14px;height:14px"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                        </article>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <?php endif; ?>
+
+    </main>
+
+    <!-- ════════ Right Sidebar ════════ -->
+    <aside class="sidebar-right" id="sidebarRight" <?= !empty($smartCanvas) ? 'data-smart-canvas-region="right"' : '' ?>>
+        <?php if ($managedSidebars): ?>
+            <?= smartRender($db,$cmsHomePage,$smartHome['document'],$smartHome['legacy'],editing:!empty($smartCanvas),frozen:$smartHome['frozen'] ?? false,region:'right') ?>
+        <?php else: ?>
+
+        <!-- Directors Section -->
+        <div class="sidebar-executives-widget">
+            <div class="sidebar-card-header">
+                <i data-lucide="award" style="width:16px;height:16px;color:var(--primary)"></i>
+                <?= e($settings['sidebar_executives_title'] ?? 'ผู้บริหาร') ?>
+            </div>
+            <div class="sidebar-executives-list">
+                <?php if (!empty($sidebarExecutives)): ?>
+                    <?php foreach ($sidebarExecutives as $exec): ?>
+                        <?php $execNameFontSize = normalizeFontSizeValue($exec['name_font_size'] ?? 17, 17, 12, 32); ?>
+                        <?php $execPositionFontSize = normalizeFontSizeValue($exec['position_font_size'] ?? 13, 13, 10, 28); ?>
+                        <div class="executive-card-vertical" style="--executive-name-font-size:<?= (int)$execNameFontSize ?>px;--executive-position-font-size:<?= (int)$execPositionFontSize ?>px;">
+                            <div class="executive-img-wrapper">
+                                <div class="executive-img-large portrait-frame" <?= portraitFrameAttributes(normalizePortraitFraming($exec)) ?>>
+                                    <?php if ($exec['image']): ?>
+                                        <img src="<?= e(normalizeRichContentUrl($exec['image'])) ?>" alt="<?= e($exec['name']) ?>" loading="lazy">
+                                    <?php else: ?>
+                                        <div class="placeholder-img"><i data-lucide="user" style="width:48px;height:48px;color:var(--text-muted)"></i></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="executive-info-center">
+                                <div class="executive-name-center"><?= nl2br(e($exec['name'])) ?></div>
+                                <div class="executive-position-center"><?= nl2br(e($exec['position'])) ?></div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <?php $directorImage = trim((string)($settings['director_image'] ?? '')); ?>
+                    <?php $directorNameFontSize = normalizeFontSizeValue($settings['director_name_font_size'] ?? 17, 17, 12, 32); ?>
+                    <?php $directorPositionFontSize = normalizeFontSizeValue($settings['director_position_font_size'] ?? 13, 13, 10, 28); ?>
+                    <div class="executive-card-vertical" style="--executive-name-font-size:<?= (int)$directorNameFontSize ?>px;--executive-position-font-size:<?= (int)$directorPositionFontSize ?>px;">
+                        <div class="executive-img-wrapper">
+                            <div class="executive-img-large portrait-frame" <?= portraitFrameAttributes(normalizePortraitFraming($settings, 'director_image_')) ?>>
+                                <?php if ($directorImage !== ''): ?>
+                                    <img src="<?= e(normalizeRichContentUrl($directorImage)) ?>" alt="<?= e($settings['director_name'] ?? 'ผู้บริหาร') ?>" loading="lazy">
+                                <?php else: ?>
+                                    <div class="placeholder-img"><i data-lucide="user" style="width:48px;height:48px;color:var(--text-muted)"></i></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="executive-info-center">
+                            <div class="executive-name-center"><?= nl2br(e($settings['director_name'] ?? 'ผู้อำนวยการ สกร.อำเภอเสนา')) ?></div>
+                            <div class="executive-position-center"><?= nl2br(e($settings['director_position'] ?? 'ผู้อำนวยการ')) ?></div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+
+
+        <!-- Categories Card -->
+        <?php if (!empty($newsCategories)): ?>
+            <div class="sidebar-categories">
+                <div class="sidebar-card-header">
+                    <i data-lucide="tag" style="width:16px;height:16px"></i>
+                    หมวดหมู่ข่าว
+                </div>
+                <div class="sidebar-cat-list">
+                    <?php foreach ($newsCategories as $cat): ?>
+                        <a href="<?= BASE_URL ?>/news.php?category=<?= (int)$cat['id'] ?>">
+                            <i data-lucide="folder" style="width:14px;height:14px"></i>
+                            <?= e($cat['name']) ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+
+
+        <!-- Quick Links -->
+        <?php if (!empty($quickLinks)): ?>
+            <div class="sidebar-card-header" style="background:#fff;border-radius:var(--radius-lg) var(--radius-lg) 0 0;border:1px solid var(--border-color);border-bottom:none;margin-bottom:-1px;position:relative;z-index:1;margin-top:1.5rem;">
+                <i data-lucide="link" style="width:16px;height:16px;color:var(--primary)"></i>
+                ลิงก์รูปภาพ
+            </div>
+            <div class="sidebar-links" style="margin-top:-12px;">
+                <?php
+                $linkColors = ['#3b82f6', '#f97316', '#8b5cf6', '#eab308', '#ef4444', '#10b981', '#ec4899', '#06b6d4'];
+                foreach ($quickLinks as $qi => $link):
+                    $bgColor = $linkColors[$qi % count($linkColors)];
+                    $iconName = normalizeLucideIconName($link['icon'] ?? 'link', 'link');
+                    $imageUrl = getQuickLinkImageSrc($link['image_url'] ?? '');
+                    $useImageIcon = quickLinkUsesImageIcon($link);
+                ?>
+                    <a href="<?= e($link['url']) ?>" target="_blank" class="sidebar-link-btn" style="background: <?= e($bgColor) ?>;">
+                        <?php if ($useImageIcon): ?>
+                            <img src="<?= e($imageUrl) ?>" alt="<?= e($link['title']) ?>" referrerpolicy="no-referrer">
+                        <?php else: ?>
+                            <i data-lucide="<?= e($iconName) ?>" style="width:22px;height:22px"></i>
+                        <?php endif; ?>
+                        <?= e($link['title']) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php endif; ?>
+    </aside>
+
+</div>
+
+<?php include __DIR__ . '/includes/footer.php'; ?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Document Tabs Switching
+        const docTabs = document.querySelectorAll('.doc-tab-btn-main');
+        if (docTabs.length > 0) {
+            docTabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const section = this.closest('.main-document-tabs') || document;
+                    section.querySelectorAll('.doc-tab-btn-main').forEach(t => t.classList.remove('active'));
+                    section.querySelectorAll('.doc-tab-pane-main').forEach(p => p.classList.remove('active'));
+
+                    this.classList.add('active');
+
+                    const tabId = this.getAttribute('data-tab');
+                    const pane = document.getElementById(tabId);
+                    if (pane) pane.classList.add('active');
+                });
+            });
+        }
+    });
+</script>

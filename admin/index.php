@@ -1,81 +1,187 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php'; require_admin(); require_once dirname(__DIR__).'/app/favicon.php'; require_once dirname(__DIR__).'/app/uploads.php'; require dirname(__DIR__).'/app/admin-layout.php';
-$error=''; $draft=null; $newUpload=null;
-try {
- if ($_SERVER['REQUEST_METHOD']==='POST') {
-  check_csrf(); $action=(string)($_POST['action'] ?? '');
-  if ($action==='logout') { $_SESSION=[]; session_destroy(); header('Location: login.php'); exit; }
-  if ($action==='save') {
-   $submittedCategories=$_POST['categories'] ?? (isset($_POST['category']) ? [$_POST['category']] : []);
-   $validCategories=is_array($submittedCategories) && count($submittedCategories)>0 && count($submittedCategories)<=count(categories());
-   if ($validCategories) foreach($submittedCategories as $key) { if(!is_string($key) || !isset(categories()[$key])) { $validCategories=false; break; } }
-   $selectedCategories=is_array($submittedCategories) ? array_values(array_filter(array_keys(categories()),fn($key)=>in_array($key,$submittedCategories,true))) : [];
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
+require_once __DIR__ . '/../includes/smart_documents.php';
+requireLogin();
 
-   $draft=['id'=>(int)($_POST['id'] ?? 0),'name'=>trim((string)($_POST['name'] ?? '')),'description'=>trim((string)($_POST['description'] ?? '')),'url'=>trim((string)($_POST['url'] ?? '')),'icon'=>(string)($_POST['icon'] ?? ''),'category'=>$selectedCategories[0] ?? '', 'categories'=>$selectedCategories,'color'=>(string)($_POST['color'] ?? ''),'sort_order'=>(int)($_POST['sort_order'] ?? 0),'active'=>isset($_POST['active'])?1:0,'featured'=>0,'icon_mode'=>(string)($_POST['icon_mode'] ?? 'favicon')];
-   if ($draft['name']==='' || mb_strlen($draft['name'])>150 || mb_strlen($draft['description'])>255) $error='กรุณาระบุชื่อไม่เกิน 150 ตัวอักษร และรายละเอียดไม่เกิน 255 ตัวอักษร';
-   elseif (!is_scalar($_POST['sort_order'] ?? 0) || filter_var($_POST['sort_order'] ?? 0,FILTER_VALIDATE_INT,['options'=>['min_range'=>-2147483648,'max_range'=>2147483647]])===false) $error='ลำดับต้องเป็นจำนวนเต็มในช่วงที่รองรับ';
-   elseif ($draft['url']!=='' && (!valid_url($draft['url']) || strlen($draft['url'])>2048)) $error='URL ต้องขึ้นต้นด้วย http:// หรือ https:// และยาวไม่เกิน 2,048 ตัวอักษร';
-   elseif (!in_array($draft['icon_mode'],['favicon','icon','upload'],true)) $error='รูปแบบไอคอนไม่ถูกต้อง';
-   elseif (!$validCategories) $error='กรุณาเลือกอย่างน้อย 1 หมวดหมู่ และใช้หมวดหมู่ที่มีในระบบ';
-   elseif (!isset(categories()[$draft['category']]) || !in_array($draft['icon'],icons(),true) || !preg_match('/^#[0-9a-fA-F]{6}$/',$draft['color'])) $error='หมวดหมู่ ไอคอน หรือสีไม่ถูกต้อง';
-   if (!$error) {
-    $previousUpload=uploaded_icon_filename(settings_for_systems(db(),[$draft['id']]),$draft['id']);
-    if ($draft['id']) { $exists=db()->prepare('SELECT id FROM systems WHERE id=?'); $exists->execute([$draft['id']]); if (!$exists->fetchColumn()) $error='ไม่พบระบบที่ต้องการแก้ไข'; }
-    if (!$error && isset($_FILES['icon_file']) && ($_FILES['icon_file']['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
-     try { $newUpload=uploaded_icon_save($_FILES['icon_file']); $draft['icon_mode']='upload'; }
-     catch(InvalidArgumentException $uploadError) { $error=$uploadError->getMessage(); }
-    }
-    if (!$error && $draft['icon_mode']==='upload' && !$newUpload && (!$previousUpload || !is_file(uploaded_icon_directory().'/'.$previousUpload))) $error='กรุณาอัปโหลดรูปไอคอนก่อนเลือกใช้รูปที่อัปโหลด';
-   }
-   if (!$error) {
-    $values=[$draft['name'],$draft['description'],$draft['url']?:null,$draft['icon'],$draft['category'],$draft['color'],$draft['sort_order'],$draft['active']];
-    db()->beginTransaction();
-    if ($draft['id']) { $stmt=db()->prepare('UPDATE systems SET name=?,description=?,url=?,icon=?,category=?,color=?,sort_order=?,active=? WHERE id=?'); $stmt->execute([...$values,$draft['id']]); }
-    else { $stmt=db()->prepare('INSERT INTO systems(name,description,url,icon,category,color,sort_order,active) VALUES (?,?,?,?,?,?,?,?)'); $stmt->execute($values); }
-    $savedId=$draft['id'] ?: (int)db()->lastInsertId();
-    $stmt=db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'); $stmt->execute(['system_categories_'.$savedId,json_encode($draft['categories'],JSON_UNESCAPED_UNICODE)]); if(management_ready(db())) { $rel=db()->prepare('DELETE FROM system_categories WHERE system_id=?');$rel->execute([$savedId]);$rel=db()->prepare('INSERT INTO system_categories(system_id,category_key) VALUES (?,?)');foreach($draft['categories'] as $key)$rel->execute([$savedId,$key]); } $stmt->execute(['system_icon_'.$savedId,$draft['icon_mode']]); $stmt->execute(['favicon_rev_'.$savedId,bin2hex(random_bytes(8))]); if($newUpload) $stmt->execute(['system_upload_'.$savedId,$newUpload]); audit_change(db(),$draft['id']?'system.update':'system.create',$draft['name']); db()->commit();
-    if($newUpload) { uploaded_icon_remove($previousUpload); $newUpload=null; }
-    $cacheFile=favicon_cache_file($draft['url'],dirname(__DIR__).'/config/favicon-cache'); if(is_file($cacheFile)) @unlink($cacheFile);
-   }
-  } elseif ($action==='bulk') {
-   $ids=$_POST['ids'] ?? []; $operation=(string)($_POST['operation'] ?? '');
-   if(!is_array($ids) || !$ids || count($ids)>100 || !in_array($operation,['show','hide'],true)) $error='เลือกระบบและคำสั่งให้ถูกต้อง (ไม่เกิน 100 รายการ)';
-   else { foreach($ids as $id) if(!is_scalar($id) || !ctype_digit((string)$id) || (int)$id<1) $error='รายการระบบไม่ถูกต้อง';
-    if(!$error){$ids=array_unique(array_map('intval',$ids));db()->beginTransaction();$stmt=db()->prepare('UPDATE systems SET active=? WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$stmt->execute([$operation==='show'?1:0,...$ids]);audit_change(db(),'system.bulk',$operation.' · '.count($ids).' ระบบ');db()->commit();}
-   }
-  } elseif ($action==='refresh_favicon') {
-   $id=(int)($_POST['id'] ?? 0); $stmt=db()->prepare('SELECT url FROM systems WHERE id=?'); $stmt->execute([$id]); $url=$stmt->fetchColumn();
-   if(!$url) $error='กรุณาใส่ URL ของระบบก่อนดึง Favicon ใหม่';
-   else { $file=favicon_cache_file($url,dirname(__DIR__).'/config/favicon-cache'); if(is_file($file) && !@unlink($file)) $error='ล้างแคชไม่ได้ กรุณาตรวจสิทธิ์โฟลเดอร์ config/favicon-cache';
-    else { $stmt=db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'); $stmt->execute(['favicon_rev_'.$id,bin2hex(random_bytes(8))]); $_SESSION['flash']='ล้างแคชแล้ว หน้า Hub จะลองดึง Favicon ใหม่'; header('Location: index.php?edit='.$id.'#editor'); exit; }
-   }
-  } elseif ($action==='delete') { $id=(int)($_POST['id'] ?? 0); $deletedUpload=uploaded_icon_filename(settings_for_systems(db(),[$id]),$id); db()->beginTransaction(); audit_change(db(),'system.delete','ระบบ #'.$id); $stmt=db()->prepare('DELETE FROM systems WHERE id=?'); $stmt->execute([$id]); $stmt=db()->prepare('DELETE FROM settings WHERE setting_key=?'); $stmt->execute(['system_icon_'.$id]); $stmt->execute(['favicon_rev_'.$id]); $stmt->execute(['system_categories_'.$id]); $stmt->execute(['system_upload_'.$id]); db()->commit(); uploaded_icon_remove($deletedUpload); }
-  elseif ($action==='settings') {
-   $public=trim((string)($_POST['public_url'] ?? '')); $contact=trim((string)($_POST['contact'] ?? '')); $notice=trim((string)($_POST['notice'] ?? ''));
-   if ($public!=='' && (!valid_url($public) || parse_url($public,PHP_URL_SCHEME)!=='https' || strlen($public)>2048 || parse_url($public,PHP_URL_FRAGMENT) || parse_url($public,PHP_URL_QUERY))) $error='กรุณาใช้ URL สาธารณะแบบ https:// โดยไม่มี query หรือ #';
-   elseif(mb_strlen($contact)>2000 || mb_strlen($notice)>2000) $error='ข้อความต้องไม่เกิน 2,000 ตัวอักษร';
-   else { $stmt=db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'); db()->beginTransaction(); foreach(['public_url'=>$public,'contact'=>$contact,'notice'=>$notice] as $k=>$v) $stmt->execute([$k,$v]); audit_change(db(),'settings.update','ข้อมูลหน้าเว็บ');db()->commit(); }
-  } else $error='คำสั่งไม่ถูกต้อง';
-  if (!$error) { $_SESSION['flash']='บันทึกเรียบร้อยแล้ว'; header('Location: index.php'.($action==='settings'?'#settings':($action==='password'?'#security':''))); exit; }
- }
- $settings=[];
- $q=mb_substr(trim((string)($_GET['q'] ?? '')),0,100);$filter=(string)($_GET['category'] ?? '');$status=(string)($_GET['status'] ?? '');
- $where=[];$params=[];
- if($q!==''){$where[]='(name LIKE ? OR description LIKE ?)';$params[]='%'.$q.'%';$params[]='%'.$q.'%';}
- if(isset(categories()[$filter])){$where[]=management_ready(db())?'EXISTS (SELECT 1 FROM system_categories sc WHERE sc.system_id=systems.id AND sc.category_key=?)':'category=?';$params[]=$filter;}
- if(in_array($status,['visible','hidden','pending'],true))$where[]=['visible'=>'active=1','hidden'=>'active=0','pending'=>"(url IS NULL OR url='')"][$status];
- $clause=$where?' WHERE '.implode(' AND ',$where):'';
- $stmt=db()->prepare('SELECT COUNT(*) FROM systems'.$clause);$stmt->execute($params);$total=(int)$stmt->fetchColumn();
- $page=max(1,min((int)($_GET['page'] ?? 1),max(1,(int)ceil($total/25))));$offset=($page-1)*25;
- $stmt=db()->prepare('SELECT * FROM systems'.$clause.' ORDER BY sort_order,id LIMIT 25 OFFSET '.$offset);$stmt->execute($params);$systems=$stmt->fetchAll();
- $stats=db()->query("SELECT COUNT(*) total, COALESCE(SUM(active=1 AND url IS NOT NULL AND url<>''),0) ready, COALESCE(SUM(active=1 AND (url IS NULL OR url='')),0) pending FROM systems")->fetch();
- $edit=$draft ?? ['id'=>0,'name'=>'','description'=>'','url'=>'','icon'=>'apps','category'=>'student','color'=>'#176b55','sort_order'=>(int)db()->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM systems')->fetchColumn(),'active'=>1];
- if (!$draft && isset($_GET['edit'])) { $stmt=db()->prepare('SELECT * FROM systems WHERE id=?'); $stmt->execute([(int)$_GET['edit']]); $found=$stmt->fetch(); if($found) $edit=$found; else $error='ไม่พบระบบที่ต้องการแก้ไข'; }
- $settings=settings_for_systems(db(),[...array_column($systems,'id'),$edit['id']]);
-} catch(Throwable $err) { uploaded_icon_remove($newUpload); try { if(db()->inTransaction()) db()->rollBack(); } catch(Throwable $ignored) {} unavailable($err); }
-$edit['categories']=$edit['categories'] ?? system_categories($edit,$settings);
-$edit['icon_mode']=$edit['icon_mode'] ?? ($edit['id']?($settings['system_icon_'.$edit['id']] ?? 'favicon'):'favicon');
-admin_open('catalog','ระบบและเว็บไซต์','จัดการบริการ ค้นหาทุกหน้า และเลือกเปิด–ซ่อนหลายรายการพร้อมกัน');admin_feedback($error); ?>
-<div class="admin-status-strip" aria-label="System status"><div class="status-tile status-purple"><?= icon('apps') ?><div><strong><?= number_format($stats['total']) ?></strong><span>ระบบทั้งหมด</span></div></div><div class="status-tile status-green"><?= icon('link') ?><div><strong><?= number_format($stats['ready']) ?></strong><span>พร้อมใช้งาน</span></div></div><div class="status-tile status-amber"><?= icon('clipboard') ?><div><strong><?= number_format($stats['pending']) ?></strong><span>รอเพิ่มลิงก์</span></div></div></div><div class="admin-layout"><section class="panel"><div class="panel-heading"><h2>รายการระบบ <span class="count"><?= number_format($total) ?></span></h2><a href="index.php#editor">เพิ่มระบบ</a></div><form method="get" class="catalog-toolbar"><label class="sr-only" for="catalogQuery">ค้นหาระบบ</label><input type="search" id="catalogQuery" name="q" placeholder="ค้นหาชื่อหรือรายละเอียด" value="<?= e($q) ?>"><select name="category" aria-label="กรองหมวดหมู่"><option value="">ทุกหมวดหมู่</option><?php foreach(categories() as $k=>$v): ?><option value="<?= e($k) ?>" <?= $filter===$k?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select><select name="status" aria-label="กรองสถานะ"><option value="">ทุกสถานะ</option><?php foreach(['visible'=>'แสดงอยู่','hidden'=>'ซ่อนแล้ว','pending'=>'รอเพิ่มลิงก์'] as $k=>$v): ?><option value="<?= $k ?>" <?= $status===$k?'selected':'' ?>><?= $v ?></option><?php endforeach; ?></select><button class="button secondary">ค้นหา</button><a href="index.php">ล้าง</a></form><form method="post" id="bulkSystems" class="bulk-toolbar"><input type="hidden" name="csrf" value="<?= e(csrf()) ?>"><input type="hidden" name="action" value="bulk"><label class="checkbox"><input type="checkbox" data-select-all="system-selection">เลือกทั้งหน้านี้</label><select name="operation" aria-label="คำสั่งสำหรับรายการที่เลือก"><option value="show">แสดงบน Hub</option><option value="hide">ซ่อนจาก Hub</option></select><button class="button secondary">ใช้กับที่เลือก</button></form><p class="search-result" role="status">พบ <?= number_format($total) ?> รายการ · แสดงครั้งละ 25 รายการ</p><div class="admin-list"><?php foreach($systems as $s): ?><div class="admin-row"><input class="system-selection" type="checkbox" name="ids[]" form="bulkSystems" value="<?= (int)$s['id'] ?>" aria-label="เลือก <?= e($s['name']) ?>"><span class="system-icon" style="--system-color:<?= e($s['color']) ?>"><?php $rowUpload=uploaded_icon_filename($settings,(int)$s['id']); if(($settings['system_icon_'.$s['id']] ?? 'favicon')==='upload' && $rowUpload): ?><img class="uploaded-row-icon" src="../system-icon.php?id=<?= (int)$s['id'] ?>&amp;v=<?= e($rowUpload) ?>" alt="" width="30" height="30"><?php else: ?><?= icon($s['icon']) ?><?php endif; ?></span><div class="row-info"><strong><?= e($s['name']) ?></strong><small><?= e(system_category_labels($s,$settings)) ?> · ลำดับ <?= e($s['sort_order']) ?> · <?= !$s['active']?'ซ่อนแล้ว':($s['url']?'พร้อมใช้งาน':'รอเพิ่มลิงก์') ?></small></div><a class="edit-link" href="?edit=<?= $s['id'] ?>#editor">แก้ไข</a><form method="post" data-confirm="ลบระบบ <?= e($s['name']) ?>? การลบนี้ไม่กระทบเว็บไซต์เดิม"><input type="hidden" name="csrf" value="<?= e(csrf()) ?>"><input type="hidden" name="id" value="<?= $s['id'] ?>"><button class="delete-button" name="action" value="delete">ลบ</button></form></div><?php endforeach; ?><?php if(!$systems): ?><p>ไม่พบรายการ ล้างตัวกรองหรือเพิ่มระบบใหม่</p><?php endif; ?></div><?php pagination($page,$total); ?></section>
-<section class="panel" id="editor"><div class="editor-symbol"><?= icon($edit['id']?'file-text':'plus') ?></div><h2><?= $edit['id']?'แก้ไขระบบ':'เพิ่มระบบใหม่' ?></h2><form method="post" enctype="multipart/form-data" data-dirty-form><input type="hidden" name="csrf" value="<?= e(csrf()) ?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= e($edit['id']) ?>"><label>ชื่อระบบ<input name="name" required maxlength="150" value="<?= e($edit['name']) ?>"></label><label>รายละเอียด<textarea name="description" maxlength="255" rows="2"><?= e($edit['description']) ?></textarea></label><label>URL เว็บไซต์<input name="url" type="url" maxlength="2048" placeholder="https://your-system.com" value="<?= e($edit['url']) ?>"><small>เว้นว่างเพื่อแสดง “รอเพิ่มลิงก์ระบบ”</small></label><fieldset class="category-picker"><legend>หมวดหมู่ <span>เลือกได้หลายหมวด</span></legend><p id="categoryHint">เลือกอย่างน้อย 1 หมวด เว็บไซต์จะแสดงในทุกหมวดที่เลือก โดยใช้ข้อมูลเดียวกัน</p><div class="category-options"><?php foreach(categories() as $k=>$v): ?><label><input type="checkbox" name="categories[]" value="<?= e($k) ?>" <?= in_array($k,$edit['categories'],true)?'checked':'' ?> aria-describedby="categoryHint"><span><?= e($v) ?></span></label><?php endforeach; ?></div></fieldset><label>รูปภาพของระบบ<select name="icon_mode"><option value="favicon" <?= $edit['icon_mode']==='favicon'?'selected':'' ?>>ดึง Favicon จากเว็บไซต์เดิม</option><option value="icon" <?= $edit['icon_mode']==='icon'?'selected':'' ?>>ใช้ไอคอนที่เลือกด้านล่าง</option><option value="upload" <?= $edit['icon_mode']==='upload'?'selected':'' ?>>ใช้รูปที่อัปโหลดเอง</option></select><small>หากเว็บไม่มี Favicon หรือดึงไม่ได้ ระบบจะใช้ไอคอนด้านล่างแทน</small></label><div class="icon-upload"><label for="iconFile">อัปโหลดรูปไอคอน<input id="iconFile" type="file" name="icon_file" accept="image/png,image/jpeg,image/webp" aria-describedby="uploadHint"></label><p id="uploadHint">PNG, JPG หรือ WebP ไม่เกิน 2 MB ระบบย่อรูปให้พอดีและจัดกึ่งกลาง เมื่อเลือกรูปใหม่จะใช้รูปนี้แทนไอคอนเดิม</p><?php $uploadedPreview=uploaded_icon_filename($settings,(int)$edit['id']); ?><div class="upload-preview" <?= !$uploadedPreview?'hidden':'' ?>><img id="iconPreview" <?= $uploadedPreview?'src="../system-icon.php?id='.(int)$edit['id'].'&amp;v='.e($uploadedPreview).'"':'' ?> alt="ตัวอย่างรูปไอคอน" width="64" height="64"><span id="iconPreviewLabel">รูปที่อัปโหลดไว้ — เว้นช่องไฟล์ว่างเพื่อเก็บรูปนี้</span></div><p class="upload-feedback" role="status" id="uploadFeedback"></p></div><div class="form-grid"><label>ไอคอน<select name="icon"><?php foreach(icons() as $i): ?><option <?= $edit['icon']===$i?'selected':'' ?>><?= e($i) ?></option><?php endforeach; ?></select></label><label>สีไอคอน<input type="color" name="color" value="<?= e($edit['color']) ?>"></label><label>ลำดับ<input type="number" name="sort_order" min="-2147483648" max="2147483647" value="<?= e($edit['sort_order']) ?>"></label></div><label class="checkbox"><input type="checkbox" name="active" <?= $edit['active']?'checked':'' ?>>แสดงบนหน้า Hub</label><div class="form-actions"><button class="button">บันทึกระบบ</button><?php if($edit['id']): ?><a href="index.php#editor">ยกเลิก</a><?php endif; ?></div></form><?php if($edit['id'] && $edit['url']): ?><form method="post" class="favicon-refresh"><input type="hidden" name="csrf" value="<?= e(csrf()) ?>"><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><button class="button secondary" name="action" value="refresh_favicon">ดึง Favicon ใหม่</button><p>ใช้เมื่อเว็บเดิมเปลี่ยนรูป หรือการดึงครั้งก่อนขัดข้อง</p></form><?php endif; ?></section></div>
-<?php admin_close(); ?>
+$adminTitle = 'ภาพรวมเว็บไซต์';
+$adminBase = BASE_URL . '/admin/';
+$db = getDB();
+$facebookState = getFacebookNewsState($db);
+$smartHealthy = smartAvailable($db);
+$opsHealthy = senaOperationsReady($db);
+$isAdmin = ($_SESSION['admin_role'] ?? '') === 'admin';
+$reviewCount = 0;
+$reviewItems = $recentOperations = [];
+if ($smartHealthy) {
+    $reviewCount = (int)$db->query("SELECT COUNT(*) FROM smart_documents d JOIN cms_pages p ON p.id=d.page_id
+        WHERE d.stage='review' AND p.status<>'archived'")->fetchColumn();
+    $reviewItems = $db->query("SELECT d.page_id,d.updated_at,p.title FROM smart_documents d JOIN cms_pages p ON p.id=d.page_id
+        WHERE d.stage='review' AND p.status<>'archived' ORDER BY d.updated_at DESC,d.page_id DESC LIMIT 5")->fetchAll();
+}
+if ($opsHealthy && $isAdmin) {
+    $recentOperations = $db->query('SELECT a.event,a.subject_id,a.created_at,u.fullname FROM sena_operator_audit a
+        LEFT JOIN users u ON a.actor_id=u.id ORDER BY a.id DESC LIMIT 6')->fetchAll();
+}
+$backupDirectory = $isAdmin ? getenv('SENA_BACKUP_DIR') : false;
+$backupMarker = $backupDirectory ? rtrim($backupDirectory,'/').'/last-success' : '';
+$backupTime = $backupMarker !== '' && is_file($backupMarker) ? filemtime($backupMarker) : false;
+$auditLabels = [
+    'account_create'=>'เพิ่มบัญชี','account_update'=>'แก้ไขบัญชี','account_disable'=>'ระงับบัญชี',
+    'account_enable'=>'เปิดใช้งานบัญชี','contact_status'=>'เปลี่ยนสถานะคำร้อง','theme'=>'บันทึกรูปแบบเว็บไซต์',
+];
+$facebookStatus = facebookNewsStatus($facebookState);
+$newRequests = (int)$db->query("SELECT COUNT(*) FROM contact_requests WHERE status = 'new'")->fetchColumn();
+$visits = getVisitorStats();
+$stats = [
+    ['ข่าวบนเว็บไซต์', (int)getCount('news'), 'newspaper', 'news.php'],
+    ['ข้อความใหม่', $newRequests, 'inbox', 'contact_requests.php?status=new'],
+    ['ไฟล์และเอกสาร', (int)getCount('downloads'), 'folder-open', 'downloads.php'],
+    ['ยอดเข้าชมวันนี้', (int)$visits['today'], 'activity', ''],
+];
+
+$quickActions = [
+    ['จัดการข่าว', 'ตรวจรายการข่าวและสถานะเผยแพร่', 'newspaper', 'news.php'],
+    ['หน้าเว็บไซต์', 'เลือกหน้าและเปิด Smart Builder', 'layout-template', 'cms_pages.php'],
+    ['เปลี่ยนแบนเนอร์', 'จัดภาพประชาสัมพันธ์หน้าแรก', 'image', 'banners.php'],
+    ['จัดการเอกสาร', 'เพิ่มไฟล์และลิงก์ดาวน์โหลด', 'folder-open', 'downloads.php'],
+];
+
+$recentUpdates = $db->query("SELECT id, title, created_at, source FROM (
+    SELECT id, title, created_at, 'news' AS source FROM news
+    UNION ALL SELECT id, title, created_at, 'newsletter' AS source FROM newsletters
+    UNION ALL SELECT id, title, created_at, 'article' AS source FROM articles
+    UNION ALL SELECT id, title, created_at, 'report' AS source FROM operation_reports
+) recent_content ORDER BY created_at DESC, source, id DESC LIMIT 6")->fetchAll();
+$sourceLabels = [
+    'news' => ['ข่าวประชาสัมพันธ์', 'newspaper', 'news.php'],
+    'newsletter' => ['จดหมายข่าว', 'mail-open', 'newsletter.php'],
+    'article' => ['บทความ', 'book-open', 'articles.php'],
+    'report' => ['รายงานผลดำเนินงาน', 'clipboard-list', 'reports.php'],
+];
+
+include __DIR__ . '/includes/admin_header.php';
+include __DIR__ . '/includes/admin_sidebar.php';
+?>
+
+<div class="workspace-dashboard">
+    <section class="workspace-stats" aria-label="สถิติเบื้องต้น">
+        <?php foreach ($stats as [$label, $value, $icon, $path]): ?>
+            <article class="workspace-stat">
+                <i data-lucide="<?= e($icon) ?>" aria-hidden="true"></i>
+                <div><strong><?= number_format($value) ?></strong>
+                    <?php if ($path !== ''): ?>
+                        <a href="<?= e($adminBase . $path) ?>"><?= e($label) ?></a>
+                    <?php else: ?>
+                        <span><?= e($label) ?></span>
+                    <?php endif; ?>
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </section>
+
+    <div class="workspace-dashboard-grid">
+        <section class="workspace-panel" aria-labelledby="workspace-actions-title">
+            <div class="workspace-panel-heading">
+                <h2 id="workspace-actions-title">งานที่ใช้บ่อย</h2>
+                <a class="btn btn-primary" href="<?= e($adminBase . 'news.php?action=add') ?>"><i data-lucide="plus" aria-hidden="true"></i> เพิ่มข่าว</a>
+            </div>
+            <div class="workspace-quick-actions">
+                <?php foreach ($quickActions as [$label, $description, $icon, $path]): ?>
+                    <a href="<?= e($adminBase . $path) ?>">
+                        <span class="workspace-quick-icon"><i data-lucide="<?= e($icon) ?>" aria-hidden="true"></i></span>
+                        <span class="workspace-quick-copy"><strong><?= e($label) ?></strong><small><?= e($description) ?></small></span>
+                        <i data-lucide="chevron-right" aria-hidden="true"></i>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </section>
+
+        <section class="workspace-social-panel" aria-labelledby="workspace-facebook-title">
+            <span class="workspace-social-icon" aria-hidden="true"><?= renderSocialIcon('facebook', 24) ?></span>
+            <h2 id="workspace-facebook-title">ข่าวจาก Facebook</h2>
+            <span class="workspace-status workspace-status-<?= e($facebookStatus['tone']) ?>"><?= e($facebookStatus['label']) ?></span>
+            <?php if ($facebookState['synced_at']): ?>
+                <p><?= number_format($facebookState['post_count']) ?> โพสต์ <span aria-hidden="true">·</span> <?= e(facebookNewsSyncTime($facebookState['synced_at'])) ?></p>
+            <?php endif; ?>
+            <a href="<?= e($adminBase . 'facebook_news.php') ?>">จัดการการเชื่อมต่อ <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+        </section>
+    </div>
+
+    <div class="workspace-dashboard-grid">
+        <section class="workspace-panel" aria-labelledby="workspace-review-title">
+            <div class="workspace-panel-heading">
+                <h2 id="workspace-review-title">เพจรอตรวจ <?= number_format($reviewCount) ?></h2>
+                <a href="<?= e($adminBase.'cms_pages.php') ?>">หน้าเว็บไซต์ทั้งหมด</a>
+            </div>
+            <?php if (!$smartHealthy): ?>
+                <p role="status">ยังไม่ติดตั้งตาราง Smart CMS</p>
+            <?php elseif (!$reviewItems): ?>
+                <p>ยังไม่มีฉบับร่างที่ส่งตรวจ</p>
+            <?php else: ?>
+                <ul class="workspace-recent-list">
+                <?php foreach ($reviewItems as $item): ?>
+                    <li><a href="<?= e($adminBase.'smart_builder.php?id='.(int)$item['page_id']) ?>">
+                        <i data-lucide="file-check" aria-hidden="true"></i>
+                        <strong><?= e($item['title']) ?></strong>
+                        <time datetime="<?= e(substr($item['updated_at'],0,10)) ?>"><?= e(thaiDateShort($item['updated_at'])) ?></time>
+                    </a></li>
+                <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+        <section class="workspace-panel" aria-labelledby="workspace-system-title">
+            <div class="workspace-panel-heading"><h2 id="workspace-system-title">สถานะระบบ</h2></div>
+            <ul>
+                <li>ฐานข้อมูล MySQL ตอบสนอง</li>
+                <li>Smart Builder <?= $smartHealthy ? 'พร้อมใช้งาน' : 'รอติดตั้ง' ?></li>
+                <li>ติดตามคำร้อง <?= $opsHealthy ? 'พร้อมใช้งาน' : 'รอติดตั้ง' ?></li>
+                <?php if ($isAdmin): ?>
+                <li>สำรองข้อมูลรายวัน <?= $backupTime ? 'ล่าสุด '.e(thaiDateShort(date('Y-m-d',$backupTime))) : ($backupDirectory ? 'ยังไม่มีผลสำรอง' : 'ยังไม่ได้กำหนดตารางงาน') ?></li>
+                <?php endif; ?>
+            </ul>
+            <p><a href="<?= e($adminBase.'smart_settings.php') ?>">สถานะ Smart CMS และตรวจลิงก์</a></p>
+        </section>
+    </div>
+
+    <?php if ($isAdmin && $opsHealthy): ?>
+    <section class="workspace-panel">
+        <div class="workspace-panel-heading"><h2>การเปลี่ยนแปลงล่าสุดโดยเจ้าหน้าที่</h2><a href="<?= e($adminBase.'site_users.php') ?>">จัดการบัญชี</a></div>
+        <?php if (!$recentOperations): ?><p>ยังไม่มีการเปลี่ยนแปลงที่บันทึกไว้</p><?php else: ?>
+        <ul>
+            <?php foreach ($recentOperations as $row): ?>
+            <li><?= e($auditLabels[$row['event']] ?? $row['event']) ?> · <?= e($row['fullname'] ?? 'บัญชีเดิม') ?> · <?= e(thaiDateShort($row['created_at'])) ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
+
+    <section class="workspace-panel workspace-recent" aria-labelledby="workspace-recent-title">
+        <div class="workspace-panel-heading"><h2 id="workspace-recent-title">รายการล่าสุด</h2></div>
+        <?php if ($recentUpdates): ?>
+            <ul class="workspace-recent-list">
+                <?php foreach ($recentUpdates as $update): ?>
+                    <?php [$label, $icon, $path] = $sourceLabels[$update['source']]; ?>
+                    <li>
+                        <a href="<?= e($adminBase . $path . '?action=edit&id=' . (int)$update['id']) ?>">
+                            <span class="workspace-quick-icon"><i data-lucide="<?= e($icon) ?>" aria-hidden="true"></i></span>
+                            <span class="workspace-quick-copy"><strong><?= e($update['title']) ?></strong><small><?= e($label) ?></small></span>
+                            <time datetime="<?= e(substr($update['created_at'], 0, 10)) ?>"><?= e(thaiDateShort($update['created_at'])) ?></time>
+                            <i data-lucide="chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php else: ?>
+            <p class="workspace-field-help">ยังไม่มีรายการ</p>
+        <?php endif; ?>
+    </section>
+</div>
+
+    </div>
+</main>
+<script src="<?= e(assetUrl('admin/js/admin.js')) ?>"></script>
+<script>window.lucide?.createIcons();</script>
+</body>
+</html>

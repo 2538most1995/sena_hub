@@ -1,0 +1,155 @@
+.public-catalog {
+    padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.public-catalog-filters {
+    display: grid;
+    grid-template-columns: auto minmax(10rem, 1fr) auto minmax(9rem, 15rem) auto;
+    align-items: center;
+    gap: .625rem;
+}
+
+.public-catalog-filters label,
+.public-catalog-heading {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.public-catalog-filters input,
+.public-catalog-filters select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .625rem .75rem;
+    border: 1px solid var(--border-color);
+    border-radius: .625rem;
+    background: var(--bg-card, #fff);
+    color: var(--text-primary);
+    font: inherit;
+}
+
+.public-catalog-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 2.75rem;
+    padding: .625rem 1rem;
+    border: 1px solid var(--primary);
+    border-radius: .625rem;
+    background: var(--primary);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.public-catalog-button:hover {
+    filter: brightness(.9);
+    color: #fff;
+}
+
+.public-catalog :is(input, select, button, a):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.public-catalog-button svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.public-catalog-heading {
+    margin-block: 1.5rem .75rem;
+    font-size: 1.125rem;
+}
+
+.public-catalog-state,
+.public-catalog-item {
+    padding: 1.125rem;
+    border: 1px solid var(--border-color);
+    border-radius: .75rem;
+    background: var(--bg-card, #fff);
+}
+
+.public-catalog-state {
+    margin-top: 1.5rem;
+    color: var(--text-secondary);
+}
+
+.public-catalog-list {
+    display: grid;
+    gap: .625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.public-catalog-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.public-catalog-item h3 {
+    margin: .25rem 0 0;
+    color: var(--text-primary);
+    font-size: 1.125rem;
+    line-height: 1.5;
+}
+
+.public-catalog-item h3 a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+.public-catalog-meta,
+.public-catalog-summary {
+    color: var(--text-secondary);
+}
+
+.public-catalog-meta {
+    font-size: .875rem;
+}
+
+.public-catalog-summary {
+    margin-top: .375rem;
+}
+
+.public-catalog-pagination {
+    align-items: center;
+    margin-top: 1.5rem;
+}
+
+.public-catalog-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+@media (max-width: 719px) {
+    .public-catalog-filters {
+        grid-template-columns: 1fr;
+        gap: .5rem;
+    }
+
+    .public-catalog-filters label:not(:first-child) {
+        margin-top: .25rem;
+    }
+
+    .public-catalog-filters .public-catalog-button {
+        justify-self: start;
+    }
+
+    .public-catalog-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
