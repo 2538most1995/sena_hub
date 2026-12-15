@@ -1844,8 +1844,13 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
         $latestNews = function_exists('getLatestNews') ? getLatestNews($newsOptions['limit'] ?? $newsLimit) : [];
         $html = $sectionOpen('news-section section-padding', 'news') . '<div class="container">' . $headerHtml('ข่าวประชาสัมพันธ์');
         $seeAll = '<div class="see-all-btn fade-in"><a href="' . cmsEscape($baseUrl . '/news.php') . '">ดูข่าวทั้งหมด <i data-lucide="arrow-right" style="width:16px;height:16px"></i></a></div>';
+        $afterNewsHtml = '';
+        if (!$adminPreview && ($page['page_type'] ?? '') === 'home' && function_exists('getDB')) {
+            require_once __DIR__ . '/home_agency_blocks.php';
+            $afterNewsHtml = renderHomeMonthlyReportsSection(getDB(), 6) . renderHomeProcurementSection(getDB(), 6);
+        }
         if ($template !== '') {
-            return $html . renderHomeNewsTemplate($template, $latestNews, $newsOptions) . $seeAll . '</div></section>';
+            return $html . renderHomeNewsTemplate($template, $latestNews, $newsOptions) . $seeAll . '</div></section>' . $afterNewsHtml;
         }
         if (!empty($latestNews)) {
             $newsExcerpt = static function (array $news, $length = 86) {
@@ -1969,7 +1974,7 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
         } else {
             $html .= '<div class="empty-state" style="text-align:center;padding:40px;color:var(--text-muted);"><p>ยังไม่มีข่าวประกาศ</p></div>';
         }
-        return $html . $seeAll . '</div></section>';
+        return $html . $seeAll . '</div></section>' . $afterNewsHtml;
     }
 
     if ($preset === 'downloads') {

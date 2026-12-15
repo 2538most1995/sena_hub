@@ -348,6 +348,11 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                         </div>
                     </div>
                 </section>
+                <?php
+                require_once __DIR__ . '/includes/home_agency_blocks.php';
+                echo renderHomeMonthlyReportsSection($db, 6);
+                echo renderHomeProcurementSection($db, 6);
+                ?>
             <?php elseif ($sectionType === 'preset' && $presetKey === 'downloads' && !empty($downloads)): ?>
                 <section class="downloads-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" id="downloads" style="--section-accent:<?= e($sectionAccent) ?>;">
                     <div class="container">

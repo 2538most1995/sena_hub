@@ -120,7 +120,7 @@ include __DIR__ . '/includes/header.php';
             </div>
             <p>การเปิดเผยข้อมูลการจัดซื้อจัดจ้างภาครัฐ ข่าวประกาศประกวดราคา คู่มือการให้บริการ และช่องทางรับบริการออนไลน์</p>
             <ul class="gov-link-list">
-                <li><a href="<?= BASE_URL ?>/news.php?q=%E0%B8%88%E0%B8%B1%E0%B8%94%E0%B8%8B%E0%B8%B7%E0%B9%89%E0%B8%AD"><span><span class="gov-link-code">O13</span>ประกาศจัดซื้อจัดจ้าง / ประกาศผู้ชนะการเสนอราคา</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
+                <li><a href="<?= BASE_URL ?>/procurement.php"><span><span class="gov-link-code">O13</span>ประกาศจัดซื้อจัดจ้าง / ประกาศผู้ชนะการเสนอราคา</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
                 <li><a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer"><span><span class="gov-link-code">e-GP</span>ระบบจัดซื้อจัดจ้างภาครัฐ กรมบัญชีกลาง</span><i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
                 <li><a href="<?= BASE_URL ?>/services.php"><span><span class="gov-link-code">E-Service</span>ศูนย์บริการประชาชนและติดตามสถานะคำร้อง</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
                 <li><a href="<?= BASE_URL ?>/news.php"><span><span class="gov-link-code">News</span>ข่าวประชาสัมพันธ์และประกาศราชการทั้งหมด</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>

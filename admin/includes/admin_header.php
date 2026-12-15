@@ -51,7 +51,7 @@ $adminUser = $_SESSION['admin_fullname'] ?? 'Admin';
         window.AdminMutationObserver = MutationObserver;
         window.dispatchEvent(new CustomEvent('admin-query-ready'));
     </script>
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script src="<?= e(assetUrl('js/lucide.min.js')) ?>"></script>
     <?php if ($adminLoadRichEditor ?? true): ?>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js" referrerpolicy="origin"></script>
     <?php endif; ?>

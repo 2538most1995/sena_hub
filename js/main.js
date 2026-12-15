@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initHomepageMediaEmbeds();
     initCookieBanner();
     initSatisfactionWidget();
+    initHomeAgencyBlocks();
 
     const refreshUrl = document.body.dataset.facebookRefresh;
     if (refreshUrl) {
@@ -742,16 +743,56 @@ function initNavbarSearch() {
     });
 }
 
-// ─── Accessible CSS News Ticker ───
+// ─── Accessible Smooth News Ticker (rAF + Pause/Play + Hover pause) ───
 function initAccessibleTicker() {
     document.querySelectorAll('[data-sena-ticker]').forEach((ticker) => {
+        const track = ticker.querySelector('.sena-ticker-track');
+        const firstGroup = ticker.querySelector('.sena-ticker-group');
         const btn = ticker.querySelector('[data-ticker-toggle]');
-        if (!btn) return;
-        btn.addEventListener('click', () => {
-            const paused = ticker.classList.toggle('is-paused');
-            btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
-            btn.setAttribute('aria-label', paused ? 'เล่นข่าวแถบเลื่อน' : 'หยุดการเลื่อนข่าว');
+        if (!track || !firstGroup) return;
+
+        let pos = 0;
+        let lastTime = 0;
+        let manualPaused = false;
+        let hovering = false;
+        let focused = false;
+        const speedPxPerSec = 52;
+
+        const step = (ts) => {
+            if (!lastTime) lastTime = ts;
+            const dt = Math.min(60, ts - lastTime);
+            lastTime = ts;
+
+            const loopWidth = firstGroup.offsetWidth + 28;
+            if (!manualPaused && !hovering && !focused && !document.hidden && loopWidth > 40) {
+                pos += (dt / 1000) * speedPxPerSec;
+                if (pos >= loopWidth) {
+                    pos -= loopWidth;
+                }
+                track.style.transform = `translate3d(${-pos.toFixed(2)}px, 0, 0)`;
+            }
+            window.requestAnimationFrame(step);
+        };
+
+        ticker.addEventListener('mouseenter', () => { hovering = true; });
+        ticker.addEventListener('mouseleave', () => { hovering = false; });
+        ticker.addEventListener('focusin', () => { focused = true; });
+        ticker.addEventListener('focusout', (event) => {
+            if (!ticker.contains(event.relatedTarget)) {
+                focused = false;
+            }
         });
+
+        if (btn) {
+            btn.addEventListener('click', () => {
+                manualPaused = !manualPaused;
+                ticker.classList.toggle('is-paused', manualPaused);
+                btn.setAttribute('aria-pressed', manualPaused ? 'true' : 'false');
+                btn.setAttribute('aria-label', manualPaused ? 'เล่นข่าวแถบเลื่อน' : 'หยุดการเลื่อนข่าว');
+            });
+        }
+
+        window.requestAnimationFrame(step);
     });
 }
 
@@ -853,6 +894,103 @@ function initSatisfactionWidget() {
                 }
             }
         });
+    });
+}
+
+// ─── Monthly Reports Filter & Responsive Media Preview Modal ───
+function initHomeAgencyBlocks() {
+    // 1. Monthly Report Media Type Filter Pills
+    document.querySelectorAll('[data-mrep-filters]').forEach((bar) => {
+        const section = bar.closest('.home-monthly-reports') || document;
+        const grid = section.querySelector('[data-mrep-grid]');
+        if (!grid) return;
+        const cards = Array.from(grid.querySelectorAll('[data-mrep-type]'));
+        const pills = Array.from(bar.querySelectorAll('[data-mrep-filter]'));
+
+        pills.forEach((pill) => {
+            pill.addEventListener('click', () => {
+                const target = pill.dataset.mrepFilter || 'all';
+                pills.forEach((p) => {
+                    const active = p === pill;
+                    p.classList.toggle('is-active', active);
+                    p.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                cards.forEach((card) => {
+                    const show = target === 'all' || card.dataset.mrepType === target;
+                    card.hidden = !show;
+                });
+            });
+        });
+    });
+
+    // 2. Responsive Media Preview Modal (Video / E-Book / PDF / Procurement PDF)
+    const modal = document.getElementById('senaMediaModal');
+    const frame = document.getElementById('senaMediaFrame');
+    const titleEl = document.getElementById('senaMediaTitle');
+    const labelEl = document.getElementById('senaMediaLabel');
+    const openLink = document.getElementById('senaMediaOpenLink');
+    const closeBtn = document.getElementById('senaMediaClose');
+    const stage = document.getElementById('senaMediaStage');
+    if (!modal || !frame) return;
+
+    let lastTrigger = null;
+
+    const closeModal = () => {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        modal.hidden = true;
+        document.body.classList.remove('lightbox-open');
+        frame.src = 'about:blank';
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+            lastTrigger.focus();
+        }
+        lastTrigger = null;
+    };
+
+    const openModal = (trigger) => {
+        const embed = trigger.dataset.mediaEmbed || '';
+        const openUrl = trigger.dataset.mediaOpen || embed;
+        const title = trigger.dataset.mediaTitle || 'ตัวอย่างสื่อ';
+        const label = trigger.dataset.mediaLabel || 'รายงานผลประจำเดือน';
+        const mode = trigger.dataset.mediaMode === 'video' ? 'video' : 'doc';
+        if (!embed) return;
+
+        lastTrigger = trigger;
+        if (titleEl) titleEl.textContent = title;
+        if (labelEl) labelEl.textContent = label;
+        if (openLink) {
+            openLink.href = openUrl;
+            openLink.hidden = !openUrl;
+        }
+        if (stage) {
+            stage.classList.toggle('is-video', mode === 'video');
+            stage.classList.toggle('is-doc', mode !== 'video');
+        }
+        frame.src = embed;
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('lightbox-open');
+        window.requestAnimationFrame(() => modal.classList.add('open'));
+        if (closeBtn) closeBtn.focus();
+    };
+
+    document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-media-preview]');
+        if (trigger) {
+            event.preventDefault();
+            openModal(trigger);
+            return;
+        }
+        if (event.target.closest('[data-media-close="true"]') || event.target.closest('#senaMediaClose')) {
+            closeModal();
+        }
+    });
+
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.hidden) {
+            event.preventDefault();
+            closeModal();
+        }
     });
 }
 

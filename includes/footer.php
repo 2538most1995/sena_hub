@@ -427,6 +427,31 @@ try {
     </div>
     <?php endif; ?>
 
+    <!-- Media Preview Modal (Monthly Reports Video / E-Book / PDF & Procurement PDF) -->
+    <div class="sena-media-modal" id="senaMediaModal" aria-hidden="true" hidden>
+        <div class="sena-media-backdrop" data-media-close="true"></div>
+        <div class="sena-media-dialog" role="dialog" aria-modal="true" aria-labelledby="senaMediaTitle">
+            <div class="sena-media-head">
+                <div class="sena-media-head-copy">
+                    <span class="sena-media-kicker" id="senaMediaLabel">ตัวอย่างสื่อ</span>
+                    <h3 id="senaMediaTitle"></h3>
+                </div>
+                <div class="sena-media-head-actions">
+                    <a href="#" id="senaMediaOpenLink" target="_blank" rel="noopener noreferrer" class="sena-media-ext">
+                        <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
+                        <span>เปิดหน้าเต็ม</span>
+                    </a>
+                    <button type="button" class="sena-media-close" id="senaMediaClose" aria-label="ปิดหน้าต่างแสดงสื่อ">
+                        <i data-lucide="x" style="width:20px;height:20px" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="sena-media-stage" id="senaMediaStage">
+                <iframe id="senaMediaFrame" title="แสดงตัวอย่างสื่อ" src="about:blank" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+        </div>
+    </div>
+
     <!-- Image Lightbox -->
     <div class="image-lightbox" id="imageLightbox" aria-hidden="true">
         <div class="image-lightbox-backdrop" data-lightbox-close="true"></div>

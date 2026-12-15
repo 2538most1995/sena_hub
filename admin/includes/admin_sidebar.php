@@ -17,6 +17,8 @@ $navGroups = [
         ['facebook_news', 'เชื่อมต่อ Facebook', 'radio', 'เฟซบุ๊ก ฟีด ซิงก์ โทเคน'],
         ['newsletter', 'จดหมายข่าว', 'mail-open', 'newsletter'],
         ['articles', 'บทความ', 'book-open', 'article'],
+        ['monthly_reports', 'รายงานผลประจำเดือน', 'bar-chart-3', 'รายงานประจำเดือน วิดีโอ ebook pdf ลิงก์'],
+        ['procurement', 'ประกาศจัดซื้อจัดจ้าง', 'file-check-2', 'จัดซื้อจัดจ้าง พัสดุ ประกวดราคา ราคากลาง egp ita'],
         ['contact_requests', 'ข้อความติดต่อ', 'inbox', 'แจ้งปัญหา สอบถาม contact telegram'],
     ],
     'หน้าเว็บและสื่อ' => [
