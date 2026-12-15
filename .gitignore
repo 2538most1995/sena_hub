@@ -1,3 +1,5 @@
+/config/local.php
+/config/database.local.php
 /hub/config/local.php
 /hub/config/line.php
 /hub/config/line-events/

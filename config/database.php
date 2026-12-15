@@ -1,14 +1,23 @@
 <?php
 // =====================================================
-// Database Configuration - MAMP
+// Database Configuration (Hosting local file -> ENV -> MAMP fallback)
 // =====================================================
+$__senaLocalDb = [];
+if (is_file(__DIR__ . '/database.local.php')) {
+    $loaded = require __DIR__ . '/database.local.php';
+    if (is_array($loaded)) {
+        $__senaLocalDb = $loaded;
+    }
+}
 
-define('DB_HOST', getenv('SENA_DB_HOST') !== false ? getenv('SENA_DB_HOST') : '127.0.0.1');
-define('DB_PORT', getenv('SENA_DB_PORT') !== false ? getenv('SENA_DB_PORT') : '8889');
-define('DB_NAME', getenv('SENA_DB_NAME') !== false ? getenv('SENA_DB_NAME') : 'sena_web');
-define('DB_USER', getenv('SENA_DB_USER') !== false ? getenv('SENA_DB_USER') : 'root');
-define('DB_PASS', getenv('SENA_DB_PASS') !== false ? getenv('SENA_DB_PASS') : 'root');
-define('DB_CHARSET', 'utf8mb4');
+define('DB_DSN', isset($__senaLocalDb['dsn']) && is_string($__senaLocalDb['dsn']) ? $__senaLocalDb['dsn'] : '');
+define('DB_HOST', (string)($__senaLocalDb['host'] ?? (getenv('SENA_DB_HOST') !== false ? getenv('SENA_DB_HOST') : '127.0.0.1')));
+define('DB_PORT', (string)($__senaLocalDb['port'] ?? (getenv('SENA_DB_PORT') !== false ? getenv('SENA_DB_PORT') : (isset($__senaLocalDb['host']) ? '3306' : '8889'))));
+define('DB_NAME', (string)($__senaLocalDb['dbname'] ?? (getenv('SENA_DB_NAME') !== false ? getenv('SENA_DB_NAME') : 'sena_web')));
+define('DB_USER', (string)($__senaLocalDb['username'] ?? (getenv('SENA_DB_USER') !== false ? getenv('SENA_DB_USER') : 'root')));
+define('DB_PASS', (string)($__senaLocalDb['password'] ?? (getenv('SENA_DB_PASS') !== false ? getenv('SENA_DB_PASS') : 'root')));
+define('DB_CHARSET', (string)($__senaLocalDb['charset'] ?? 'utf8mb4'));
+unset($__senaLocalDb);
 
 /**
  * Resolve the application's public base path.
@@ -71,7 +80,7 @@ function getDB() {
     static $schemaChecked = false;
     if ($pdo === null) {
         try {
-            $dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+            $dsn = DB_DSN !== '' ? DB_DSN : ("mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET);
             $pdo = new PDO($dsn, DB_USER, DB_PASS, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -80,7 +89,9 @@ function getDB() {
         } catch (PDOException $e) {
             error_log('SENA database connection failed ('.$e->getCode().')');
             http_response_code(503);
-            exit('เว็บไซต์ไม่สามารถเชื่อมต่อฐานข้อมูลได้ในขณะนี้');
+            $hubHref = htmlspecialchars(BASE_URL . '/hub/', ENT_QUOTES, 'UTF-8');
+            header('Content-Type: text/html; charset=utf-8');
+            exit('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ตั้งค่าฐานข้อมูลเว็บไซต์หลัก · สกร.ระดับอำเภอเสนา</title><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f7fb;color:#0f172a;font-family:system-ui,-apple-system,Tahoma,sans-serif}.card{max-width:520px;width:100%;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:28px;box-shadow:0 10px 30px rgba(15,23,42,.06)}h1{font-size:20px;margin:0 0 10px}p{font-size:14px;line-height:1.7;color:#475569;margin:0 0 16px}code{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:13px;color:#5b21b6}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;background:#6d28d9;color:#fff;text-decoration:none;font-weight:700;font-size:14px}</style></head><body><main class="card"><h1>เว็บไซต์หลักยังไม่พร้อมเชื่อมต่อฐานข้อมูล</h1><p>สำหรับผู้ดูแลระบบ: กรุณาคัดลอกไฟล์ <code>config/database.local.example.php</code> เป็น <code>config/database.local.php</code> และกรอกข้อมูลฐานข้อมูล <code>sena_web</code> ของโฮสติ้ง</p><a class="btn" href="'.$hubHref.'">เข้าใช้งานศูนย์รวมระบบครู (SENA Digital Hub) →</a></main></body></html>');
         }
     }
 

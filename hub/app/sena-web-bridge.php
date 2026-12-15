@@ -26,17 +26,33 @@ function sena_web_db(): ?PDO {
         return null;
     }
 
-    $dbName = getenv('SENA_DB_NAME') !== false ? (string)getenv('SENA_DB_NAME') : 'sena_web';
-    $dbUser = getenv('SENA_DB_USER') !== false ? (string)getenv('SENA_DB_USER') : 'root';
-    $dbPass = getenv('SENA_DB_PASS') !== false ? (string)getenv('SENA_DB_PASS') : 'root';
-    $dbHost = getenv('SENA_DB_HOST') !== false ? (string)getenv('SENA_DB_HOST') : '127.0.0.1';
-    $dbPort = getenv('SENA_DB_PORT') !== false ? (string)getenv('SENA_DB_PORT') : '8889';
+    $localFile = sena_web_root_dir() . '/config/database.local.php';
+    $localCfg = [];
+    if (is_file($localFile)) {
+        $loaded = require $localFile;
+        if (is_array($loaded)) {
+            $localCfg = $loaded;
+        }
+    }
+
+    $dbName = (string)($localCfg['dbname'] ?? (getenv('SENA_DB_NAME') !== false ? getenv('SENA_DB_NAME') : 'sena_web'));
+    $dbUser = (string)($localCfg['username'] ?? (getenv('SENA_DB_USER') !== false ? getenv('SENA_DB_USER') : 'root'));
+    $dbPass = (string)($localCfg['password'] ?? (getenv('SENA_DB_PASS') !== false ? getenv('SENA_DB_PASS') : 'root'));
+    $dbHost = (string)($localCfg['host'] ?? (getenv('SENA_DB_HOST') !== false ? getenv('SENA_DB_HOST') : '127.0.0.1'));
+    $dbPort = (string)($localCfg['port'] ?? (getenv('SENA_DB_PORT') !== false ? getenv('SENA_DB_PORT') : (isset($localCfg['host']) ? '3306' : '8889')));
+    $charset = (string)($localCfg['charset'] ?? 'utf8mb4');
 
     $dsns = [];
-    if (getenv('SENA_DB_HOST') === false && is_file('/Applications/MAMP/tmp/mysql/mysql.sock') || file_exists('/Applications/MAMP/tmp/mysql/mysql.sock')) {
-        $dsns[] = "mysql:unix_socket=/Applications/MAMP/tmp/mysql/mysql.sock;dbname={$dbName};charset=utf8mb4";
+    if (!empty($localCfg['dsn']) && is_string($localCfg['dsn'])) {
+        $dsns[] = $localCfg['dsn'];
+    } elseif ($localCfg) {
+        $dsns[] = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset={$charset}";
+    } else {
+        if (getenv('SENA_DB_HOST') === false && file_exists('/Applications/MAMP/tmp/mysql/mysql.sock')) {
+            $dsns[] = "mysql:unix_socket=/Applications/MAMP/tmp/mysql/mysql.sock;dbname={$dbName};charset={$charset}";
+        }
+        $dsns[] = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset={$charset}";
     }
-    $dsns[] = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 
     foreach ($dsns as $dsn) {
         try {

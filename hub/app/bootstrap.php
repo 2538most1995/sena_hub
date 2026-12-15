@@ -15,6 +15,10 @@ function db(): PDO {
     static $pdo;
     if (!$pdo) {
         $file = dirname(__DIR__).'/config/local.php';
+        if (!is_file($file)) {
+            $legacyFile = dirname(__DIR__, 2).'/config/local.php';
+            if (is_file($legacyFile)) $file = $legacyFile;
+        }
         if (!is_file($file)) throw new RuntimeException('ยังไม่ได้ตั้งค่าฐานข้อมูล');
         $c = require $file;
         $pdo = new PDO($c['dsn'], $c['username'], $c['password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES=>false]);
