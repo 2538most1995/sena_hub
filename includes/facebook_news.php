@@ -319,6 +319,21 @@ function facebookNewsSafeUrl($value, array $domains): string {
     return '';
 }
 
+function extractFacebookPostImageUrl(array $post): string {
+    $candidates = [
+        $post['full_picture'] ?? '',
+        $post['attachments']['data'][0]['media']['image']['src'] ?? '',
+        $post['attachments']['data'][0]['subattachments']['data'][0]['media']['image']['src'] ?? '',
+    ];
+    foreach ($candidates as $candidate) {
+        $safe = facebookNewsSafeUrl($candidate, ['fbcdn.net', 'facebook.com', 'fbsbx.com']);
+        if ($safe !== '') {
+            return $safe;
+        }
+    }
+    return '';
+}
+
 function normalizeFacebookNewsPosts(array $data): array {
     $posts = [];
     foreach ($data as $post) {
@@ -345,7 +360,7 @@ function normalizeFacebookNewsPosts(array $data): array {
             'excerpt' => mb_strimwidth($summary, 0, 235, '…', 'UTF-8'),
             'published_at' => $createdAt,
             'url' => $url,
-            'image' => facebookNewsSafeUrl($post['full_picture'] ?? '', ['fbcdn.net', 'facebook.com', 'fbsbx.com']),
+            'image' => extractFacebookPostImageUrl($post),
         ];
     }
     return $posts;
@@ -356,7 +371,7 @@ function fetchFacebookNewsPage(string $pageId, string $token, string $cursor, in
         return ['error' => 'curl_unavailable'];
     }
     $params = [
-        'fields' => 'id,message,created_time,permalink_url,full_picture',
+        'fields' => 'id,message,created_time,permalink_url,full_picture,attachments.limit(1){media{image{src}},subattachments.limit(1){media{image{src}}}}',
         'limit' => $limit,
     ];
     if ($cursor !== '') {
@@ -581,6 +596,10 @@ function syncFacebookNews(PDO $db, bool $force = false, string $trigger = 'traff
         if ($stateAfterSync['revision'] !== $state['revision']) {
             return $stateAfterSync + ['refresh' => 'skipped'];
         }
+        if (!isset($result['error']) && !empty($result['posts'])) {
+            // Warm local permanent cover cache for freshly fetched posts without extra Graph API calls.
+            facebookNewsWarmCoversFromPosts($state['page_id'], $result['posts'], $full ? 20 : 12);
+        }
         return $stateAfterSync + ['refresh' => isset($result['error']) ? 'failed' : 'updated', 'fetched_count' => count($result['posts'] ?? [])];
     } finally {
         $release = $db->prepare('SELECT RELEASE_LOCK(?)');
@@ -631,4 +650,380 @@ function facebookNewsStatus(array $state): array {
 function facebookNewsSyncTime(int $timestamp): string {
     $local = (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('Asia/Bangkok'));
     return thaiDateShort($local->format('Y-m-d')) . ' เวลา ' . $local->format('H:i') . ' น.';
+}
+
+
+// =====================================================
+// Local Permanent Facebook Cover Cache & Auto-Refresh
+// =====================================================
+
+const FACEBOOK_COVER_MAX_BYTES = 5242880; // 5 MB
+const FACEBOOK_COVER_MAX_WIDTH = 900;
+const FACEBOOK_COVER_MISS_TTL = 21600;    // 6 hours for text-only posts
+
+function facebookNewsCoverHash(string $pageId, string $postId): string {
+    return sha1($pageId . '|' . $postId);
+}
+
+function facebookNewsCoverDir(): string {
+    return dirname(__DIR__) . '/uploads/facebook-covers';
+}
+
+function facebookNewsCoverFile(string $pageId, string $postId): string {
+    return facebookNewsCoverDir() . '/' . facebookNewsCoverHash($pageId, $postId) . '.jpg';
+}
+
+function facebookNewsCoverPublicPath(string $pageId, string $postId): string {
+    $hash = facebookNewsCoverHash($pageId, $postId);
+    $file = facebookNewsCoverDir() . '/' . $hash . '.jpg';
+    return is_file($file) && filesize($file) > 100 ? 'uploads/facebook-covers/' . $hash . '.jpg' : '';
+}
+
+function facebookNewsCoverMissFile(string $pageId, string $postId): string {
+    return dirname(__DIR__) . '/cache/facebook-image-miss/' . facebookNewsCoverHash($pageId, $postId) . '.ts';
+}
+
+function facebookNewsCoverHasRecentMiss(string $pageId, string $postId, int $ttl = FACEBOOK_COVER_MISS_TTL): bool {
+    $file = facebookNewsCoverMissFile($pageId, $postId);
+    if (!is_file($file)) {
+        return false;
+    }
+    $recorded = (int)trim((string)@file_get_contents($file));
+    if ($recorded <= 0) {
+        $recorded = (int)@filemtime($file);
+    }
+    return $recorded > 0 && (time() - $recorded) < $ttl;
+}
+
+function facebookNewsCoverMarkMiss(string $pageId, string $postId, int $backoffSeconds = FACEBOOK_COVER_MISS_TTL): void {
+    $dir = dirname(__DIR__) . '/cache/facebook-image-miss';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $stamp = time() - max(0, FACEBOOK_COVER_MISS_TTL - $backoffSeconds);
+    @file_put_contents(facebookNewsCoverMissFile($pageId, $postId), (string)$stamp, LOCK_EX);
+}
+
+function facebookNewsCoverClearMiss(string $pageId, string $postId): void {
+    $file = facebookNewsCoverMissFile($pageId, $postId);
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}
+
+function facebookNewsImageUrlExpired(string $url, int $skewSeconds = 600): bool {
+    if ($url === '') {
+        return true;
+    }
+    if (preg_match('/[?&]oe=([0-9A-Fa-f]{6,12})(?:&|$)/', $url, $matches)) {
+        $expiresAt = (int)hexdec($matches[1]);
+        if ($expiresAt > 0 && $expiresAt <= (time() + $skewSeconds)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function facebookNewsDownloadImageBytes(string $url): ?string {
+    if (!function_exists('curl_init')) {
+        return null;
+    }
+    $allowedDomains = ['fbcdn.net', 'facebook.com', 'fbsbx.com'];
+    $currentUrl = facebookNewsSafeUrl($url, $allowedDomains);
+    if ($currentUrl === '') {
+        return null;
+    }
+
+    for ($hop = 0; $hop < 4; $hop++) {
+        $ch = curl_init($currentUrl);
+        $buffer = '';
+        $aborted = false;
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_HEADER => false,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 7,
+            CURLOPT_USERAGENT => 'SENA-Digital-Hub/2.0',
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$buffer, &$aborted): int {
+                if (strlen($buffer) + strlen($chunk) > FACEBOOK_COVER_MAX_BYTES) {
+                    $aborted = true;
+                    return 0;
+                }
+                $buffer .= $chunk;
+                return strlen($chunk);
+            },
+        ]);
+        $ok = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $redirect = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+        unset($ch);
+
+        if ($aborted || $ok === false) {
+            return null;
+        }
+        if ($status >= 300 && $status < 400 && $redirect !== '') {
+            $nextUrl = facebookNewsSafeUrl($redirect, $allowedDomains);
+            if ($nextUrl === '') {
+                return null;
+            }
+            $currentUrl = $nextUrl;
+            continue;
+        }
+        if ($status === 200 && strlen($buffer) > 100) {
+            return $buffer;
+        }
+        return null;
+    }
+    return null;
+}
+
+function facebookNewsSaveCoverBytes(string $targetPath, string $bytes): bool {
+    $info = @getimagesizefromstring($bytes);
+    if (!is_array($info) || empty($info[0]) || empty($info[1])) {
+        return false;
+    }
+    $mime = strtolower((string)($info['mime'] ?? ''));
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+        return false;
+    }
+    if ($info[0] > 8000 || $info[1] > 8000) {
+        return false;
+    }
+
+    $dir = dirname($targetPath);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return false;
+    }
+
+    $tmpPath = $targetPath . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    $written = false;
+
+    if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $src = @imagecreatefromstring($bytes);
+        if ($src !== false) {
+            $w = imagesx($src);
+            $h = imagesy($src);
+            if ($w > FACEBOOK_COVER_MAX_WIDTH) {
+                $newW = FACEBOOK_COVER_MAX_WIDTH;
+                $newH = max(1, (int)round($h * ($newW / $w)));
+                $dst = imagecreatetruecolor($newW, $newH);
+                $bg = imagecolorallocate($dst, 255, 255, 255);
+                imagefill($dst, 0, 0, $bg);
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $w, $h);
+                imagedestroy($src);
+                $src = $dst;
+            } else {
+                $dst = imagecreatetruecolor($w, $h);
+                $bg = imagecolorallocate($dst, 255, 255, 255);
+                imagefill($dst, 0, 0, $bg);
+                imagecopy($dst, $src, 0, 0, 0, 0, $w, $h);
+                imagedestroy($src);
+                $src = $dst;
+            }
+            imageinterlace($src, true);
+            $written = @imagejpeg($src, $tmpPath, 82);
+            imagedestroy($src);
+        }
+    } elseif ($mime === 'image/jpeg') {
+        $written = @file_put_contents($tmpPath, $bytes) !== false;
+    }
+
+    if (!$written || !is_file($tmpPath) || filesize($tmpPath) < 100) {
+        @unlink($tmpPath);
+        return false;
+    }
+    if (!@rename($tmpPath, $targetPath)) {
+        @unlink($tmpPath);
+        return false;
+    }
+    return true;
+}
+
+function facebookNewsFetchSinglePostImage(string $postId, string $token): array {
+    if (!function_exists('curl_init') || $token === '' || !preg_match('/\A[A-Za-z0-9_-]{1,190}\z/', $postId)) {
+        return ['image' => '', 'status' => 0, 'error' => 'invalid'];
+    }
+    $params = [
+        'fields' => 'full_picture,attachments.limit(1){media{image{src}},subattachments.limit(1){media{image{src}}}}',
+    ];
+    $url = 'https://graph.facebook.com/' . FACEBOOK_NEWS_API_VERSION . '/' . rawurlencode($postId) . '?' . http_build_query($params);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $token],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT => 8,
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    unset($ch);
+
+    if ($body === false) {
+        return ['image' => '', 'status' => 0, 'error' => 'connection'];
+    }
+    $payload = json_decode($body, true);
+    if ($status === 200 && is_array($payload) && !isset($payload['error'])) {
+        return ['image' => extractFacebookPostImageUrl($payload), 'status' => 200, 'error' => ''];
+    }
+    return ['image' => '', 'status' => $status, 'error' => (string)($payload['error']['code'] ?? 'api')];
+}
+
+function facebookNewsEnsureLocalCover(PDO $db, string $pageId, string $postId, bool $allowGraphRefresh = true): string {
+    if (!preg_match('/\A[A-Za-z0-9_-]{1,190}\z/', $postId) || !preg_match('/\A[0-9]{5,30}\z/', $pageId)) {
+        return '';
+    }
+    $existing = facebookNewsCoverPublicPath($pageId, $postId);
+    if ($existing !== '') {
+        return $existing;
+    }
+    if (facebookNewsCoverHasRecentMiss($pageId, $postId)) {
+        return '';
+    }
+
+    $lockDir = dirname(__DIR__) . '/cache/facebook-image-locks';
+    if (!is_dir($lockDir)) {
+        @mkdir($lockDir, 0755, true);
+    }
+    $lockHandle = @fopen($lockDir . '/' . facebookNewsCoverHash($pageId, $postId) . '.lock', 'c+');
+    if ($lockHandle) {
+        @flock($lockHandle, LOCK_EX);
+    }
+
+    try {
+        // Re-check after acquiring lock in case another parallel request just finished caching it.
+        $existing = facebookNewsCoverPublicPath($pageId, $postId);
+        if ($existing !== '') {
+            return $existing;
+        }
+        if (facebookNewsCoverHasRecentMiss($pageId, $postId)) {
+            return '';
+        }
+
+        $stmt = $db->prepare('SELECT image FROM facebook_news_posts WHERE page_id = ? AND post_id = ? LIMIT 1');
+        $stmt->execute([$pageId, $postId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return '';
+        }
+
+        $targetFile = facebookNewsCoverFile($pageId, $postId);
+        $storedImage = trim((string)($row['image'] ?? ''));
+
+        // 1. Try stored fbcdn URL directly ONLY if it has not expired yet.
+        if ($storedImage !== '' && !facebookNewsImageUrlExpired($storedImage)) {
+            $bytes = facebookNewsDownloadImageBytes($storedImage);
+            if ($bytes !== null && facebookNewsSaveCoverBytes($targetFile, $bytes)) {
+                facebookNewsCoverClearMiss($pageId, $postId);
+                return facebookNewsCoverPublicPath($pageId, $postId);
+            }
+        }
+
+        // 2. Stored URL is missing, expired (oe <= now), or returned 403/404 -> refresh JUST this post via Graph API.
+        if ($allowGraphRefresh) {
+            $storedToken = (string)$db->query('SELECT access_token FROM facebook_news_feed WHERE id = 1')->fetchColumn();
+            $token = '';
+            if ($storedToken !== '') {
+                try {
+                    $token = facebookNewsReadToken($storedToken);
+                } catch (RuntimeException) {
+                    $token = '';
+                }
+            }
+            if ($token !== '') {
+                $fresh = facebookNewsFetchSinglePostImage($postId, $token);
+                if ($fresh['image'] !== '') {
+                    $upd = $db->prepare('UPDATE facebook_news_posts SET image = ? WHERE page_id = ? AND post_id = ?');
+                    $upd->execute([$fresh['image'], $pageId, $postId]);
+                    $bytes = facebookNewsDownloadImageBytes($fresh['image']);
+                    if ($bytes !== null && facebookNewsSaveCoverBytes($targetFile, $bytes)) {
+                        facebookNewsCoverClearMiss($pageId, $postId);
+                        return facebookNewsCoverPublicPath($pageId, $postId);
+                    }
+                    // Temporary CDN hiccup; retry again after 10 minutes.
+                    facebookNewsCoverMarkMiss($pageId, $postId, 600);
+                    return '';
+                }
+                if ($fresh['status'] === 200 && $fresh['image'] === '') {
+                    // Confirmed text-only post on Facebook; avoid re-querying for 6 hours.
+                    facebookNewsCoverMarkMiss($pageId, $postId, FACEBOOK_COVER_MISS_TTL);
+                    return '';
+                }
+                // Transient Graph API or network issue; back off for 5 minutes.
+                facebookNewsCoverMarkMiss($pageId, $postId, 300);
+                return '';
+            }
+        }
+
+        // No token or Graph refresh disabled; short backoff so page renders cleanly.
+        facebookNewsCoverMarkMiss($pageId, $postId, 300);
+        return '';
+    } finally {
+        if ($lockHandle) {
+            @flock($lockHandle, LOCK_UN);
+            @fclose($lockHandle);
+        }
+    }
+}
+
+function facebookNewsWarmCoversFromPosts(string $pageId, array $posts, int $maxCount = 12): int {
+    $saved = 0;
+    foreach ($posts as $post) {
+        if ($saved >= $maxCount) {
+            break;
+        }
+        $postId = (string)($post['id'] ?? '');
+        $img = (string)($post['image'] ?? '');
+        if ($postId === '' || $img === '' || facebookNewsImageUrlExpired($img)) {
+            continue;
+        }
+        if (facebookNewsCoverPublicPath($pageId, $postId) !== '') {
+            continue;
+        }
+        $bytes = facebookNewsDownloadImageBytes($img);
+        if ($bytes !== null && facebookNewsSaveCoverBytes(facebookNewsCoverFile($pageId, $postId), $bytes)) {
+            facebookNewsCoverClearMiss($pageId, $postId);
+            $saved++;
+        }
+    }
+    return $saved;
+}
+
+function facebookNewsCountCachedCovers(): int {
+    $dir = facebookNewsCoverDir();
+    if (!is_dir($dir)) {
+        return 0;
+    }
+    $files = glob($dir . '/*.jpg');
+    return is_array($files) ? count($files) : 0;
+}
+
+function facebookNewsBatchCacheCovers(PDO $db, string $pageId, int $limit = 50): array {
+    $stmt = $db->prepare('SELECT post_id FROM facebook_news_posts WHERE page_id = ? ORDER BY published_at DESC');
+    $stmt->execute([$pageId]);
+    $cached = 0;
+    $skipped = 0;
+    $failed = 0;
+    $processed = 0;
+
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $postId) {
+        $postId = (string)$postId;
+        if (facebookNewsCoverPublicPath($pageId, $postId) !== '') {
+            $skipped++;
+            continue;
+        }
+        if ($processed >= $limit) {
+            break;
+        }
+        facebookNewsCoverClearMiss($pageId, $postId);
+        $result = facebookNewsEnsureLocalCover($db, $pageId, $postId, true);
+        if ($result !== '') {
+            $cached++;
+        } else {
+            $failed++;
+        }
+        $processed++;
+    }
+
+    return ['cached' => $cached, 'skipped' => $skipped, 'failed' => $failed, 'total_cached' => facebookNewsCountCachedCovers()];
 }

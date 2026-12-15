@@ -59,7 +59,7 @@ define('BASE_URL', detectBaseUrl());
 define('UPLOAD_DIR', __DIR__ . '/../uploads/');
 
 // Session
-if (session_status() === PHP_SESSION_NONE) {
+if (!defined('SENA_NO_SESSION') && session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_strict_mode', '1');
     session_set_cookie_params([
         'httponly'=>true,
@@ -95,7 +95,7 @@ function getDB() {
         }
     }
 
-    if (!$schemaChecked) {
+    if (!$schemaChecked && !defined('SENA_FAST_ENDPOINT')) {
         ensureContentColumnsAreLongText($pdo);
         ensureOperationReportsTable($pdo);
         ensureBasicPagesTable($pdo);

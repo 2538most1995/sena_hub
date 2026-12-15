@@ -149,7 +149,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <?php renderAdminMediaImageField([
                     'label' => 'รูปปกข่าว',
                     'value' => $post['cover_image'] ?? '',
-                    'fallback_image' => $post['image'],
+                    'fallback_image' => publishedNewsImageUrl(['post_id' => $post['post_id'], 'image' => $post['image'], 'external_url' => $post['permalink']]),
                     'note' => 'เลือกรูปจากคลังหรืออัปโหลดรูปเพื่อใช้บนหน้าแรกและหน้ารวมข่าว',
                     'preview_class' => 'facebook-cover-preview',
                 ]); ?>

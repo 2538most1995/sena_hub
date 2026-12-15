@@ -27,6 +27,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notice = ['tone' => 'success', 'message' => 'บันทึกการตั้งค่าแล้ว'];
             }
 
+            if ($action === 'cache_covers') {
+                if (function_exists('set_time_limit')) {
+                    set_time_limit(180);
+                }
+                $feedState = getFacebookNewsState($db);
+                session_write_close();
+                try {
+                    $batch = facebookNewsBatchCacheCovers($db, $feedState['page_id'], 50);
+                } finally {
+                    session_start();
+                }
+                $notice = [
+                    'tone' => $batch['cached'] > 0 ? 'success' : 'info',
+                    'message' => 'แคชภาพปกใหม่สำเร็จ ' . number_format($batch['cached']) . ' โพสต์ (รวมแคชบนเซิร์ฟเวอร์แล้ว ' . number_format($batch['total_cached']) . ' ภาพ' . ($batch['failed'] > 0 ? ', ไม่มีภาพ/ข้าม ' . number_format($batch['failed']) : '') . ')',
+                ];
+            }
+
             if (in_array($action, ['sync', 'retry'], true) || ($action === 'save' && $enabled)) {
                 if (function_exists('set_time_limit')) {
                     set_time_limit(120);
@@ -123,6 +140,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <span class="workspace-status workspace-status-<?= e($status['tone']) ?>"><?= e($status['label']) ?></span>
         <dl class="workspace-feed-details">
             <div><dt>โพสต์ที่เก็บไว้ทั้งหมด</dt><dd><?= number_format($state['post_count']) ?> โพสต์</dd></div>
+            <div><dt>ภาพปกที่แคชถาวรบนเซิร์ฟเวอร์</dt><dd><?= number_format(facebookNewsCountCachedCovers()) ?> ภาพ (โหลดไว ไม่หมดอายุ)</dd></div>
             <div><dt>อัปเดตสำเร็จล่าสุด</dt><dd><?= $state['synced_at'] ? e(facebookNewsSyncTime($state['synced_at'])) : 'ยังไม่เคยอัปเดต' ?></dd></div>
             <div><dt>พยายามอัปเดตล่าสุด</dt><dd><?= $state['attempted_at'] ? e(facebookNewsSyncTime($state['attempted_at'])) : 'ยังไม่เคยอัปเดต' ?></dd></div>
             <div><dt>พร้อมอัปเดตอัตโนมัติ</dt><dd><?php if ($canAutoSync): ?><?= facebookNewsNextRefresh($state) > time() ? e(facebookNewsSyncTime(facebookNewsNextRefresh($state))) : 'รอคำขออัปเดต' ?><?php else: ?>หยุดชั่วคราว<?php endif; ?></dd></div>
@@ -136,6 +154,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <form method="post" action="<?= e($adminUrl) ?>" class="workspace-form-actions" id="facebook-sync-form">
             <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <button type="submit" name="feed_action" value="retry" class="btn btn-primary" <?= $canSync ? '' : 'disabled' ?>><i data-lucide="refresh-cw" aria-hidden="true"></i> อัปเดตโพสต์ล่าสุด</button>
+            <button type="submit" name="feed_action" value="cache_covers" class="btn btn-outline" <?= $canSync ? '' : 'disabled' ?>><i data-lucide="image" aria-hidden="true"></i> แคชภาพปกเพิ่ม (50 โพสต์)</button>
             <button type="submit" name="feed_action" value="sync" class="btn btn-outline" <?= $canSync ? '' : 'disabled' ?>><i data-lucide="archive" aria-hidden="true"></i> ดึงโพสต์ทั้งหมด</button>
         </form>
         <p id="facebook-sync-progress" class="workspace-field-help" role="status" hidden>กำลังดึงโพสต์ทีละหน้า กรุณารอสักครู่</p>

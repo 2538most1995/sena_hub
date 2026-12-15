@@ -109,7 +109,7 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
         $url = publishedNewsImageUrl($item);
         if ($url === '') return;
         ?>
-        <div class="hn-image"><img src="<?= e($url) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'referrerpolicy="no-referrer"' : '' ?>></div>
+        <div class="hn-image"><img src="<?= e($url) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>></div>
         <?php
     };
     $card = static function (array $item, string $mode = '') use ($meta,$image): void {
@@ -233,10 +233,13 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                     <article class="home-news-card<?= $index === 0 ? ' is-lead' : '' ?>">
                         <a class="home-news-link" <?= publishedNewsLinkAttributes($item) ?>>
                             <?php if ($template !== 'headlines'): ?>
-                                <div class="home-news-image" aria-hidden="true">
+                                <div class="home-news-image<?= $image === '' ? ' is-fallback' : '' ?>" aria-hidden="true">
                                     <?php if ($image !== ''): ?>
-                                        <img src="<?= e($image) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'referrerpolicy="no-referrer"' : '' ?>>
+                                        <img src="<?= e($image) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
                                     <?php endif; ?>
+                                    <div class="news-cover-fallback">
+                                        <span>ข่าวประชาสัมพันธ์ สกร.อ.เสนา</span>
+                                    </div>
                                 </div>
                             <?php endif; ?>
                             <div class="home-news-copy">

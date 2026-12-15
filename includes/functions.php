@@ -512,6 +512,21 @@ function publishedNewsImageUrl(array $item): string {
     if (!empty($item['cover_image'])) {
         return buildAppUrl($item['cover_image']);
     }
+    $fbId = (string)($item['facebook_id'] ?? $item['post_id'] ?? '');
+    if ($fbId !== '') {
+        $state = getPublicFacebookNewsState(getDB());
+        $pageId = (string)($state['page_id'] ?? '');
+        if ($pageId !== '') {
+            $cached = facebookNewsCoverPublicPath($pageId, $fbId);
+            if ($cached !== '') {
+                return BASE_URL . '/' . $cached;
+            }
+            if (facebookNewsCoverHasRecentMiss($pageId, $fbId)) {
+                return '';
+            }
+            return BASE_URL . '/facebook_image.php?post=' . rawurlencode($fbId);
+        }
+    }
     $image = trim((string)($item['image'] ?? ''));
     return $image === '' || !empty($item['external_url']) ? $image : BASE_URL . '/' . ltrim($image, '/');
 }

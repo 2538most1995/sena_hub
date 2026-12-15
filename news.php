@@ -76,12 +76,14 @@ include __DIR__ . '/includes/header.php';
                     ?>
                     <article class="news-card public-news-card">
                         <a class="public-news-card-link" <?= publishedNewsLinkAttributes($item) ?>>
-                            <div class="card-image" aria-hidden="true">
+                            <div class="card-image<?= $imageUrl === '' ? ' is-fallback' : '' ?>" aria-hidden="true">
                                 <?php if ($imageUrl !== ''): ?>
                                     <img src="<?= e($imageUrl) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
-                                <?php else: ?>
-                                    <div class="placeholder-img"><i data-lucide="newspaper" aria-hidden="true"></i></div>
                                 <?php endif; ?>
+                                <div class="placeholder-img news-cover-fallback">
+                                    <i data-lucide="newspaper" aria-hidden="true"></i>
+                                    <span>ข่าวประชาสัมพันธ์ สกร.อ.เสนา</span>
+                                </div>
                             </div>
                             <div class="card-body">
                                 <div class="public-news-meta">

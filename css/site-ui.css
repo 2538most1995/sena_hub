@@ -569,3 +569,41 @@ body.site-theme-yellow .hub-gateway-bar {
         font-size: 0.82rem;
     }
 }
+
+/* Branded fallback cover for news cards when a Facebook post has no photo or is refreshing */
+.public-news-card .card-image,
+.home-news-card .home-news-image {
+    position: relative;
+}
+
+.public-news-card .card-image > .news-cover-fallback,
+.home-news-card .home-news-image > .news-cover-fallback {
+    display: none;
+    position: absolute;
+    inset: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 52%, #e0f2fe 100%);
+    color: #5b21b6;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.public-news-card .card-image.is-fallback > .news-cover-fallback,
+.home-news-card .home-news-image.is-fallback > .news-cover-fallback {
+    display: flex;
+}
+
+.public-news-card .card-image > .news-cover-fallback svg {
+    width: 30px;
+    height: 30px;
+    opacity: 0.78;
+}
+
+.hn-image.is-fallback {
+    display: none;
+}

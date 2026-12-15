@@ -8,6 +8,7 @@
 /hub/.local-credentials.txt
 /hub/tests/artifacts/
 /cache/
+/uploads/facebook-covers/
 /database.sql
 /node_modules/
 /.playwright-cli/

@@ -7,8 +7,12 @@ document.addEventListener('DOMContentLoaded', function() {
     initNavbar();
     initHeroSlider();
     document.querySelectorAll('[data-facebook-image]').forEach(image => {
-        image.addEventListener('error', () => { image.hidden = true; });
-        if (image.complete && !image.naturalWidth) image.hidden = true;
+        const markFallback = () => {
+            image.hidden = true;
+            image.closest('.card-image, .home-news-image, .hn-image')?.classList.add('is-fallback');
+        };
+        image.addEventListener('error', markFallback);
+        if (image.complete && !image.naturalWidth) markFallback();
     });
     initScrollAnimations();
     initCounters();
