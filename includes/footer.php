@@ -24,7 +24,44 @@ $contactWidgetSubtitle = trim((string)($settings['contact_widget_subtitle'] ?? '
 $contactTypeOptions = getContactTypeOptions();
 $popupImageUrl = $popupImage !== '' ? BASE_URL . '/' . ltrim($popupImage, '/') : '';
 $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeightDesktop . '|' . $popupWidthTablet . '|' . $popupHeightTablet . '|' . $popupWidthMobile . '|' . $popupHeightMobile . '|' . $popupMobileMode);
+$satSummary = ['total' => 0, 'average' => 0.0];
+try {
+    $satRow = getDB()->query('SELECT COUNT(*) AS total, AVG(rating) AS avg_rating FROM site_satisfaction_votes')->fetch();
+    if (is_array($satRow) && (int)($satRow['total'] ?? 0) > 0) {
+        $satSummary = ['total' => (int)$satRow['total'], 'average' => round((float)$satRow['avg_rating'], 2)];
+    }
+} catch (Throwable $e) {
+    // Table is created automatically on first satisfaction vote.
+}
 ?>
+    <?php if (empty($smartEditingPreview)): ?>
+    <!-- E-Satisfaction Survey Band -->
+    <section class="sena-satisfaction-band" aria-label="แบบประเมินความพึงพอใจเว็บไซต์">
+        <div class="container">
+            <div class="sena-satisfaction-card" id="senaSatisfaction" data-endpoint="<?= e(BASE_URL . '/satisfaction_submit.php') ?>" data-csrf="<?= e(getCsrfToken()) ?>">
+                <div class="sena-satisfaction-copy">
+                    <h3>แบบประเมินความพึงพอใจเว็บไซต์หน่วยงาน</h3>
+                    <p data-sat-summary>
+                        <?php if ($satSummary['total'] > 0): ?>
+                            คะแนนเฉลี่ย <?= number_format($satSummary['average'], 2) ?> / 5.00 (<?= number_format($satSummary['total']) ?> ผู้ประเมิน)
+                        <?php else: ?>
+                            ร่วมให้คะแนนการใช้งานเว็บไซต์เพื่อนำไปพัฒนาบริการของ สกร.ระดับอำเภอเสนา
+                        <?php endif; ?>
+                    </p>
+                </div>
+                <div class="sena-satisfaction-actions" role="group" aria-label="เลือกคะแนนความพึงพอใจ">
+                    <button type="button" class="sena-sat-btn" data-sat-rating="5">5 · มากที่สุด</button>
+                    <button type="button" class="sena-sat-btn" data-sat-rating="4">4 · มาก</button>
+                    <button type="button" class="sena-sat-btn" data-sat-rating="3">3 · ปานกลาง</button>
+                    <button type="button" class="sena-sat-btn" data-sat-rating="2">2 · น้อย</button>
+                    <button type="button" class="sena-sat-btn" data-sat-rating="1">1 · ควรปรับปรุง</button>
+                </div>
+                <div class="sena-sat-feedback" data-sat-feedback role="status" aria-live="polite" hidden></div>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
+
     <!-- Footer -->
     <footer class="footer">
         <div class="container">
@@ -62,16 +99,15 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
                     </div>
                 </div>
                 <div class="footer-col">
-                    <h3>ระบบสารสนเทศ</h3>
+                    <h3>ระบบสารสนเทศและหน่วยงานต้นสังกัด</h3>
                     <div class="footer-links">
                         <a href="<?= BASE_URL ?>/hub/"><strong>ศูนย์รวมบริการดิจิทัลครู (Digital Hub)</strong></a>
+                        <a href="https://dole.go.th/" target="_blank" rel="noopener noreferrer">กรมส่งเสริมการเรียนรู้ (สกร.)</a>
+                        <a href="https://www.moe.go.th/" target="_blank" rel="noopener noreferrer">กระทรวงศึกษาธิการ</a>
                         <?php if (!empty($systemLinks)): ?>
-                            <?php foreach ($systemLinks as $systemLink): ?>
-                                <a href="<?= e(resolveUrl($systemLink['url'])) ?>" target="_blank"><?= e($systemLink['title']) ?></a>
+                            <?php foreach (array_slice($systemLinks, 0, 3) as $systemLink): ?>
+                                <a href="<?= e(resolveUrl($systemLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($systemLink['title']) ?></a>
                             <?php endforeach; ?>
-                        <?php else: ?>
-                            <a href="<?= BASE_URL ?>/contact.php">ติดต่อสอบถามข้อมูล</a>
-                            <a href="<?= BASE_URL ?>/about.php">เกี่ยวกับหน่วยงาน</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -95,6 +131,15 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
                     </div>
                 </div>
             </div>
+            <nav class="footer-policy-bar" aria-label="นโยบายและข้อมูลภาครัฐ">
+                <a href="<?= BASE_URL ?>/ita.php">ศูนย์ข้อมูล ITA / OIT</a>
+                <a href="<?= BASE_URL ?>/services.php">ศูนย์บริการประชาชน</a>
+                <a href="<?= BASE_URL ?>/services.php?type=complaint#service-submit">แจ้งเรื่องร้องเรียน/ทุจริต</a>
+                <a href="<?= BASE_URL ?>/subdistricts.php">ทำเนียบ ศกร.ตำบล (17 ตำบล)</a>
+                <a href="<?= BASE_URL ?>/policy.php#pdpa">นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</a>
+                <a href="<?= BASE_URL ?>/policy.php#website">นโยบายเว็บไซต์และความปลอดภัย</a>
+                <a href="<?= BASE_URL ?>/sitemap.php">แผนผังเว็บไซต์</a>
+            </nav>
         </div>
         <div class="footer-bottom">
             <div class="container footer-bottom-inner">
@@ -116,7 +161,7 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
         id="supportWidget"
         data-endpoint="<?= e(BASE_URL . '/contact_submit.php') ?>"
         data-tracking-url="<?= e(buildAppUrl('services.php#request-status')) ?>"
-        style="position:fixed;right:24px;bottom:96px;z-index:2147483000;pointer-events:none;"
+        style="position:fixed;right:18px;bottom:78px;z-index:2147483000;pointer-events:none;"
     >
         <button
             type="button"
@@ -126,7 +171,7 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
             aria-haspopup="dialog"
             aria-controls="supportWidgetPanel"
             aria-expanded="false"
-            style="display:inline-flex;align-items:center;gap:12px;min-height:62px;padding:12px 18px 12px 12px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b3d2e 0%,#14532d 48%,#1f6b45 100%);color:#fff;box-shadow:0 18px 38px rgba(11,61,46,.28);cursor:pointer;pointer-events:auto;"
+            style="display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:8px 14px 8px 9px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b3d2e 0%,#14532d 48%,#1f6b45 100%);color:#fff;box-shadow:0 10px 26px rgba(11,61,46,.24);cursor:pointer;pointer-events:auto;"
         >
             <span class="support-widget-trigger-ring"></span>
             <span class="support-widget-trigger-icon">
@@ -198,7 +243,12 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
                                 <span>
                                     <strong><?= e($typeLabel) ?></strong>
                                     <small>
-                                        <?= e($typeValue === 'issue' ? 'ใช้เมื่อเว็บมีปัญหาหรือใช้งานไม่ปกติ' : ($typeValue === 'admin' ? 'ใช้เมื่ออยากคุยกับผู้ดูแลโดยตรง' : 'ใช้สำหรับคำถามหรือขอข้อมูลเพิ่มเติม')) ?>
+                                        <?= e(match ($typeValue) {
+                                            'issue' => 'ใช้เมื่อเว็บมีปัญหาหรือใช้งานไม่ปกติ',
+                                            'admin' => 'ใช้เมื่ออยากคุยกับผู้ดูแลโดยตรง',
+                                            'complaint' => 'ร้องเรียนบริการหรือแจ้งเบาะแสทุจริต (เก็บความลับ)',
+                                            default => 'ใช้สำหรับคำถามหรือขอข้อมูลเพิ่มเติม',
+                                        }) ?>
                                     </small>
                                 </span>
                             </label>
@@ -254,9 +304,9 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
         aria-haspopup="dialog"
         aria-controls="supportWidgetPanel"
         aria-expanded="false"
-        style="display:none;position:fixed;left:auto;top:auto;right:14px;bottom:14px;width:62px;height:62px;min-width:62px;min-height:62px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b6b3a 0%,#0f7a42 55%,#167f49 100%);color:#fff;box-shadow:0 16px 36px rgba(11,107,58,.34);align-items:center;justify-content:center;cursor:pointer;z-index:2147483646;transform:translate3d(0,0,0);"
+        style="display:none;position:fixed;left:auto;top:auto;right:14px;bottom:14px;width:52px;height:52px;min-width:52px;min-height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b6b3a 0%,#0f7a42 55%,#167f49 100%);color:#fff;box-shadow:0 10px 26px rgba(11,107,58,.30);align-items:center;justify-content:center;cursor:pointer;z-index:2147483646;transform:translate3d(0,0,0);"
     >
-        <i data-lucide="messages-square" style="width:24px;height:24px"></i>
+        <i data-lucide="messages-square" style="width:22px;height:22px"></i>
     </button>
 
     <script>
@@ -302,7 +352,7 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
         function syncFab() {
             var metrics = getViewportMetrics();
             var isMobile = metrics.width > 0 && metrics.width <= 768;
-            var size = 62;
+            var size = 52;
             var gap = 14;
             var fabLeft = Math.max(gap, metrics.left + metrics.width - size - gap);
             var fabTop = Math.max(gap, metrics.top + metrics.height - size - gap);
@@ -360,9 +410,22 @@ $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeigh
     <?php endif; ?>
 
     <!-- Back to top -->
-    <button class="back-to-top" id="backToTop" aria-label="Back to top">
+    <button class="back-to-top" id="backToTop" aria-label="กลับขึ้นด้านบน">
         <i data-lucide="chevron-up" style="width:20px;height:20px"></i>
     </button>
+
+    <?php if (empty($smartEditingPreview)): ?>
+    <!-- PDPA Cookie Consent Banner -->
+    <div class="sena-cookie-banner" id="senaCookieBanner" role="region" aria-label="แจ้งเตือนการใช้คุกกี้ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล" hidden>
+        <div class="sena-cookie-copy">
+            <strong>ประกาศการใช้คุกกี้ (PDPA)</strong> · เว็บไซต์นี้ใช้คุกกี้ที่จำเป็นและค่าการปรับแต่งเพื่อการเข้าถึง (เช่น ขนาดตัวอักษร โหมดสี และรายการโปรด) เพื่อพัฒนาประสบการณ์การใช้งานของท่าน ศึกษาเพิ่มเติมได้ที่ <a href="<?= BASE_URL ?>/policy.php#pdpa">นโยบายคุ้มครองข้อมูลส่วนบุคคล</a>
+        </div>
+        <div class="sena-cookie-actions">
+            <button type="button" class="sena-cookie-btn is-ghost" data-cookie-choice="necessary">เฉพาะคุกกี้จำเป็น</button>
+            <button type="button" class="sena-cookie-btn is-primary" data-cookie-choice="all">ยอมรับทั้งหมด</button>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Image Lightbox -->
     <div class="image-lightbox" id="imageLightbox" aria-hidden="true">

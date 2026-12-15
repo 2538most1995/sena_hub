@@ -96,6 +96,42 @@ $managedSidebars = !empty($smartHome['document']['regions']);
 </div>
 <?php endif; ?>
 
+<!-- ════════ Citizen & Teacher Dual Gateway ════════ -->
+<section class="citizen-services-wrap container" aria-label="บริการด่วนสำหรับประชาชนและนักศึกษา">
+    <div class="citizen-services-strip">
+        <div class="citizen-services-head">
+            <span class="citizen-services-kicker"><i data-lucide="landmark" style="width:14px;height:14px" aria-hidden="true"></i> บริการด่วนสำหรับประชาชนและนักศึกษา</span>
+            <a href="<?= BASE_URL ?>/search.php" class="citizen-search-pill"><i data-lucide="search" style="width:14px;height:14px" aria-hidden="true"></i> ค้นหาทั้งเว็บไซต์</a>
+        </div>
+        <div class="citizen-services-grid">
+            <a href="<?= BASE_URL ?>/qualification_learning.php" class="citizen-tile tone-blue">
+                <span class="citizen-tile-icon"><i data-lucide="graduation-cap" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>สมัครเรียน / คุณวุฒิ</strong><small>ประถม · ม.ต้น · ม.ปลาย</small></span>
+            </a>
+            <a href="<?= BASE_URL ?>/services.php" class="citizen-tile tone-emerald">
+                <span class="citizen-tile-icon"><i data-lucide="clipboard-check" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>ศูนย์บริการประชาชน</strong><small>ยื่นคำร้อง · ติดตามสถานะ</small></span>
+            </a>
+            <a href="<?= BASE_URL ?>/services.php?type=complaint#service-submit" class="citizen-tile tone-rose">
+                <span class="citizen-tile-icon"><i data-lucide="shield-alert" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>แจ้งเบาะแส / ร้องเรียน</strong><small>ป้องกันการทุจริต (ITA)</small></span>
+            </a>
+            <a href="<?= BASE_URL ?>/ita.php" class="citizen-tile tone-indigo">
+                <span class="citizen-tile-icon"><i data-lucide="file-check-2" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>ศูนย์ข้อมูล ITA / OIT</strong><small>เปิดเผยข้อมูลสาธารณะ</small></span>
+            </a>
+            <a href="<?= BASE_URL ?>/subdistricts.php" class="citizen-tile tone-amber">
+                <span class="citizen-tile-icon"><i data-lucide="map-pinned" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>ศกร.ระดับตำบล</strong><small>ครบทั้ง 17 ตำบล อ.เสนา</small></span>
+            </a>
+            <a href="<?= BASE_URL ?>/downloads.php" class="citizen-tile tone-slate">
+                <span class="citizen-tile-icon"><i data-lucide="folder-down" aria-hidden="true"></i></span>
+                <span class="citizen-tile-copy"><strong>คลังเอกสาร / คู่มือ</strong><small>แบบฟอร์มและประกาศ</small></span>
+            </a>
+        </div>
+    </div>
+</section>
+
 <!-- ════════ SENA Digital Hub One-Stop Gateway ════════ -->
 <section class="hub-gateway-wrap container" aria-label="ทางลัดเข้าสู่ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร">
     <div class="hub-gateway-bar">
@@ -202,18 +238,30 @@ $managedSidebars = !empty($smartHome['document']['regions']);
             <?php if ($sectionType === 'preset' && $presetKey === 'news_ticker' && !empty($latestNews)): ?>
                 <section class="news-ticker-section homepage-managed-section homepage-padding-<?= e($sectionPadding) ?>" style="--section-accent:<?= e($sectionAccent) ?>;padding:1px 0 0;">
                     <div class="container">
-                        <div class="news-ticker-container fade-in">
+                        <div class="news-ticker-container sena-ticker fade-in" data-sena-ticker>
                             <div class="ticker-badge">
-                                <i data-lucide="<?= e($sectionIcon) ?>" style="width:16px;height:16px"></i> <?= e($sectionTitle ?: 'ข่าว') ?>
+                                <i data-lucide="<?= e($sectionIcon) ?>" style="width:16px;height:16px"></i> <?= e($sectionTitle ?: 'ข่าวด่วน') ?>
                             </div>
-                            <div class="ticker-content">
-                                <marquee onmouseover="this.stop();" onmouseout="this.start();" scrollamount="4">
-                                    <?php foreach ($latestNews as $i => $news): ?>
-                                        <a <?= publishedNewsLinkAttributes($news) ?> class="ticker-link"><?= e($news['title']) ?></a>
-                                        <?= $i < count($latestNews) - 1 ? '<span class="ticker-separator">&nbsp;&nbsp;•&nbsp;&nbsp;</span>' : '' ?>
-                                    <?php endforeach; ?>
-                                </marquee>
+                            <div class="ticker-content sena-ticker-viewport">
+                                <div class="sena-ticker-track">
+                                    <div class="sena-ticker-group">
+                                        <?php foreach ($latestNews as $i => $news): ?>
+                                            <a <?= publishedNewsLinkAttributes($news) ?> class="ticker-link"><?= e($news['title']) ?></a>
+                                            <?= $i < count($latestNews) - 1 ? '<span class="ticker-separator" aria-hidden="true">•</span>' : '' ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="sena-ticker-group" aria-hidden="true">
+                                        <?php foreach ($latestNews as $i => $news): ?>
+                                            <a <?= publishedNewsLinkAttributes($news) ?> class="ticker-link" tabindex="-1"><?= e($news['title']) ?></a>
+                                            <?= $i < count($latestNews) - 1 ? '<span class="ticker-separator">•</span>' : '' ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
                             </div>
+                            <button type="button" class="sena-ticker-toggle" data-ticker-toggle aria-pressed="false" aria-label="หยุดการเลื่อนข่าว" title="หยุด / เล่นข่าวแถบเลื่อน">
+                                <i data-lucide="pause" style="width:14px;height:14px" aria-hidden="true"></i>
+                                <i data-lucide="play" style="width:14px;height:14px" aria-hidden="true"></i>
+                            </button>
                         </div>
                     </div>
                 </section>
@@ -336,7 +384,17 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                     </div>
                 </section>
             <?php elseif ($sectionType === 'preset' && $presetKey === 'document_tabs' && !empty($docCategories)): ?>
-                <?php $docTabPrefix = 'main-tab-' . (int)$homepageSection['id'] . '-'; ?>
+                <?php
+                $populatedDocCats = [];
+                foreach ($docCategories as $cat) {
+                    $catDownloads = getDownloadsByCategory($cat, 10);
+                    if (!empty($catDownloads)) {
+                        $populatedDocCats[] = ['name' => $cat, 'items' => $catDownloads];
+                    }
+                }
+                if (!empty($populatedDocCats)):
+                $docTabPrefix = 'main-tab-' . (int)$homepageSection['id'] . '-';
+                ?>
                 <section class="main-document-tabs section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
                     <div class="container">
                         <?php if ($showSectionHeader): ?>
@@ -350,7 +408,7 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                         <?php endif; ?>
                         <div class="main-doc-container fade-in">
                             <div class="doc-tabs-nav-main">
-                                <?php foreach ($docCategories as $i => $cat): ?>
+                                <?php foreach ($populatedDocCats as $i => $entry): $cat = $entry['name']; ?>
                                     <button class="doc-tab-btn-main <?= $i === 0 ? 'active' : '' ?>" data-tab="<?= e($docTabPrefix . $i) ?>">
                                         <?php
                                         $catIcon = 'file';
@@ -364,29 +422,25 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                                 <?php endforeach; ?>
                             </div>
                             <div class="doc-tabs-content-main">
-                                <?php foreach ($docCategories as $i => $cat): ?>
-                                    <?php $catDownloads = getDownloadsByCategory($cat, 10); ?>
+                                <?php foreach ($populatedDocCats as $i => $entry): $cat = $entry['name']; $catDownloads = $entry['items']; ?>
                                     <div class="doc-tab-pane-main <?= $i === 0 ? 'active' : '' ?>" id="<?= e($docTabPrefix . $i) ?>">
-                                        <?php if (!empty($catDownloads)): ?>
-                                            <div class="main-doc-grid">
-                                                <?php foreach ($catDownloads as $dl): ?>
-                                                    <div class="main-doc-item">
-                                                        <div class="doc-item-title"><?= e($dl['title']) ?></div>
-                                                        <a href="<?= e(getDownloadUrl($dl)) ?>" class="doc-item-link">
-                                                            <i data-lucide="folder" style="width:14px;height:14px;"></i> <?= e($cat) ?>
-                                                        </a>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        <?php else: ?>
-                                            <div class="empty-state" style="padding:40px;text-align:center;color:var(--text-muted);">ยังไม่มีเอกสารหมวดนี้</div>
-                                        <?php endif; ?>
+                                        <div class="main-doc-grid">
+                                            <?php foreach ($catDownloads as $dl): ?>
+                                                <div class="main-doc-item">
+                                                    <div class="doc-item-title"><?= e($dl['title']) ?></div>
+                                                    <a href="<?= e(getDownloadUrl($dl)) ?>" class="doc-item-link">
+                                                        <i data-lucide="folder" style="width:14px;height:14px;"></i> <?= e($cat) ?>
+                                                    </a>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
                                     </div>
                                 <?php endforeach; ?>
                             </div>
                         </div>
                     </div>
                 </section>
+                <?php endif; ?>
             <?php elseif ($sectionType === 'preset' && $presetKey === 'calendar' && !empty($settings['google_calendar_embed_url'])): ?>
                 <section class="main-calendar-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
                     <div class="container">

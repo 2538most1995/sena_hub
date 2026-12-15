@@ -49,9 +49,22 @@ if ($action !== '') {
 }
 
 $csrf = getCsrfToken();
-$fieldValue = static fn(string $name): string => $action === 'submit' && empty($result['success']) && is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
+$preselectType = is_string($_GET['type'] ?? null) ? normalizeContactType($_GET['type']) : '';
+$preselectSubject = is_string($_GET['subject'] ?? null) ? mb_substr(trim($_GET['subject']), 0, 200) : '';
+$fieldValue = static function (string $name) use ($action, $result, $preselectType, $preselectSubject): string {
+    if ($action === 'submit' && empty($result['success']) && is_string($_POST[$name] ?? null)) {
+        return $_POST[$name];
+    }
+    if ($name === 'contact_type' && $preselectType !== '') {
+        return $preselectType;
+    }
+    if ($name === 'subject' && $preselectSubject !== '') {
+        return $preselectSubject;
+    }
+    return '';
+};
 $pageTitle = 'ศูนย์บริการประชาชน';
-$pageDescription = 'ติดต่อหน่วยงาน แจ้งปัญหา ส่งข้อเสนอแนะ และติดตามสถานะคำร้อง';
+$pageDescription = 'ติดต่อหน่วยงาน แจ้งปัญหา ร้องเรียน/แจ้งเบาะแสการทุจริต และติดตามสถานะคำร้องออนไลน์';
 include __DIR__.'/includes/header.php';
 ?>
 <main>
@@ -62,6 +75,11 @@ include __DIR__.'/includes/header.php';
     <div class="container service-workspace">
         <section aria-labelledby="service-submit">
             <h2 id="service-submit">ส่งคำร้องหรือข้อความ</h2>
+            <?php if ($fieldValue('contact_type') === 'complaint'): ?>
+            <div class="service-feedback" style="border-inline-start-color:#be123c;background:#fff1f2;">
+                <p><strong>ช่องทางรับเรื่องร้องเรียน / แจ้งเบาะแสการทุจริต (ITA):</strong> ข้อมูลของผู้แจ้งจะถูกเก็บรักษาเป็นความลับตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล ท่านจะได้รับรหัสติดตามสถานะทันทีหลังส่งเรื่อง</p>
+            </div>
+            <?php endif; ?>
             <?php if ($result): ?>
             <div class="service-feedback" role="<?= !empty($result['success']) ? 'status' : 'alert' ?>">
                 <p><?= e($result['message']) ?></p>
@@ -113,7 +131,7 @@ include __DIR__.'/includes/header.php';
             <?php else: ?><p>ระบบติดตามสถานะยังไม่พร้อมใช้งาน</p><?php endif; ?>
             <h2>คำถามที่พบบ่อย</h2>
             <details><summary>รหัสติดตามอยู่ที่ไหน</summary><p>ระบบจะแสดงรหัสหลังส่งคำร้องสำเร็จ คัดลอกหรือจดไว้ใช้ตรวจสอบสถานะครั้งถัดไป</p></details>
-            <details><summary>มีช่องทางติดต่ออื่นหรือไม่</summary><p>ดูเบอร์โทรและอีเมลของหน่วยงานที่ <a href="<?= e(buildAppUrl('contact.php')) ?>">หน้าติดต่อเรา</a></p></details>
+            <details><summary>มีช่องทางติดต่ออื่นหรือไม่</summary><p>ดูเบอร์โทรและอีเมลของหน่วยงานที่ <a href="<?= e(buildAppUrl('contact.php')) ?>">หน้าติดต่อเรา</a> หรือค้นหา <a href="<?= e(buildAppUrl('subdistricts.php')) ?>">ศกร.ระดับตำบลทั้ง 17 ตำบล</a> และ <a href="<?= e(buildAppUrl('ita.php')) ?>">ศูนย์ข้อมูลโปร่งใส ITA/OIT</a></p></details>
         </section>
     </div>
 </main>

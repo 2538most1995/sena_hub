@@ -239,7 +239,7 @@ function smartRenderSidebarNode(array $node, callable $render, callable $attribu
     }
     $defaultLabel = smartRegistry()[$type]['label'];
     $property = static fn(string $key,string $fallback = ''): string => (string)(($props[$key] ?? '') !== '' ? $props[$key] : ($defaults[$key] ?? $fallback));
-    $title = $property('title',$defaultLabel);
+    $title = str_replace('เมนูลัดนำแนะ', 'เมนูลัดแนะนำ', $property('title',$defaultLabel));
     $icon = static fn(string $fallback): string => normalizeLucideIconName($property('icon'),$fallback);
     $edit = static fn(string $key,string $value): string => $editing ? '<span data-smart-edit="'.e($key).'">'.e($value).'</span>' : e($value);
     if ($type === 'home_nav') {

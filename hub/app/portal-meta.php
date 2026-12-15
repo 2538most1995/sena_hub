@@ -67,18 +67,63 @@ function portal_category_subtitle(string $key): string {
     return $map[$key] ?? 'รวบรวมระบบงานและบริการที่เกี่ยวข้องไว้ในที่เดียว';
 }
 
+function portal_clean_text(string $text): string {
+    return strtr($text, [
+        'เว็บไชต์' => 'เว็บไซต์',
+        'สาระสนเทศ' => 'สารสนเทศ',
+        'ให้กับประชาชนให้บ้านที่' => 'ให้กับประชาชนในพื้นที่',
+        'วิดิโอ' => 'วิดีโอ',
+    ]);
+}
+
 function portal_default_meta(array $system): array {
     $category = (string)($system['category'] ?? 'student');
+    $haystack = mb_strtolower(
+        trim((string)($system['name'] ?? '') . ' ' . (string)($system['description'] ?? '') . ' ' . (string)($system['url'] ?? '')),
+        'UTF-8'
+    );
+
     $type = match ($category) {
         'management' => 'central',
         'forms' => 'google',
         default => 'internal',
     };
+    if (preg_match('/docs\.google\.|drive\.google\.|forms\.gle|forms\.google\./i', $haystack)) {
+        $type = 'google';
+    } elseif (preg_match('/dole\.go\.th|moe\.go\.th|nfe\.go\.th|dmis|otepc|dpa|itw51/i', $haystack)) {
+        $type = 'central';
+    }
+
+    $roles = match ($category) {
+        'student' => ['teacher', 'executive'],
+        'learning' => ['teacher', 'librarian'],
+        'reports' => ['admin_finance', 'executive', 'teacher'],
+        'management' => ['executive', 'admin_finance'],
+        'forms' => ['teacher', 'admin_finance', 'librarian'],
+        default => ['teacher', 'admin_finance', 'librarian', 'executive'],
+    };
+
+    if (preg_match('/ห้องสมุด|ส่งเสริมการอ่าน|หนังสือ|บรรณารักษ์/u', $haystack)) {
+        $roles = ['librarian', 'teacher'];
+    } elseif (preg_match('/พัสดุ|ครุภัณฑ์|asset|งบประมาณ|e-budget|การเงิน|เบิกจ่าย|เงินยืม|8500|สลิปเงินเดือน|e-salary/u', $haystack)) {
+        $roles = ['admin_finance', 'executive'];
+    } elseif (preg_match('/ผู้บริหาร|dmis|วิสัยทัศน์|นโยบาย|ประกันคุณภาพ|sar/u', $haystack)) {
+        $roles = ['executive', 'admin_finance', 'teacher'];
+    } elseif (preg_match('/นักศึกษา|ผลการเรียน|เกรด|ข้อสอบ|เทียบโอน|แผนการสอน|itw/u', $haystack)) {
+        $roles = ['teacher', 'executive'];
+    }
+
+    $loginHint = match ($type) {
+        'google' => 'ไม่ต้องล็อกอิน หรือใช้บัญชี Google',
+        'central' => 'ใช้บัญชีระบบส่วนกลาง สกร. / เลขบัตร 13 หลัก',
+        default => 'ใช้บัญชีผู้ใช้งาน สกร.อ.เสนา',
+    };
+
     return [
         'tags' => '',
-        'roles' => array_keys(portal_roles()),
+        'roles' => $roles,
         'system_type' => $type,
-        'login_hint' => 'ใช้บัญชีผู้ใช้งาน สกร.อ.เสนา',
+        'login_hint' => $loginHint,
         'pinned' => !empty($system['featured']),
         'urgent_label' => !empty($system['featured']) ? 'เมนูยอดนิยม' : '',
         'urgent_tone' => 'info',

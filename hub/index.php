@@ -109,6 +109,8 @@ $iconToneFallback = [
 ];
 
 foreach ($systems as $s) {
+    $s['name'] = portal_clean_text((string)($s['name'] ?? ''));
+    $s['description'] = portal_clean_text((string)($s['description'] ?? ''));
     $sysCats = system_categories($s, $settings);
     if (!$sysCats && isset($categoryMap[$s['category']])) {
         $sysCats = [$s['category']];
@@ -186,14 +188,25 @@ foreach ($systems as $s) {
 $renderServiceIcon = static function (array $s, array $settings): void {
     $iconMode = $settings['system_icon_'.$s['id']] ?? 'favicon';
     $uploadedIcon = uploaded_icon_filename($settings, (int)$s['id']);
+    $uploadedExists = $uploadedIcon !== null && is_file(uploaded_icon_directory() . '/' . $uploadedIcon);
+    $canFavicon = false;
+    if ($iconMode === 'favicon' && !empty($s['url']) && valid_url((string)$s['url'])) {
+        $host = trim((string)(parse_url((string)$s['url'], PHP_URL_HOST) ?? ''), '[]');
+        $isLiteralIp = filter_var($host, FILTER_VALIDATE_IP) !== false;
+        if (!$isLiteralIp) {
+            $cacheFile = __DIR__ . '/config/favicon-cache/' . hash('sha256', 'v2|' . (string)$s['url']) . '.bin';
+            $isCachedMiss = is_file($cacheFile) && filesize($cacheFile) === 0 && (time() - filemtime($cacheFile)) < 300;
+            $canFavicon = !$isCachedMiss;
+        }
+    }
     $style = ($s['color'] !== '#176b55' && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$s['color']))
         ? '--tone:'.e($s['color']).';--tint:color-mix(in srgb,'.e($s['color']).' 11%,white)'
         : '';
     ?>
     <span class="service-icon"<?= $style !== '' ? ' style="'.$style.'"' : '' ?>>
-        <?php if ($iconMode === 'upload' && $uploadedIcon): ?>
+        <?php if ($iconMode === 'upload' && $uploadedExists): ?>
             <img class="service-favicon" src="system-icon.php?id=<?= (int)$s['id'] ?>&amp;v=<?= e($uploadedIcon) ?>" alt="" width="40" height="40" loading="lazy" decoding="async" data-service-favicon>
-        <?php elseif ($s['url'] && valid_url($s['url']) && $iconMode === 'favicon'): ?>
+        <?php elseif ($canFavicon): ?>
             <img class="service-favicon" src="favicon.php?id=<?= (int)$s['id'] ?>&amp;v=<?= e($settings['favicon_rev_'.$s['id']] ?? 'v2') ?>" alt="" width="40" height="40" loading="lazy" decoding="async" data-service-favicon>
         <?php endif; ?>
         <span class="service-glyph" style="--glyph:url('../icons/<?= e(in_array($s['icon'], icons(), true) ? $s['icon'] : 'apps') ?>.svg')" aria-hidden="true"></span>

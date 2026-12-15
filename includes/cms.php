@@ -1810,22 +1810,26 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
         if (empty($latestNews) && !$adminPreview) {
             return '';
         }
-        $html = $sectionOpen('news-ticker-section', '') . '<div class="container"><div class="news-ticker-container fade-in">';
-        $html .= '<div class="ticker-badge"><i data-lucide="' . cmsEscape($icon) . '" style="width:16px;height:16px"></i> ' . cmsVisualText($section,'title',cmsEscape($title ?: 'ข่าว')) . '</div>';
-        $html .= '<div class="ticker-content">';
+        $html = $sectionOpen('news-ticker-section', '') . '<div class="container"><div class="news-ticker-container sena-ticker fade-in" data-sena-ticker>';
+        $html .= '<div class="ticker-badge"><i data-lucide="' . cmsEscape($icon) . '" style="width:16px;height:16px"></i> ' . cmsVisualText($section,'title',cmsEscape($title ?: 'ข่าวด่วน')) . '</div>';
+        $html .= '<div class="ticker-content sena-ticker-viewport">';
         if (!empty($latestNews)) {
-            $html .= '<marquee onmouseover="this.stop();" onmouseout="this.start();" scrollamount="4">';
+            $itemsHtml = '';
             foreach ($latestNews as $index => $news) {
-                $html .= '<a ' . publishedNewsLinkAttributes($news) . ' class="ticker-link">' . cmsEscape($news['title'] ?? '') . '</a>';
+                $itemsHtml .= '<a ' . publishedNewsLinkAttributes($news) . ' class="ticker-link">' . cmsEscape($news['title'] ?? '') . '</a>';
                 if ($index < count($latestNews) - 1) {
-                    $html .= '<span class="ticker-separator">&nbsp;&nbsp;•&nbsp;&nbsp;</span>';
+                    $itemsHtml .= '<span class="ticker-separator" aria-hidden="true">•</span>';
                 }
             }
-            $html .= '</marquee>';
+            $html .= '<div class="sena-ticker-track"><div class="sena-ticker-group">' . $itemsHtml . '</div><div class="sena-ticker-group" aria-hidden="true">' . $itemsHtml . '</div></div>';
         } else {
             $html .= '<span class="ticker-link">ยังไม่มีข่าวประกาศ</span>';
         }
-        return $html . '</div></div></div></section>';
+        $html .= '</div>';
+        if (!empty($latestNews)) {
+            $html .= '<button type="button" class="sena-ticker-toggle" data-ticker-toggle aria-pressed="false" aria-label="หยุดการเลื่อนข่าว" title="หยุด / เล่นข่าวแถบเลื่อน"><i data-lucide="pause" style="width:14px;height:14px" aria-hidden="true"></i><i data-lucide="play" style="width:14px;height:14px" aria-hidden="true"></i></button>';
+        }
+        return $html . '</div></div></section>';
     }
 
     if ($preset === 'latest_news') {
@@ -2000,10 +2004,21 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
         if (empty($categories) && !$adminPreview) {
             return '';
         }
+        $populated = [];
+        foreach ($categories as $category) {
+            $items = function_exists('getDownloadsByCategory') ? getDownloadsByCategory($category, 10) : [];
+            if (!empty($items) || $adminPreview) {
+                $populated[] = ['name' => $category, 'items' => $items];
+            }
+        }
+        if (empty($populated) && !$adminPreview) {
+            return '';
+        }
         $tabPrefix = 'main-tab-' . (int)($section['id'] ?? 0) . '-';
         $html = $sectionOpen('main-document-tabs section-padding', '') . '<div class="container">' . $headerHtml('เอกสาร');
         $html .= '<div class="main-doc-container fade-in"><div class="doc-tabs-nav-main">';
-        foreach ($categories as $index => $category) {
+        foreach ($populated as $index => $entry) {
+            $category = $entry['name'];
             $catIcon = 'file';
             if (strpos($category, 'กฎหมาย') !== false) {
                 $catIcon = 'scale';
@@ -2017,8 +2032,9 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
             $html .= '<button class="doc-tab-btn-main ' . ($index === 0 ? 'active' : '') . '" data-tab="' . cmsEscape($tabPrefix . $index) . '"><i data-lucide="' . cmsEscape($catIcon) . '" style="width:16px;height:16px;"></i> ' . cmsEscape($category) . '</button>';
         }
         $html .= '</div><div class="doc-tabs-content-main">';
-        foreach ($categories as $index => $category) {
-            $items = function_exists('getDownloadsByCategory') ? getDownloadsByCategory($category, 10) : [];
+        foreach ($populated as $index => $entry) {
+            $category = $entry['name'];
+            $items = $entry['items'];
             $html .= '<div class="doc-tab-pane-main ' . ($index === 0 ? 'active' : '') . '" id="' . cmsEscape($tabPrefix . $index) . '">';
             if (!empty($items)) {
                 $html .= '<div class="main-doc-grid">';

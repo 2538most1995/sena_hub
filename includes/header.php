@@ -88,8 +88,8 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
         <script defer src="<?= e(assetUrl('js/portraits.js')) ?>"></script>
     <?php endif; ?>
     
-    <!-- Lucide Icons -->
-    <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <!-- Lucide Icons (Local pinned bundle) -->
+    <script defer src="<?= e(assetUrl('js/lucide.min.js')) ?>"></script>
 </head>
 <body<?= $bodyTypography !== '' ? ' style="'.e($bodyTypography).'"' : '' ?><?= !empty($queueFacebookNewsRefresh) ? ' data-facebook-refresh="' . e(buildAppUrl('facebook_news_refresh.php')) . '"' : '' ?>>
     <a class="site-skip-link" href="#main-content">ข้ามไปยังเนื้อหา</a>
@@ -102,18 +102,29 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
                 <span><i data-lucide="clock" style="width:14px;height:14px"></i> <?= e($settings['working_hours'] ?? 'จันทร์-ศุกร์ 08:30-16:30') ?></span>
             </div>
             <div class="top-bar-right">
+                <div class="topbar-a11y" role="group" aria-label="ปรับขนาดตัวอักษรและโหมดสีหน้าจอ">
+                    <button type="button" class="topbar-a11y-btn" data-font-action="decrease" aria-label="ลดขนาดตัวอักษร" title="ลดขนาดตัวอักษร">ก-</button>
+                    <button type="button" class="topbar-a11y-btn" data-font-action="reset" aria-label="ขนาดตัวอักษรปกติ" title="ขนาดตัวอักษรปกติ">ก</button>
+                    <button type="button" class="topbar-a11y-btn" data-font-action="increase" aria-label="เพิ่มขนาดตัวอักษร" title="เพิ่มขนาดตัวอักษร">ก+</button>
+                    <span class="topbar-a11y-sep" aria-hidden="true"></span>
+                    <button type="button" class="topbar-a11y-swatch is-normal" data-theme-mode="normal" aria-label="โหมดสีปกติ" title="โหมดสีปกติ">C</button>
+                    <button type="button" class="topbar-a11y-swatch is-bw" data-theme-mode="bw" aria-label="โหมดสีขาว-ดำ (ผู้บกพร่องทางสายตา)" title="โหมดขาว-ดำ">C</button>
+                    <button type="button" class="topbar-a11y-swatch is-yellow" data-theme-mode="yellow" aria-label="โหมดสีพื้นดำตัวอักษรเหลือง" title="โหมดเหลือง">C</button>
+                </div>
+                <a href="<?= BASE_URL ?>/ita.php" class="topbar-gov-link" title="ศูนย์ข้อมูลคุณธรรมและความโปร่งใส ITA/OIT">ITA/OIT</a>
+                <a href="<?= BASE_URL ?>/services.php" class="topbar-gov-link" title="ศูนย์บริการประชาชนและติดตามคำร้อง">บริการประชาชน</a>
                 <a href="<?= BASE_URL ?>/hub/" class="hub-topbar-link"><i data-lucide="layout-grid" style="width:14px;height:14px"></i> ศูนย์รวมระบบครู (Digital Hub)</a>
                 <?php if (!empty($settings['facebook'])): ?>
-                <a href="<?= e($settings['facebook']) ?>" target="_blank" title="Facebook"><?= renderSocialIcon('facebook', 14) ?></a>
+                <a href="<?= e($settings['facebook']) ?>" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook"><?= renderSocialIcon('facebook', 14) ?></a>
                 <?php endif; ?>
                 <?php if (!empty($settings['youtube'])): ?>
-                <a href="<?= e($settings['youtube']) ?>" target="_blank" title="YouTube"><?= renderSocialIcon('youtube', 14) ?></a>
+                <a href="<?= e($settings['youtube']) ?>" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube"><?= renderSocialIcon('youtube', 14) ?></a>
                 <?php endif; ?>
                 <?php if (!empty($settings['tiktok'])): ?>
-                <a href="<?= e($settings['tiktok']) ?>" target="_blank" title="TikTok"><?= renderSocialIcon('tiktok', 14) ?></a>
+                <a href="<?= e($settings['tiktok']) ?>" target="_blank" rel="noopener noreferrer" title="TikTok" aria-label="TikTok"><?= renderSocialIcon('tiktok', 14) ?></a>
                 <?php endif; ?>
                 <?php if (!empty($settings['line_url'])): ?>
-                <a href="<?= e($settings['line_url']) ?>" target="_blank" title="Line"><i data-lucide="message-circle" style="width:14px;height:14px"></i></a>
+                <a href="<?= e($settings['line_url']) ?>" target="_blank" rel="noopener noreferrer" title="Line" aria-label="Line"><i data-lucide="message-circle" style="width:14px;height:14px"></i></a>
                 <?php endif; ?>
             </div>
         </div>
@@ -193,12 +204,40 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
                 ?>
             </div>
 
-            <div class="nav-menu nav-menu-mobile" id="navMobileMenu" aria-hidden="true">
+            <div class="nav-menu nav-menu-mobile" id="navMobileMenu" aria-hidden="true" role="dialog" aria-label="เมนูนำทางเว็บไซต์">
+                <div class="mobile-drawer-head">
+                    <span class="mobile-drawer-title">เมนูเว็บไซต์</span>
+                    <button type="button" class="mobile-drawer-close" id="navMobileClose" aria-label="ปิดเมนูเว็บไซต์">
+                        <i data-lucide="x" style="width:20px;height:20px"></i>
+                        <span>ปิด</span>
+                    </button>
+                </div>
+                <form class="mobile-drawer-search" method="get" action="<?= BASE_URL ?>/search.php" role="search" aria-label="ค้นหาทั้งเว็บไซต์">
+                    <i data-lucide="search" style="width:16px;height:16px" aria-hidden="true"></i>
+                    <input type="search" name="q" placeholder="ค้นหาข่าว เอกสาร หรือหน้าเว็บ..." maxlength="100" required>
+                    <button type="submit">ค้นหา</button>
+                </form>
                 <a href="<?= BASE_URL ?>/hub/" class="hub-mobile-cta">
                     <i data-lucide="layout-grid" style="width:18px;height:18px"></i>
                     <span>ศูนย์รวมบริการดิจิทัลครู (SENA Digital Hub)</span>
                 </a>
+                <div class="mobile-drawer-quick-links">
+                    <a href="<?= BASE_URL ?>/services.php"><i data-lucide="clipboard-check" style="width:16px;height:16px"></i> ศูนย์บริการประชาชน</a>
+                    <a href="<?= BASE_URL ?>/ita.php"><i data-lucide="shield-check" style="width:16px;height:16px"></i> ข้อมูลโปร่งใส ITA/OIT</a>
+                    <a href="<?= BASE_URL ?>/subdistricts.php"><i data-lucide="map-pinned" style="width:16px;height:16px"></i> ศกร.ตำบล (17 ตำบล)</a>
+                </div>
                 <?php $renderFrontendMenu($mobileMenus); ?>
+            </div>
+
+            <div class="nav-search-wrap">
+                <button type="button" class="nav-search-toggle" id="navSearchToggle" aria-label="ค้นหาในเว็บไซต์" aria-controls="navSearchPanel" aria-expanded="false" title="ค้นหาในเว็บไซต์">
+                    <i data-lucide="search" style="width:18px;height:18px"></i>
+                </button>
+                <form class="nav-search-panel" id="navSearchPanel" method="get" action="<?= BASE_URL ?>/search.php" role="search" aria-label="ค้นหาทั้งเว็บไซต์" aria-hidden="true">
+                    <label for="navSearchInput" class="sr-only">ค้นหาข่าว หน้าเว็บไซต์ หรือเอกสาร</label>
+                    <input type="search" id="navSearchInput" name="q" placeholder="ค้นหาข่าว เอกสาร คู่มือ หรือบริการ..." maxlength="100" required>
+                    <button type="submit" class="nav-search-submit">ค้นหา</button>
+                </form>
             </div>
 
             <a href="<?= BASE_URL ?>/hub/" class="hub-nav-cta" title="ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร">

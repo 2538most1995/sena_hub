@@ -79,6 +79,7 @@ function getContactTypeOptions() {
         'admin' => 'ติดต่อผู้ดูแล',
         'issue' => 'แจ้งปัญหา',
         'general' => 'สอบถามทั่วไป',
+        'complaint' => 'ร้องเรียน / แจ้งเบาะแสการทุจริต',
     ];
 }
 
@@ -499,12 +500,6 @@ function publishedNewsUrl(array $item): string {
 }
 
 function publishedNewsLinkAttributes(array $item): string {
-    $source = !empty($item['external_url']) && !empty($item['facebook_id'])
-        ? facebookNewsSafeUrl((string)$item['external_url'], ['facebook.com', 'fb.com'])
-        : '';
-    if ($source !== '') {
-        return 'href="' . e($source) . '" target="_blank" rel="noopener noreferrer"';
-    }
     return 'href="' . e(publishedNewsUrl($item)) . '"';
 }
 

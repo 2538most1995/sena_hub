@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initCounters();
     initBackToTop();
     initSiteTools();
+    initNavbarSearch();
+    initAccessibleTicker();
     initSupportWidget();
     initMobileMenu();
     initDropdownMenus();
@@ -26,6 +28,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initFirstVisitPopup();
     initShareActions();
     initHomepageMediaEmbeds();
+    initCookieBanner();
+    initSatisfactionWidget();
 
     const refreshUrl = document.body.dataset.facebookRefresh;
     if (refreshUrl) {
@@ -101,8 +105,10 @@ function initSiteTools() {
             document.body.classList.add(`site-theme-${normalized}`);
         }
 
-        settingsPanel.querySelectorAll('[data-theme-mode]').forEach((button) => {
-            button.classList.toggle('active', button.dataset.themeMode === normalized);
+        document.querySelectorAll('[data-theme-mode]').forEach((button) => {
+            const active = button.dataset.themeMode === normalized;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
 
         saveValue('theme', normalized);
@@ -112,7 +118,7 @@ function initSiteTools() {
         const normalized = lang === 'en' ? 'en' : 'th';
         root.lang = normalized;
 
-        settingsPanel.querySelectorAll('[data-site-lang]').forEach((button) => {
+        document.querySelectorAll('[data-site-lang]').forEach((button) => {
             button.classList.toggle('active', button.dataset.siteLang === normalized);
         });
 
@@ -133,7 +139,7 @@ function initSiteTools() {
         event.stopPropagation();
     });
 
-    settingsPanel.querySelectorAll('[data-font-action]').forEach((button) => {
+    document.querySelectorAll('[data-font-action]').forEach((button) => {
         button.addEventListener('click', () => {
             const current = parseFloat(getComputedStyle(root).getPropertyValue('--site-font-scale')) || 1;
             if (button.dataset.fontAction === 'decrease') {
@@ -146,11 +152,11 @@ function initSiteTools() {
         });
     });
 
-    settingsPanel.querySelectorAll('[data-theme-mode]').forEach((button) => {
+    document.querySelectorAll('[data-theme-mode]').forEach((button) => {
         button.addEventListener('click', () => applyTheme(button.dataset.themeMode));
     });
 
-    settingsPanel.querySelectorAll('[data-site-lang]').forEach((button) => {
+    document.querySelectorAll('[data-site-lang]').forEach((button) => {
         button.addEventListener('click', () => applyLanguage(button.dataset.siteLang));
     });
 
@@ -244,14 +250,17 @@ function initHomepageMediaEmbeds() {
         const renderedWidth = card.getBoundingClientRect().width || 0;
         const looksTall = (width > 0 && height > width * 1.18)
             || (layoutHeight > 0 && renderedWidth > 0 && layoutHeight > renderedWidth * 1.12);
-        const isVertical = src.includes('/shorts/')
+        const isDrive = src.includes('drive.google.com');
+        const isVertical = !isDrive && (src.includes('/shorts/')
             || src.includes('youtube.com/shorts')
             || src.includes('tiktok.com')
             || title.includes('short')
-            || looksTall;
+            || looksTall);
 
         card.classList.toggle('is-vertical-video', isVertical);
         frame.classList.toggle('is-vertical-video', isVertical);
+        card.classList.toggle('is-drive-preview', isDrive);
+        frame.classList.toggle('is-drive-preview', isDrive);
         frame.classList.add('is-responsive-media');
     });
 }
@@ -404,7 +413,7 @@ function initSupportWidget() {
 
         const viewport = getViewportMetrics();
         const isMobileViewport = viewport.width > 0 && viewport.width <= 768;
-        const mobileFabSize = 62;
+        const mobileFabSize = 52;
         const mobileFabGap = 14;
         const mobileFabLeft = Math.max(mobileFabGap, viewport.left + viewport.width - mobileFabSize - mobileFabGap);
         const mobileFabTop = Math.max(mobileFabGap, viewport.top + viewport.height - mobileFabSize - mobileFabGap);
@@ -413,8 +422,8 @@ function initSupportWidget() {
             ['position', 'fixed'],
             ['left', 'auto'],
             ['top', 'auto'],
-            ['right', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-right) + 14px))' : 'clamp(16px, 2vw, 24px)'],
-            ['bottom', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-bottom) + 14px))' : 'clamp(88px, 8vw, 96px)'],
+            ['right', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-right) + 14px))' : '18px'],
+            ['bottom', isMobileViewport ? 'max(14px, calc(env(safe-area-inset-bottom) + 14px))' : '78px'],
             ['display', 'block'],
             ['width', 'auto'],
             ['height', 'auto'],
@@ -431,17 +440,17 @@ function initSupportWidget() {
             ['position', 'relative'],
             ['align-items', 'center'],
             ['justify-content', 'center'],
-            ['gap', isMobileViewport ? '0' : '12px'],
-            ['min-height', isMobileViewport ? '62px' : '68px'],
-            ['width', isMobileViewport ? '62px' : 'auto'],
-            ['height', isMobileViewport ? '62px' : 'auto'],
-            ['min-width', isMobileViewport ? '62px' : '0'],
-            ['padding', isMobileViewport ? '0' : '12px 18px 12px 12px'],
+            ['gap', isMobileViewport ? '0' : '9px'],
+            ['min-height', isMobileViewport ? '52px' : '50px'],
+            ['width', isMobileViewport ? '52px' : 'auto'],
+            ['height', isMobileViewport ? '52px' : 'auto'],
+            ['min-width', isMobileViewport ? '52px' : '0'],
+            ['padding', isMobileViewport ? '0' : '8px 14px 8px 9px'],
             ['border', '0'],
-            ['border-radius', isMobileViewport ? '999px' : '999px'],
+            ['border-radius', '999px'],
             ['background', 'linear-gradient(135deg, #0b3d2e 0%, #14532d 48%, #1f6b45 100%)'],
             ['color', '#ffffff'],
-            ['box-shadow', isMobileViewport ? '0 14px 34px rgba(11, 61, 46, 0.34)' : '0 18px 38px rgba(11, 61, 46, 0.28)'],
+            ['box-shadow', isMobileViewport ? '0 10px 26px rgba(11, 61, 46, 0.30)' : '0 10px 26px rgba(11, 61, 46, 0.24)'],
             ['cursor', 'pointer'],
             ['opacity', '1'],
             ['pointer-events', 'auto'],
@@ -458,13 +467,13 @@ function initSupportWidget() {
         }
 
         if (triggerRing) {
-            triggerRing.style.setProperty('display', isMobileViewport ? 'none' : 'block', 'important');
+            triggerRing.style.setProperty('display', 'none', 'important');
         }
 
         if (triggerIcon) {
             [
-                ['width', isMobileViewport ? '62px' : '44px'],
-                ['height', isMobileViewport ? '62px' : '44px'],
+                ['width', isMobileViewport ? '52px' : '34px'],
+                ['height', isMobileViewport ? '52px' : '34px'],
                 ['border-radius', '50%'],
                 ['display', 'inline-flex'],
                 ['align-items', 'center'],
@@ -485,16 +494,16 @@ function initSupportWidget() {
                 ['top', `${mobileFabTop}px`],
                 ['right', 'auto'],
                 ['bottom', 'auto'],
-                ['width', '62px'],
-                ['height', '62px'],
-                ['min-width', '62px'],
-                ['min-height', '62px'],
+                ['width', '52px'],
+                ['height', '52px'],
+                ['min-width', '52px'],
+                ['min-height', '52px'],
                 ['border', '0'],
                 ['border-radius', '999px'],
                 ['padding', '0'],
                 ['background', 'linear-gradient(135deg, #0b6b3a 0%, #0f7a42 55%, #167f49 100%)'],
                 ['color', '#ffffff'],
-                ['box-shadow', '0 16px 36px rgba(11, 107, 58, 0.34)'],
+                ['box-shadow', '0 10px 26px rgba(11, 107, 58, 0.30)'],
                 ['align-items', 'center'],
                 ['justify-content', 'center'],
                 ['opacity', isMobileViewport ? '1' : '0'],
@@ -660,26 +669,190 @@ function initSupportWidget() {
 function initMobileMenu() {
     const toggle = document.querySelector('.nav-toggle');
     const menu = document.getElementById('navMobileMenu');
+    const closeBtn = document.getElementById('navMobileClose');
     if (!toggle || !menu) return;
 
     const setOpen = open => {
         menu.classList.toggle('open', open);
         toggle.classList.toggle('active', open);
+        document.body.classList.toggle('mobile-nav-open', open);
         menu.setAttribute('aria-hidden', String(!open));
         toggle.setAttribute('aria-expanded', String(open));
         menu.inert = !open;
+        if (open) {
+            menu.scrollTop = 0;
+        }
     };
     setOpen(false);
-    toggle.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+    toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setOpen(!menu.classList.contains('open'));
+    });
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+            setOpen(false);
+            toggle.focus();
+        });
+    }
     menu.addEventListener('click', event => {
         if (event.target.closest('a')) setOpen(false);
     });
     document.getElementById('siteSettingsToggle')?.addEventListener('click', () => setOpen(false));
-    document.addEventListener('keydown', event => {
+    window.addEventListener('keydown', event => {
         if (event.key === 'Escape' && menu.classList.contains('open')) {
+            event.preventDefault();
             setOpen(false);
             toggle.focus();
         }
+    });
+}
+
+// ─── Navbar Site-Wide Search Popover ───
+function initNavbarSearch() {
+    const toggle = document.getElementById('navSearchToggle');
+    const panel = document.getElementById('navSearchPanel');
+    const input = document.getElementById('navSearchInput');
+    const wrap = toggle ? toggle.closest('.nav-search-wrap') : null;
+    if (!toggle || !panel || !wrap) return;
+
+    const setOpen = (open) => {
+        panel.classList.toggle('open', open);
+        panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panel.inert = !open;
+        if (open && input) {
+            window.requestAnimationFrame(() => input.focus());
+        }
+    };
+
+    setOpen(false);
+    toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setOpen(!panel.classList.contains('open'));
+    });
+    panel.addEventListener('click', (event) => event.stopPropagation());
+    document.addEventListener('click', (event) => {
+        if (!wrap.contains(event.target)) setOpen(false);
+    });
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && panel.classList.contains('open')) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+}
+
+// ─── Accessible CSS News Ticker ───
+function initAccessibleTicker() {
+    document.querySelectorAll('[data-sena-ticker]').forEach((ticker) => {
+        const btn = ticker.querySelector('[data-ticker-toggle]');
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+            const paused = ticker.classList.toggle('is-paused');
+            btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+            btn.setAttribute('aria-label', paused ? 'เล่นข่าวแถบเลื่อน' : 'หยุดการเลื่อนข่าว');
+        });
+    });
+}
+
+// ─── PDPA Cookie Consent Banner ───
+function initCookieBanner() {
+    const banner = document.getElementById('senaCookieBanner');
+    if (!banner) return;
+    const key = 'sena-cookie-consent-v1';
+    try {
+        if (localStorage.getItem(key)) {
+            banner.hidden = true;
+            return;
+        }
+    } catch (e) {}
+
+    banner.hidden = false;
+    banner.querySelectorAll('[data-cookie-choice]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const choice = btn.dataset.cookieChoice || 'necessary';
+            try {
+                localStorage.setItem(key, JSON.stringify({ choice, at: Date.now() }));
+            } catch (e) {}
+            banner.hidden = true;
+        });
+    });
+}
+
+// ─── E-Satisfaction Widget ───
+function initSatisfactionWidget() {
+    const widget = document.getElementById('senaSatisfaction');
+    if (!widget) return;
+    const endpoint = widget.dataset.endpoint || '';
+    const csrf = widget.dataset.csrf || '';
+    const feedback = widget.querySelector('[data-sat-feedback]');
+    const summary = widget.querySelector('[data-sat-summary]');
+    const buttons = widget.querySelectorAll('[data-sat-rating]');
+    if (!endpoint || !buttons.length) return;
+
+    const votedKey = 'sena-satisfaction-voted-day';
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const markVoted = (rating) => {
+        buttons.forEach((b) => {
+            const match = Number(b.dataset.satRating) === Number(rating);
+            b.classList.toggle('is-selected', match);
+            b.disabled = true;
+        });
+    };
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(votedKey) || 'null');
+        if (saved && saved.day === todayKey && saved.rating) {
+            markVoted(saved.rating);
+            if (feedback) {
+                feedback.hidden = false;
+                feedback.textContent = 'ขอบคุณสำหรับการประเมินความพึงพอใจในวันนี้ครับ';
+            }
+            return;
+        }
+    } catch (e) {}
+
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const rating = Number(btn.dataset.satRating || 0);
+            if (rating < 1 || rating > 5) return;
+            buttons.forEach((b) => { b.disabled = true; });
+            if (feedback) {
+                feedback.hidden = false;
+                feedback.textContent = 'กำลังบันทึกผลการประเมิน...';
+            }
+            try {
+                const body = new FormData();
+                body.set('csrf_token', csrf);
+                body.set('rating', String(rating));
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    body,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.message || 'ไม่สามารถบันทึกผลได้');
+                }
+                markVoted(rating);
+                try {
+                    localStorage.setItem(votedKey, JSON.stringify({ day: todayKey, rating }));
+                } catch (e) {}
+                if (feedback) {
+                    feedback.hidden = false;
+                    feedback.textContent = data.message || 'ขอบคุณสำหรับการประเมินความพึงพอใจครับ';
+                }
+                if (summary && data.total) {
+                    summary.textContent = `คะแนนเฉลี่ย ${Number(data.average).toFixed(2)} / 5.00 (${Number(data.total).toLocaleString()} ผู้ประเมิน)`;
+                }
+            } catch (err) {
+                buttons.forEach((b) => { b.disabled = false; });
+                if (feedback) {
+                    feedback.hidden = false;
+                    feedback.textContent = err.message || 'เกิดข้อผิดพลาด กรุณาลองอีกครั้ง';
+                }
+            }
+        });
     });
 }
 
