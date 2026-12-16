@@ -36,10 +36,56 @@ function agencyPersonnelTiers(): array {
 
 function agencyPersonnelThemes(): array {
     return [
-        'purple' => ['label' => 'ม่วงคราม-ทอง (สกร.)', 'swatch' => '#3b175e'],
-        'crimson' => ['label' => 'แดงชาด-ทอง', 'swatch' => '#6e0f0f'],
-        'navy' => ['label' => 'น้ำเงินกรมท่า-ทอง', 'swatch' => '#132c54'],
-        'green' => ['label' => 'เขียวไพร-ทอง', 'swatch' => '#134733'],
+        // โทนสะอาด — สีอ่อน
+        'clean_white' => [
+            'label' => 'ขาวสะอาด-ม่วง สกร.',
+            'group' => 'light',
+            'swatch' => '#ffffff',
+            'ring' => '#7c3aed',
+        ],
+        'clean_ivory' => [
+            'label' => 'ครีมงาช้าง-ทอง',
+            'group' => 'light',
+            'swatch' => '#faf3e0',
+            'ring' => '#c89b3c',
+        ],
+        'clean_lavender' => [
+            'label' => 'ม่วงอ่อน-พาสเทล',
+            'group' => 'light',
+            'swatch' => '#ede4ff',
+            'ring' => '#6d28d9',
+        ],
+        // โทนสะอาด — สีเข้ม & ลายไทยภูมิฐาน
+        'clean_slate' => [
+            'label' => 'เทาดำมินิมอล',
+            'group' => 'dark',
+            'swatch' => '#1e293b',
+            'ring' => '#94a3b8',
+        ],
+        'purple' => [
+            'label' => 'ม่วงคราม-ทอง (ลายไทย)',
+            'group' => 'dark',
+            'swatch' => '#3b175e',
+            'ring' => '#e6c26b',
+        ],
+        'navy' => [
+            'label' => 'น้ำเงินกรมท่า-ทอง',
+            'group' => 'dark',
+            'swatch' => '#132c54',
+            'ring' => '#e6c26b',
+        ],
+        'green' => [
+            'label' => 'เขียวไพร-ทอง',
+            'group' => 'dark',
+            'swatch' => '#134733',
+            'ring' => '#e6c26b',
+        ],
+        'crimson' => [
+            'label' => 'แดงชาด-ทอง',
+            'group' => 'dark',
+            'swatch' => '#6e0f0f',
+            'ring' => '#e6c26b',
+        ],
     ];
 }
 

@@ -24,7 +24,7 @@ $adminUser = $_SESSION['admin_fullname'] ?? 'Admin';
     <?php if (in_array($adminPage, ['reports', 'report_teachers'], true)): ?>
         <link rel="stylesheet" href="<?= e(assetUrl('admin/css/reports.css')) ?>">
     <?php endif; ?>
-    <?php if (in_array($adminPage, ['sidebar_executives', 'settings'], true)): ?>
+    <?php if (in_array($adminPage, ['sidebar_executives', 'settings', 'personnel'], true)): ?>
         <link rel="stylesheet" href="<?= e(assetUrl('css/portraits.css')) ?>">
         <script defer src="<?= e(assetUrl('js/portraits.js')) ?>"></script>
     <?php endif; ?>

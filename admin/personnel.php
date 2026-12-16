@@ -174,10 +174,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
 
 <style>
 .psn-admin-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.psn-admin-theme-groups { display: flex; flex-direction: column; gap: 10px; }
+.psn-admin-theme-group-label { display: block; font-size: 0.76rem; font-weight: 700; color: #64748b; margin-bottom: 5px; }
 .psn-admin-theme-radios { display: flex; flex-wrap: wrap; gap: 8px; }
-.psn-admin-theme-option { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+.psn-admin-theme-option { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 0.83rem; font-weight: 600; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.psn-admin-theme-option:has(input:checked) { border-color: #6d28d9; background: #f5f3ff; color: #4c1d95; }
 .psn-admin-theme-option input { margin: 0; }
-.psn-admin-swatch { width: 16px; height: 16px; border-radius: 999px; border: 2px solid #e6c26b; display: inline-block; }
+.psn-admin-swatch { width: 17px; height: 17px; border-radius: 999px; border: 2px solid var(--swatch-ring, #e6c26b); display: inline-block; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1); }
 .psn-admin-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; }
 .psn-admin-tab { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
 .psn-admin-tab.is-active { background: #5b21b6; border-color: #5b21b6; color: #fff; }
@@ -226,31 +229,46 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <input type="text" name="board_subtitle" class="form-control" value="<?= e($boardConfig['subtitle']) ?>">
                 </div>
             </div>
-            <div class="psn-admin-grid-2" style="align-items:end;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>โทนสีลายไทยเริ่มต้น</label>
-                    <div class="psn-admin-theme-radios">
-                        <?php foreach ($themes as $tKey => $tInfo): ?>
-                        <label class="psn-admin-theme-option">
-                            <input type="radio" name="board_theme" value="<?= e($tKey) ?>" <?= $boardConfig['theme'] === $tKey ? 'checked' : '' ?>>
-                            <span class="psn-admin-swatch" style="background:<?= e($tInfo['swatch']) ?>;"></span>
-                            <span><?= e($tInfo['label']) ?></span>
-                        </label>
-                        <?php endforeach; ?>
+            <div class="form-group">
+                <label>โทนสีผังบุคลากรเริ่มต้น (เลือกได้ทั้งโทนสะอาดสีอ่อนและสีเข้ม)</label>
+                <div class="psn-admin-theme-groups">
+                    <div>
+                        <span class="psn-admin-theme-group-label">โทนสะอาด — สีอ่อน (สบายตา ทันสมัย)</span>
+                        <div class="psn-admin-theme-radios">
+                            <?php foreach ($themes as $tKey => $tInfo): if (($tInfo['group'] ?? '') !== 'light') continue; ?>
+                            <label class="psn-admin-theme-option">
+                                <input type="radio" name="board_theme" value="<?= e($tKey) ?>" <?= $boardConfig['theme'] === $tKey ? 'checked' : '' ?>>
+                                <span class="psn-admin-swatch" style="background:<?= e($tInfo['swatch']) ?>;--swatch-ring:<?= e($tInfo['ring'] ?? '#cbd5e1') ?>;"></span>
+                                <span><?= e($tInfo['label']) ?></span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="psn-admin-theme-group-label">โทนสะอาดสีเข้ม &amp; ลายไทยภูมิฐาน</span>
+                        <div class="psn-admin-theme-radios">
+                            <?php foreach ($themes as $tKey => $tInfo): if (($tInfo['group'] ?? '') !== 'dark') continue; ?>
+                            <label class="psn-admin-theme-option">
+                                <input type="radio" name="board_theme" value="<?= e($tKey) ?>" <?= $boardConfig['theme'] === $tKey ? 'checked' : '' ?>>
+                                <span class="psn-admin-swatch" style="background:<?= e($tInfo['swatch']) ?>;--swatch-ring:<?= e($tInfo['ring'] ?? '#e6c26b') ?>;"></span>
+                                <span><?= e($tInfo['label']) ?></span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                 </div>
-                <div class="form-group" style="margin-bottom:0; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
-                    <div style="flex:1 1 180px;">
-                        <label>คอลัมน์พนักงานราชการเริ่มต้น</label>
-                        <select name="board_layout" class="form-control">
-                            <option value="4col" <?= $boardConfig['layout'] === '4col' ? 'selected' : '' ?>>การ์ดละเอียด (4 คอลัมน์ — อ่านตำบลและกลุ่มเรียนชัด)</option>
-                            <option value="6col" <?= $boardConfig['layout'] === '6col' ? 'selected' : '' ?>>ผังกระชับ (6 คอลัมน์ — แบบผังบอร์ด)</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm" style="height:40px;">
-                        <i data-lucide="save" style="width:15px;height:15px"></i> บันทึกการตั้งค่าผัง
-                    </button>
+            </div>
+            <div class="form-group" style="margin-bottom:0; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+                <div style="flex:1 1 260px; max-width:440px;">
+                    <label>คอลัมน์พนักงานราชการเริ่มต้น</label>
+                    <select name="board_layout" class="form-control">
+                        <option value="4col" <?= $boardConfig['layout'] === '4col' ? 'selected' : '' ?>>การ์ดละเอียด (4 คอลัมน์ — อ่านตำบลและกลุ่มเรียนชัด)</option>
+                        <option value="6col" <?= $boardConfig['layout'] === '6col' ? 'selected' : '' ?>>ผังกระชับ (6 คอลัมน์ — แบบผังบอร์ด)</option>
+                    </select>
                 </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="height:40px;">
+                    <i data-lucide="save" style="width:15px;height:15px"></i> บันทึกการตั้งค่าผัง
+                </button>
             </div>
         </form>
     </div>

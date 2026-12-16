@@ -161,13 +161,23 @@ $renderOrgCard = static function (array $p, string $tierKey): void {
                 </div>
 
                 <div class="personnel-controls-right">
-                    <div class="personnel-theme-picker" role="group" aria-label="เลือกโทนสีลายไทย">
+                    <div class="personnel-theme-picker" role="group" aria-label="เลือกโทนสีผังบุคลากร">
                         <span class="personnel-picker-label">โทนสีผัง:</span>
-                        <?php foreach ($themesMeta as $themeKey => $themeInfo): ?>
+                        <?php
+                        $prevGroup = '';
+                        foreach ($themesMeta as $themeKey => $themeInfo):
+                            $grp = (string)($themeInfo['group'] ?? 'dark');
+                            if ($prevGroup !== '' && $prevGroup !== $grp):
+                        ?>
+                            <span class="personnel-theme-sep" aria-hidden="true"></span>
+                        <?php
+                            endif;
+                            $prevGroup = $grp;
+                        ?>
                             <button
                                 type="button"
-                                class="personnel-theme-dot <?= $boardConfig['theme'] === $themeKey ? 'is-active' : '' ?>"
-                                style="--dot-color:<?= e($themeInfo['swatch']) ?>;"
+                                class="personnel-theme-dot is-group-<?= e($grp) ?> <?= $boardConfig['theme'] === $themeKey ? 'is-active' : '' ?>"
+                                style="--dot-color:<?= e($themeInfo['swatch']) ?>;--dot-ring:<?= e($themeInfo['ring'] ?? '#e6c26b') ?>;"
                                 title="<?= e($themeInfo['label']) ?>"
                                 aria-label="โทนสี <?= e($themeInfo['label']) ?>"
                                 aria-pressed="<?= $boardConfig['theme'] === $themeKey ? 'true' : 'false' ?>"
@@ -354,8 +364,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const tierSections = Array.from(board.querySelectorAll('[data-org-tier-section]'));
     let activeTier = 'all';
 
-    // Theme switching (starts from admin default, remembers visitor choice cleanly)
-    const THEME_KEY = 'sena_org_theme_pref_v1';
+    // Theme switching (adopts admin default immediately whenever admin updates it, while remembering visitor preview choice)
+    const THEME_KEY = 'sena_org_theme_pref_v2';
+    const defaultTheme = board.dataset.defaultTheme || 'purple';
     const applyTheme = (theme, persist) => {
         board.setAttribute('data-org-theme', theme);
         themeButtons.forEach((btn) => {
@@ -364,20 +375,25 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         if (persist) {
-            try { window.localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+            try {
+                window.localStorage.setItem(THEME_KEY, JSON.stringify({ base: defaultTheme, picked: theme }));
+            } catch (e) {}
         }
     };
 
     try {
-        const savedTheme = window.localStorage.getItem(THEME_KEY);
-        if (savedTheme && themeButtons.some((b) => b.dataset.orgThemeBtn === savedTheme)) {
-            applyTheme(savedTheme, false);
+        const rawPref = window.localStorage.getItem(THEME_KEY);
+        if (rawPref) {
+            const parsed = JSON.parse(rawPref);
+            if (parsed && parsed.base === defaultTheme && parsed.picked && themeButtons.some((b) => b.dataset.orgThemeBtn === parsed.picked)) {
+                applyTheme(parsed.picked, false);
+            }
         }
     } catch (e) {}
 
     themeButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
-            applyTheme(btn.dataset.orgThemeBtn || board.dataset.defaultTheme || 'purple', true);
+            applyTheme(btn.dataset.orgThemeBtn || defaultTheme, true);
         });
     });
 
