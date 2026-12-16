@@ -735,6 +735,28 @@ try {
             jsonResponse(['success' => true, 'message' => 'บันทึกข้อมูลรูปภาพแล้ว']);
             break;
 
+        case 'delete_media':
+            require_once __DIR__ . '/../includes/gdrive_storage.php';
+            $assetId = (int)($_POST['asset_id'] ?? 0);
+            $asset = $assetId > 0 ? cmsGetMediaAssetById($db, $assetId) : null;
+            if (!$asset) {
+                throw new RuntimeException('ไม่พบไฟล์รูปภาพที่ต้องการลบ');
+            }
+            $assetPath = trim((string)($asset['path'] ?? ''));
+            $db->prepare('DELETE FROM cms_media_assets WHERE id = ?')->execute([$assetId]);
+            $trashedDrive = 0;
+            if ($assetPath !== '' && gdriveIsUrl($assetPath)) {
+                $trashedDrive = gdriveTrashUrlsIfUnused($db, [$assetPath], false);
+            } elseif ($assetPath !== '') {
+                deleteStoredUploadFile($assetPath);
+            }
+            jsonResponse([
+                'success' => true,
+                'message' => 'ลบรูปภาพออกจากคลังเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : ''),
+                'reload' => true,
+            ]);
+            break;
+
         case 'create_media_folder':
             $folderId = cmsCreateMediaFolder($db, [
                 'name' => $_POST['name'] ?? '',

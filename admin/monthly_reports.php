@@ -32,14 +32,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($formAction === 'delete') {
         $delId = (int)($_POST['id'] ?? 0);
         if ($delId > 0) {
-            $old = $db->prepare('SELECT file_path, cover_image FROM monthly_reports WHERE id = ?');
+            $old = $db->prepare('SELECT file_path, media_url, cover_image FROM monthly_reports WHERE id = ?');
             $old->execute([$delId]);
             $row = $old->fetch();
             if ($row) {
                 if (!empty($row['file_path'])) deleteStoredUploadFile($row['file_path']);
-                if (!empty($row['cover_image'])) deleteStoredUploadFile($row['cover_image']);
+                if (!empty($row['cover_image']) && !gdriveIsUrl((string)$row['cover_image'])) deleteStoredUploadFile($row['cover_image']);
                 $db->prepare('DELETE FROM monthly_reports WHERE id = ?')->execute([$delId]);
-                $_SESSION['message'] = 'ลบรายงานผลประจำเดือนเรียบร้อยแล้ว';
+                $trashedDrive = gdriveTrashUrlsIfUnused($db, [(string)($row['media_url'] ?? ''), (string)($row['cover_image'] ?? '')]);
+                $_SESSION['message'] = 'ลบรายงานผลประจำเดือนเรียบร้อยแล้ว' . ($trashedDrive > 0 ? " (ย้ายไฟล์ใน Google Drive ลงถังขยะ {$trashedDrive} ไฟล์)" : '');
                 $_SESSION['message_type'] = 'success';
             }
         }
@@ -145,9 +146,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $driveSuffix = $uploadedToDrive ? ' (เก็บไฟล์ใน Google Drive โฟลเดอร์ 08_รายงานผลประจำเดือน แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($formAction === 'edit') {
         $editId = (int)($_POST['id'] ?? 0);
+        $oldStmt = $db->prepare('SELECT media_url, cover_image FROM monthly_reports WHERE id = ?');
+        $oldStmt->execute([$editId]);
+        $oldRow = $oldStmt->fetch() ?: [];
         $stmt = $db->prepare('UPDATE monthly_reports SET title=?, summary=?, report_month=?, media_type=?, media_url=?, file_path=?, cover_image=?, sort_order=?, is_active=? WHERE id=?');
         $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $filePath, $coverImage, $sortOrder, $isActive, $editId]);
-        $_SESSION['message'] = 'แก้ไขรายงานผลประจำเดือนเรียบร้อยแล้ว' . $driveSuffix;
+        $trashedOld = gdriveTrashUrlsIfUnused($db, [(string)($oldRow['media_url'] ?? ''), (string)($oldRow['cover_image'] ?? '')]);
+        $_SESSION['message'] = 'แก้ไขรายงานผลประจำเดือนเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? " · ย้ายไฟล์เดิมใน Drive ลงถังขยะ {$trashedOld} ไฟล์" : '');
     } else {
         $stmt = $db->prepare('INSERT INTO monthly_reports (title, summary, report_month, media_type, media_url, file_path, cover_image, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $filePath, $coverImage, $sortOrder, $isActive]);

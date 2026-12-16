@@ -117,9 +117,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['message'] = 'เพิ่มเอกสารเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
+        $oldStmt = $db->prepare("SELECT file_url FROM downloads WHERE id = ?");
+        $oldStmt->execute([intval($_POST['id'] ?? 0)]);
+        $oldUrl = (string)($oldStmt->fetchColumn() ?: '');
         $stmt = $db->prepare("UPDATE downloads SET title=?, description=?, file_path=?, file_url=?, file_type=?, file_size=?, doc_category=?, sort_order=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $description, $file_path, $file_url, $file_type, $file_size, $doc_category, $sort_order, $is_active, $_POST['id']]);
-        $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว' . $driveSuffix;
+        $trashedOld = ($oldUrl !== '' && $oldUrl !== $file_url) ? gdriveTrashUrlsIfUnused($db, [$oldUrl]) : 0;
+        $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? ' · ย้ายไฟล์เดิมใน Drive ลงถังขยะแล้ว' : '');
         $_SESSION['message_type'] = 'success';
     }
     header('Location: ' . BASE_URL . '/admin/downloads.php');
@@ -127,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $stmt = $db->prepare("SELECT file_path FROM downloads WHERE id = ?");
+    $stmt = $db->prepare("SELECT file_path, file_url FROM downloads WHERE id = ?");
     $stmt->execute([$id]);
     $deleted = $stmt->fetch();
     if (!empty($deleted['file_path'])) {
@@ -135,7 +139,8 @@ if ($action === 'delete' && $id) {
     }
 
     $db->prepare("DELETE FROM downloads WHERE id = ?")->execute([$id]);
-    $_SESSION['message'] = 'ลบเอกสารเรียบร้อยแล้ว';
+    $trashedDrive = !empty($deleted['file_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$deleted['file_url']]) : 0;
+    $_SESSION['message'] = 'ลบเอกสารเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
     header('Location: ' . BASE_URL . '/admin/downloads.php');
     exit;
 }

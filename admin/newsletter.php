@@ -60,9 +60,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['message'] = 'เพิ่มจดหมายข่าวเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
+        $oldStmt = $db->prepare("SELECT image, content FROM newsletters WHERE id = ?");
+        $oldStmt->execute([intval($_POST['id'] ?? 0)]);
+        $oldRow = $oldStmt->fetch() ?: [];
         $stmt = $db->prepare("UPDATE newsletters SET title=?, content=?, excerpt=?, image=?, category_id=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $content, $excerpt, $image, $category_id, $is_active, $_POST['id']]);
-        $_SESSION['message'] = 'แก้ไขจดหมายข่าวเรียบร้อยแล้ว' . $driveSuffix;
+        $trashedOld = gdriveTrashUrlsIfUnused($db, array_merge(
+            [(string)($oldRow['image'] ?? '')],
+            gdriveExtractAllFileIdsFromHtml((string)($oldRow['content'] ?? ''))
+        ));
+        $_SESSION['message'] = 'แก้ไขจดหมายข่าวเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? " · ย้ายรูปเดิมใน Drive ลงถังขยะ {$trashedOld} ไฟล์" : '');
         $_SESSION['message_type'] = 'success';
     }
     header('Location: ' . BASE_URL . '/admin/newsletter.php');
@@ -70,15 +77,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $stmt = $db->prepare("SELECT image FROM newsletters WHERE id = ?");
+    $stmt = $db->prepare("SELECT image, content FROM newsletters WHERE id = ?");
     $stmt->execute([$id]);
     $deleted = $stmt->fetch();
-    if (!empty($deleted['image'])) {
+    if (!empty($deleted['image']) && !gdriveIsUrl((string)$deleted['image'])) {
         deleteStoredUploadFile($deleted['image']);
     }
 
     $db->prepare("DELETE FROM newsletters WHERE id = ?")->execute([$id]);
-    $_SESSION['message'] = 'ลบจดหมายข่าวเรียบร้อยแล้ว';
+    $trashedDrive = $deleted ? gdriveTrashUrlsIfUnused($db, array_merge(
+        [(string)($deleted['image'] ?? '')],
+        gdriveExtractAllFileIdsFromHtml((string)($deleted['content'] ?? ''))
+    )) : 0;
+    $_SESSION['message'] = 'ลบจดหมายข่าวเรียบร้อยแล้ว' . ($trashedDrive > 0 ? " (ย้ายไฟล์ใน Google Drive ลงถังขยะ {$trashedDrive} ไฟล์)" : '');
     header('Location: ' . BASE_URL . '/admin/newsletter.php');
     exit;
 }

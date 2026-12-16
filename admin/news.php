@@ -40,10 +40,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $formAction = $_POST['form_action'] ?? '';
     $postedId = (int)filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($formAction === 'delete') {
+        $targetRow = $getNews($postedId);
         $stmt = $db->prepare('DELETE FROM news WHERE id = ?');
         $stmt->execute([$postedId]);
         $deleted = $stmt->rowCount() === 1;
-        $_SESSION['message'] = $deleted ? 'ลบข่าวเรียบร้อยแล้ว' : 'ไม่พบข่าวที่ต้องการลบ';
+        $trashedDrive = 0;
+        if ($deleted && $targetRow) {
+            if (!empty($targetRow['image']) && !gdriveIsUrl((string)$targetRow['image'])) {
+                deleteStoredUploadFile((string)$targetRow['image']);
+            }
+            $driveCandidates = array_merge(
+                [(string)($targetRow['image'] ?? '')],
+                gdriveExtractAllFileIdsFromHtml((string)($targetRow['content'] ?? ''))
+            );
+            $trashedDrive = gdriveTrashUrlsIfUnused($db, $driveCandidates);
+        }
+        $_SESSION['message'] = $deleted
+            ? ('ลบข่าวเรียบร้อยแล้ว' . ($trashedDrive > 0 ? " (ย้ายไฟล์ใน Google Drive ลงถังขยะ {$trashedDrive} ไฟล์)" : ''))
+            : 'ไม่พบข่าวที่ต้องการลบ';
         $_SESSION['message_type'] = $deleted ? 'success' : 'danger';
         header('Location: ' . $newsAdminUrl, true, 303);
         exit;
@@ -124,11 +138,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'add') {
                 $stmt = $db->prepare('INSERT INTO news (title, content, excerpt, image, category_id, is_pinned, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
                 $stmt->execute(array_merge($values, [$_SESSION['admin_id']]));
+                $trashedOld = 0;
             } else {
+                $oldDriveCandidates = array_merge(
+                    [$existingImage],
+                    gdriveExtractAllFileIdsFromHtml((string)($existing['content'] ?? ''))
+                );
                 $stmt = $db->prepare('UPDATE news SET title = ?, content = ?, excerpt = ?, image = ?, category_id = ?, is_pinned = ?, is_active = ? WHERE id = ?');
                 $stmt->execute(array_merge($values, [$postedId]));
+                if ($existingImage !== '' && $existingImage !== $image && !gdriveIsUrl($existingImage)) {
+                    deleteStoredUploadFile($existingImage);
+                }
+                $trashedOld = gdriveTrashUrlsIfUnused($db, $oldDriveCandidates);
             }
             $driveSuffix = $uploadedToDrive ? ' (เก็บรูปปกบน Google Drive แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
+            if ($trashedOld > 0) {
+                $driveSuffix .= " · ย้ายรูปเดิมใน Drive ลงถังขยะ {$trashedOld} ไฟล์";
+            }
             $_SESSION['message'] = ($action === 'add' ? 'เพิ่มข่าวเรียบร้อยแล้ว' : 'แก้ไขข่าวเรียบร้อยแล้ว') . $driveSuffix;
             $_SESSION['message_type'] = 'success';
             header('Location: ' . $newsAdminUrl, true, 303);

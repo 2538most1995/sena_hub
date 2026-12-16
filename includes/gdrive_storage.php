@@ -237,6 +237,117 @@ function gdrivePreviewUrl(string $url): string {
 }
 
 /**
+ * ดึง Google Drive File ID ทั้งหมดที่ฝังอยู่ในเนื้อหา HTML (เช่น รูปในข่าว / อัลบั้มกริด)
+ */
+function gdriveExtractAllFileIdsFromHtml(string $html): array {
+    if ($html === '') return [];
+    $ids = [];
+    if (preg_match_all('#(?:lh3\.googleusercontent\.com/d/|drive\.google\.com/file/d/|drive\.google\.com/(?:thumbnail|uc|open)\?[^"\'\s>]*\bid=)([A-Za-z0-9_-]{15,100})#i', $html, $matches)) {
+        foreach ($matches[1] as $fid) {
+            $ids[$fid] = true;
+        }
+    }
+    return array_keys($ids);
+}
+
+/**
+ * ตรวจสอบว่าไฟล์ Google Drive ID นี้ยังถูกใช้งานอยู่ในหน้า/ข่าว/เอกสารอื่นหรือไม่
+ * (ยกเว้น cms_media_assets เมื่อ $ignoreMediaLibrary = true เพื่อให้ลบภาพที่ไม่ถูกใช้ที่อื่นแล้วได้จริง)
+ */
+function gdriveIsFileIdReferenced(PDO $db, string $fileId, bool $ignoreMediaLibrary = false): bool {
+    if ($fileId === '' || !preg_match('/^[A-Za-z0-9_-]{15,100}$/', $fileId)) {
+        return true;
+    }
+    $like = '%' . strtr($fileId, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+    $checks = [
+        ['downloads', 'file_url'],
+        ['procurement_notices', 'external_url'],
+        ['monthly_reports', 'media_url'],
+        ['monthly_reports', 'cover_image'],
+        ['news', 'image'],
+        ['news', 'content'],
+        ['newsletters', 'image'],
+        ['newsletters', 'content'],
+        ['articles', 'image'],
+        ['articles', 'content'],
+        ['banners', 'image'],
+        ['cms_pages', 'content'],
+    ];
+    if (!$ignoreMediaLibrary) {
+        $checks[] = ['cms_media_assets', 'path'];
+    }
+    foreach ($checks as [$table, $col]) {
+        try {
+            $stmt = $db->prepare("SELECT 1 FROM {$table} WHERE {$col} LIKE ? ESCAPE '!' LIMIT 1");
+            $stmt->execute([$like]);
+            if ($stmt->fetchColumn() !== false) {
+                return true;
+            }
+        } catch (Throwable $e) {
+            // Table/column may not exist on older installations; skip safely.
+        }
+    }
+    return false;
+}
+
+/**
+ * ย้ายไฟล์บน Google Drive ลงถังขยะอย่างปลอดภัยเมื่อลบหรือเปลี่ยนไฟล์ในเว็บ (ตรวจก่อนว่าไม่มีรายการอื่นใช้อยู่)
+ */
+function gdriveTrashFileIdIfUnused(PDO $db, string $fileId, bool $cleanupOrphanMediaRow = true): array {
+    $fileId = trim($fileId);
+    if ($fileId === '' || !preg_match('/^[A-Za-z0-9_-]{15,100}$/', $fileId)) {
+        return ['trashed' => false, 'reason' => 'not_drive_id'];
+    }
+    $cfg = gdriveGetConfig($db);
+    if (!$cfg['is_connected']) {
+        return ['trashed' => false, 'reason' => 'not_connected'];
+    }
+    // Check if any content record still uses this file
+    if (gdriveIsFileIdReferenced($db, $fileId, $cleanupOrphanMediaRow)) {
+        return ['trashed' => false, 'reason' => 'still_referenced'];
+    }
+    $res = gdriveCallAppsScript($cfg, [
+        'action' => 'trash',
+        'fileId' => $fileId,
+    ], 25);
+
+    if (!empty($res['ok'])) {
+        if ($cleanupOrphanMediaRow) {
+            try {
+                $like = '%' . strtr($fileId, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+                $db->prepare("DELETE FROM cms_media_assets WHERE path LIKE ? ESCAPE '!'")->execute([$like]);
+            } catch (Throwable $e) {
+            }
+        }
+        return ['trashed' => true, 'id' => $fileId];
+    }
+    return ['trashed' => false, 'reason' => 'api_error', 'error' => (string)($res['error'] ?? '')];
+}
+
+/**
+ * ย้ายชุด URL หรือ File ID บน Google Drive ลงถังขยะ (ไม่ซ้ำ, ไม่ลบไฟล์ที่รายการอื่นยังใช้อยู่)
+ */
+function gdriveTrashUrlsIfUnused(PDO $db, array $urlsOrIds, bool $cleanupOrphanMediaRow = true): int {
+    $ids = [];
+    foreach ($urlsOrIds as $val) {
+        $s = trim((string)$val);
+        if ($s === '') continue;
+        $fid = preg_match('/^[A-Za-z0-9_-]{15,100}$/', $s) ? $s : gdriveExtractFileId($s);
+        if ($fid !== '') {
+            $ids[$fid] = true;
+        }
+    }
+    $trashedCount = 0;
+    foreach (array_keys($ids) as $fid) {
+        $res = gdriveTrashFileIdIfUnused($db, $fid, $cleanupOrphanMediaRow);
+        if (!empty($res['trashed'])) {
+            $trashedCount++;
+        }
+    }
+    return $trashedCount;
+}
+
+/**
  * หาโฟลเดอร์ Google Drive ปลายทางตามโมดูลและหมวดหมู่
  */
 function gdriveResolveTargetFolder(PDO $db, string $module, string $category = ''): array {

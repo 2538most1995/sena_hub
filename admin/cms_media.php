@@ -181,7 +181,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <?php $focalX = max(0, min(100, (int)($asset['focal_x'] ?? 50))); ?>
                     <?php $focalY = max(0, min(100, (int)($asset['focal_y'] ?? 50))); ?>
                     <figure class="cms-media-focus-preview image-preview-enhanced" id="<?= e($previewId) ?>" data-image-position-preview style="--image-position-x:<?= $focalX ?>%;--image-position-y:<?= $focalY ?>%;">
-                        <img src="<?= e(buildAppUrl($asset['path'])) ?>" alt="<?= e($asset['alt_text'] ?: $asset['original_name']) ?>" loading="lazy" decoding="async" style="object-position:<?= $focalX ?>% <?= $focalY ?>%;">
+                        <img src="<?= e(normalizeRichContentUrl($asset['path'])) ?>" alt="<?= e($asset['alt_text'] ?: $asset['original_name']) ?>" loading="lazy" decoding="async" style="object-position:<?= $focalX ?>% <?= $focalY ?>%;">
                     </figure>
                     <div class="cms-media-card-body">
                         <div class="cms-media-card-summary">
@@ -213,7 +213,14 @@ include __DIR__ . '/includes/admin_sidebar.php';
                                 <button type="submit" class="btn btn-sm btn-outline"><i data-lucide="save" style="width:14px;height:14px"></i> บันทึก</button>
                             </form>
                         </div>
-                        <a class="btn btn-sm btn-outline" href="<?= e($url($folderId, $page, (int)$asset['id'])) ?>#file-usage">ตรวจสอบการใช้งาน</a>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+                            <a class="btn btn-sm btn-outline" href="<?= e($url($folderId, $page, (int)$asset['id'])) ?>#file-usage">ตรวจสอบการใช้งาน</a>
+                            <form data-cms-api-form data-cms-confirm="ลบภาพนี้จากคลังสื่อและย้ายไฟล์ใน Google Drive / เซิร์ฟเวอร์ออกใช่หรือไม่?" action="api_cms.php" method="POST" style="margin:0;">
+                                <input type="hidden" name="action" value="delete_media">
+                                <input type="hidden" name="asset_id" value="<?= (int)$asset['id'] ?>">
+                                <button type="submit" class="btn btn-sm btn-danger" title="ลบภาพนี้"><i data-lucide="trash-2" style="width:14px;height:14px"></i> ลบภาพ</button>
+                            </form>
+                        </div>
                     </div>
                 </article>
             <?php endforeach; ?>

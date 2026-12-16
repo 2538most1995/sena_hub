@@ -32,13 +32,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($formAction === 'delete') {
         $delId = (int)($_POST['id'] ?? 0);
         if ($delId > 0) {
-            $old = $db->prepare('SELECT file_path FROM procurement_notices WHERE id = ?');
+            $old = $db->prepare('SELECT file_path, external_url FROM procurement_notices WHERE id = ?');
             $old->execute([$delId]);
             $row = $old->fetch();
             if ($row) {
                 if (!empty($row['file_path'])) deleteStoredUploadFile($row['file_path']);
                 $db->prepare('DELETE FROM procurement_notices WHERE id = ?')->execute([$delId]);
-                $_SESSION['message'] = 'ลบประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว';
+                $trashedDrive = !empty($row['external_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$row['external_url']]) : 0;
+                $_SESSION['message'] = 'ลบประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
                 $_SESSION['message_type'] = 'success';
             }
         }
@@ -129,9 +130,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $driveSuffix = $uploadedToDrive ? ' (เก็บไฟล์บน Google Drive โฟลเดอร์ 07_ประกาศจัดซื้อจัดจ้าง แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($formAction === 'edit') {
         $editId = (int)($_POST['id'] ?? 0);
+        $oldStmt = $db->prepare('SELECT external_url FROM procurement_notices WHERE id = ?');
+        $oldStmt->execute([$editId]);
+        $oldExtUrl = (string)($oldStmt->fetchColumn() ?: '');
         $stmt = $db->prepare('UPDATE procurement_notices SET title=?, notice_type=?, reference_no=?, fiscal_year=?, budget_amount=?, published_date=?, file_path=?, external_url=?, is_active=? WHERE id=?');
         $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $filePath, $externalUrl, $isActive, $editId]);
-        $_SESSION['message'] = 'แก้ไขประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . $driveSuffix;
+        $trashedOld = ($oldExtUrl !== '' && $oldExtUrl !== $externalUrl) ? gdriveTrashUrlsIfUnused($db, [$oldExtUrl]) : 0;
+        $_SESSION['message'] = 'แก้ไขประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? ' · ย้ายไฟล์เดิมใน Drive ลงถังขยะแล้ว' : '');
     } else {
         $stmt = $db->prepare('INSERT INTO procurement_notices (title, notice_type, reference_no, fiscal_year, budget_amount, published_date, file_path, external_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $filePath, $externalUrl, $isActive]);
