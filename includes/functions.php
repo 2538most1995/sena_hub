@@ -758,8 +758,8 @@ function renderAdminMediaPickerModal() {
  */
 function getDownloads($limit = 10) {
     $db = getDB();
-    $limit = normalizeQueryLimit($limit, 10, 100);
-    $fetchLimit = max($limit * 4, 20);
+    $limit = normalizeQueryLimit($limit, 10, 300);
+    $fetchLimit = max($limit * 2, 20);
 
     $stmt = $db->prepare("SELECT * FROM downloads WHERE is_active = 1 ORDER BY sort_order ASC, id DESC LIMIT ?");
     $stmt->bindValue(1, $fetchLimit, PDO::PARAM_INT);
@@ -3852,9 +3852,15 @@ function getPublicDownloadGroups(): array {
  */
 function getDocCategories() {
     return [
-        'คู่มือ/แนวทาง',
+        'คู่มือ/แนวทาง สกร.',
+        'นโยบาย/แผนการศึกษา',
+        'พ.ร.บ./กฎหมายการศึกษา',
+        'ข้าราชการครู/วPA',
+        'พนักงานราชการ/สิทธิประโยชน์',
         'คำสั่ง',
         'หนังสือราชการ',
+        'เรื่องน่ารู้พระราชประวัติ ร.9',
+        'คู่มือ/แนวทาง',
         'กฎหมาย',
         'หลักสูตร',
         'เอกสารวิชาการ',

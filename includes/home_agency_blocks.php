@@ -433,24 +433,58 @@ function renderHomeMonthlyReportsSection(PDO $db, int $limit = 6): string {
     return (string)ob_get_clean();
 }
 
-function classifyDownloadBucket(array $dl): array {
-    $title = (string)($dl['title'] ?? '');
-    $cat = (string)($dl['doc_category'] ?? '');
-    $hay = $cat . ' ' . $title;
+require_once __DIR__ . '/sena_official_docs_library.php';
 
-    if (preg_match('/คำสั่ง/u', $hay)) {
-        return ['bucket' => 'order', 'label' => 'คำสั่ง', 'tone' => 'amber'];
+function classifyDownloadBucket(array $dl): array {
+    $title = trim((string)($dl['title'] ?? ''));
+    $cat = trim((string)($dl['doc_category'] ?? ''));
+
+    // 1. Exact curated doc_category priority (ensures 100% consistency with downloads.php)
+    $exactMap = [
+        'คู่มือ/แนวทาง สกร.'          => ['bucket' => 'manual',      'label' => 'คู่มือ / แนวทาง สกร.',  'tone' => 'purple'],
+        'คู่มือ/แนวทาง'               => ['bucket' => 'manual',      'label' => 'คู่มือ / แนวทาง สกร.',  'tone' => 'purple'],
+        'หลักสูตร'                    => ['bucket' => 'manual',      'label' => 'คู่มือ / แนวทาง สกร.',  'tone' => 'purple'],
+        'นโยบาย/แผนการศึกษา'          => ['bucket' => 'policy',      'label' => 'นโยบาย / แผนการศึกษา', 'tone' => 'teal'],
+        'พ.ร.บ./กฎหมายการศึกษา'       => ['bucket' => 'law',         'label' => 'พ.ร.บ. / กฎหมาย',      'tone' => 'blue'],
+        'กฎหมาย'                      => ['bucket' => 'law',         'label' => 'พ.ร.บ. / กฎหมาย',      'tone' => 'blue'],
+        'ข้าราชการครู/วPA'            => ['bucket' => 'teacher_reg', 'label' => 'ข้าราชการครู / วPA',   'tone' => 'indigo'],
+        'พนักงานราชการ/สิทธิประโยชน์'  => ['bucket' => 'emp_reg',     'label' => 'พนักงานราชการ',         'tone' => 'sky'],
+        'คำสั่ง'                      => ['bucket' => 'order',       'label' => 'คำสั่ง / หนังสือราชการ', 'tone' => 'amber'],
+        'หนังสือราชการ'               => ['bucket' => 'order',       'label' => 'หนังสือราชการ',         'tone' => 'amber'],
+        'เรื่องน่ารู้พระราชประวัติ ร.9' => ['bucket' => 'royal',       'label' => 'พระราชประวัติ ร.9',     'tone' => 'rose'],
+    ];
+    if (isset($exactMap[$cat])) {
+        return $exactMap[$cat];
     }
-    if (preg_match('/คู่มือ|หลักสูตร|แนวทาง|กรอบการ|วิชาการ/u', $hay)) {
-        return ['bucket' => 'manual', 'label' => 'คู่มือ / แนวทาง', 'tone' => 'purple'];
+
+    // 2. Fallback classification by title for legacy/general records
+    if (preg_match('/พระราชประวัติ|ในหลวงรัชกาลที่\s*9|พ่อหลวง|เพลงพระราชนิพนธ์/u', $title)) {
+        return ['bucket' => 'royal', 'label' => 'พระราชประวัติ ร.9', 'tone' => 'rose'];
     }
-    if (preg_match('/หนังสือราชการ|กฎหมาย|ระเบียบ|ประกาศ/u', $hay)) {
-        return ['bucket' => 'letter', 'label' => 'หนังสือราชการ', 'tone' => 'blue'];
+    if (preg_match('/พนักงานราชการ|ประกาศ\s*คพร\./u', $title)) {
+        return ['bucket' => 'emp_reg', 'label' => 'พนักงานราชการ', 'tone' => 'sky'];
     }
-    return ['bucket' => 'letter', 'label' => 'หนังสือราชการ / แบบฟอร์ม', 'tone' => 'slate'];
+    if (preg_match('/พระราชบัญญัติ|พ\.ร\.บ\.|คำสั่ง\s*คสช\./u', $title)) {
+        return ['bucket' => 'law', 'label' => 'พ.ร.บ. / กฎหมาย', 'tone' => 'blue'];
+    }
+    if (preg_match('/วิทยฐานะ|วิทยาฐานะ|วPA|ข้าราชการครู|ก\.ค\.ศ\.|ศึกษาธิการจังหวัด|ใบอนุญาตประกอบวิชาชีพ/u', $title)) {
+        return ['bucket' => 'teacher_reg', 'label' => 'ข้าราชการครู / วPA', 'tone' => 'indigo'];
+    }
+    if (preg_match('/นโยบายและจุดเน้น|นโยบายการศึกษา|แผนการศึกษา|ยุทธศาสตร์ชาติ|มาตรฐานการศึกษา|แผนพัฒนาเศรษฐกิจ|แผนปฏิรูป|SDG|พระบรมราโชบาย/u', $title)) {
+        return ['bucket' => 'policy', 'label' => 'นโยบาย / แผนการศึกษา', 'tone' => 'teal'];
+    }
+    if (preg_match('/คำสั่ง|หนังสือราชการ/u', $title)) {
+        return ['bucket' => 'order', 'label' => 'คำสั่ง / หนังสือราชการ', 'tone' => 'amber'];
+    }
+    if (preg_match('/คู่มือ|หลักสูตร|แนวทาง|กรอบการ|จุดเน้นการดำเนินงานกรมส่งเสริมการเรียนรู้|วิชาการ/u', $title)) {
+        return ['bucket' => 'manual', 'label' => 'คู่มือ / แนวทาง สกร.', 'tone' => 'purple'];
+    }
+    return ['bucket' => 'order', 'label' => 'หนังสือราชการ / แบบฟอร์ม', 'tone' => 'slate'];
 }
 
 function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
+    ensureSenaOfficialDocsSeeded($db);
+
     $notices = getProcurementNotices($db, $limit);
     $types = procurementNoticeTypes();
     $procRows = [];
@@ -469,12 +503,14 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             'badge_label' => $types[$tKey]['label'],
             'badge_tone' => $types[$tKey]['tone'],
             'title' => (string)$n['title'],
+            'description' => '',
             'reference_no' => (string)$n['reference_no'],
             'fiscal_year' => (string)$n['fiscal_year'],
             'budget_amount' => $n['budget_amount'],
             'published_date' => (string)$n['published_date'],
             'file_meta' => '',
             'url' => $url,
+            'preview_url' => $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf') ? $url : '',
             'external' => $external,
             'is_pdf' => $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf'),
         ];
@@ -488,22 +524,24 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 'badge_label' => $types[$tKey]['label'],
                 'badge_tone' => $types[$tKey]['tone'],
                 'title' => (string)$fb['title'],
+                'description' => '',
                 'reference_no' => '',
                 'fiscal_year' => (string)($fb['fiscal_year'] ?? ''),
                 'budget_amount' => null,
                 'published_date' => (string)($fb['published_date'] ?? ''),
                 'file_meta' => '',
                 'url' => (string)$fb['url'],
+                'preview_url' => str_ends_with(strtolower(parse_url((string)$fb['url'], PHP_URL_PATH) ?? ''), '.pdf') ? (string)$fb['url'] : '',
                 'external' => !empty($fb['external']),
                 'is_pdf' => str_ends_with(strtolower(parse_url((string)$fb['url'], PHP_URL_PATH) ?? ''), '.pdf'),
             ];
         }
     }
 
-    // Pull active official documents (คู่มือ / คำสั่ง / หนังสือราชการ) directly from downloads
+    // Pull active official documents (คู่มือ สกร. / นโยบาย / พ.ร.บ. / วPA / พนักงานราชการ / คำสั่ง / หนังสือราชการ)
     $docRows = [];
     try {
-        $downloads = function_exists('getDownloads') ? getDownloads(24) : [];
+        $downloads = function_exists('getDownloads') ? getDownloads(260) : [];
         foreach ($downloads as $dl) {
             $url = function_exists('getDownloadUrl') ? getDownloadUrl($dl) : '';
             $cls = classifyDownloadBucket($dl);
@@ -511,12 +549,16 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             $fSize = trim((string)($dl['file_size'] ?? ''));
             $isLocalPdf = !empty($dl['file_path']) && str_ends_with(strtolower((string)$dl['file_path']), '.pdf')
                 && resolveStoredUploadPath((string)$dl['file_path']) !== null;
-            $previewUrl = $isLocalPdf ? BASE_URL . '/' . ltrim((string)$dl['file_path'], '/') : '';
+            $externalUrl = trim((string)($dl['file_url'] ?? ''));
+            $previewUrl = $isLocalPdf
+                ? BASE_URL . '/' . ltrim((string)$dl['file_path'], '/')
+                : ($externalUrl !== '' ? senaDocumentEmbedPreviewUrl($externalUrl) : '');
             $docRows[] = [
                 'bucket' => $cls['bucket'],
                 'badge_label' => $cls['label'],
                 'badge_tone' => $cls['tone'],
                 'title' => (string)($dl['title'] ?? ''),
+                'description' => trim((string)($dl['description'] ?? '')),
                 'reference_no' => '',
                 'fiscal_year' => '',
                 'budget_amount' => null,
@@ -524,8 +566,8 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 'file_meta' => $fType . ($fSize !== '' ? ' · ' . $fSize : ''),
                 'url' => $url,
                 'preview_url' => $previewUrl,
-                'external' => !empty($dl['file_url']),
-                'is_pdf' => $isLocalPdf,
+                'external' => $externalUrl !== '',
+                'is_pdf' => $isLocalPdf || $previewUrl !== '',
             ];
         }
     } catch (Throwable $e) {
@@ -536,8 +578,12 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
         'all' => count($allRows),
         'procurement' => count($procRows),
         'manual' => 0,
+        'policy' => 0,
+        'law' => 0,
+        'teacher_reg' => 0,
+        'emp_reg' => 0,
         'order' => 0,
-        'letter' => 0,
+        'royal' => 0,
     ];
     foreach ($docRows as $r) {
         if (isset($counts[$r['bucket']])) {
@@ -548,13 +594,17 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
     $tabs = [
         'all' => ['label' => 'ทั้งหมด', 'icon' => 'layers'],
         'procurement' => ['label' => 'จัดซื้อจัดจ้าง', 'icon' => 'file-check-2'],
-        'manual' => ['label' => 'คู่มือ / แนวทาง', 'icon' => 'book-open'],
-        'order' => ['label' => 'คำสั่ง', 'icon' => 'file-badge'],
-        'letter' => ['label' => 'หนังสือราชการ', 'icon' => 'mail-open'],
+        'manual' => ['label' => 'คู่มือ / แนวทาง สกร.', 'icon' => 'book-open'],
+        'policy' => ['label' => 'นโยบาย / แผนการศึกษา', 'icon' => 'compass'],
+        'law' => ['label' => 'พ.ร.บ. / กฎหมาย', 'icon' => 'scale'],
+        'teacher_reg' => ['label' => 'ข้าราชการครู / วPA', 'icon' => 'award'],
+        'emp_reg' => ['label' => 'พนักงานราชการ', 'icon' => 'briefcase'],
+        'order' => ['label' => 'คำสั่ง / หนังสือราชการ', 'icon' => 'mail-open'],
+        'royal' => ['label' => 'พระราชประวัติ ร.9', 'icon' => 'crown'],
     ];
 
-    // Show "ทั้งหมด" by default when documents exist so published คู่มือ/คำสั่ง/หนังสือราชการ are visible immediately
     $defaultTab = $counts['all'] > 0 ? 'all' : 'procurement';
+    $initialVisibleLimit = 8;
 
     ob_start();
     ?>
@@ -563,8 +613,8 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             <div class="agency-sec-title">
                 <span class="agency-sec-icon is-emerald" aria-hidden="true"><i data-lucide="file-check-2"></i></span>
                 <div>
-                    <h2 id="procurement-heading">ประกาศจัดซื้อจัดจ้าง · คู่มือ · คำสั่ง · หนังสือราชการ</h2>
-                    <p>ศูนย์เผยแพร่ประกาศจัดซื้อจัดจ้าง คู่มือปฏิบัติงาน คำสั่ง และหนังสือราชการ (ITA / OIT)</p>
+                    <h2 id="procurement-heading">ประกาศจัดซื้อจัดจ้าง · คู่มือ · กฎหมาย · หนังสือราชการ</h2>
+                    <p>ศูนย์เผยแพร่ประกาศจัดซื้อจัดจ้าง คู่มือ สกร. นโยบาย กฎหมาย วPA พนักงานราชการ คำสั่ง และหนังสือราชการ (ITA / OIT)</p>
                 </div>
             </div>
             <div class="agency-sec-links">
@@ -583,7 +633,26 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             </div>
         </div>
 
-        <div class="mrep-filter-bar proc-tabs-bar" role="tablist" aria-label="หมวดประกาศและเอกสารเผยแพร่" data-proc-tabs>
+        <div class="proc-search-row">
+            <div class="proc-search-box">
+                <i data-lucide="search" style="width:16px;height:16px" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    class="proc-search-input"
+                    data-proc-search
+                    placeholder="ค้นหาชื่อเอกสาร คู่มือ กฎหมาย หรือ พ.ศ. เช่น วPA, หลักสูตร 2567, พ.ร.บ.สกร., พนักงานราชการ, จุดเน้น 2569..."
+                    aria-label="ค้นหาชื่อเอกสาร คู่มือ คำสั่ง และหนังสือราชการ"
+                >
+                <button type="button" class="proc-search-clear" data-proc-clear aria-label="ล้างคำค้นหา" hidden>
+                    <i data-lucide="x" style="width:14px;height:14px" aria-hidden="true"></i>
+                </button>
+            </div>
+            <span class="proc-search-status" data-proc-status>
+                แสดง <?= min($initialVisibleLimit, (int)$counts[$defaultTab]) ?> จาก <?= number_format((int)$counts[$defaultTab]) ?> รายการ
+            </span>
+        </div>
+
+        <div class="mrep-filter-bar proc-tabs-bar" role="tablist" aria-label="หมวดประกาศและเอกสารเผยแพร่" data-proc-tabs data-proc-page-size="<?= $initialVisibleLimit ?>">
             <?php foreach ($tabs as $tKey => $tInfo): ?>
                 <button
                     type="button"
@@ -599,70 +668,62 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
         </div>
 
         <div class="proc-list" data-proc-list>
-            <?php foreach ($allRows as $row):
-                $hidden = ($defaultTab !== 'all' && $row['bucket'] !== $defaultTab);
+            <?php
+            $svgCal = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+            $svgEye = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+            $svgExt = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+            $svgDl = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>';
+            $shownInitial = 0;
+            foreach ($allRows as $row):
+                $matchesDefault = ($defaultTab === 'all' || $row['bucket'] === $defaultTab);
+                $hidden = !$matchesDefault || $shownInitial >= $initialVisibleLimit;
+                if ($matchesDefault && !$hidden) $shownInitial++;
                 $previewHref = (string)($row['preview_url'] ?? ($row['is_pdf'] ? $row['url'] : ''));
+                $searchHay = trim(implode(' ', array_filter([
+                    $row['title'],
+                    $row['badge_label'],
+                    $row['reference_no'],
+                    $row['fiscal_year'],
+                    $row['file_meta'],
+                ])));
             ?>
-            <article class="proc-item" data-proc-bucket="<?= e($row['bucket']) ?>"<?= $hidden ? ' hidden' : '' ?>>
+            <article class="proc-item" data-proc-bucket="<?= e($row['bucket']) ?>" data-proc-haystack="<?= e($searchHay) ?>"<?= $hidden ? ' hidden' : '' ?>>
                 <div class="proc-item-main">
                     <div class="proc-item-meta">
                         <span class="proc-badge tone-<?= e($row['badge_tone']) ?>"><?= e($row['badge_label']) ?></span>
-                        <?php if (!empty($row['published_date'])): ?>
-                            <time datetime="<?= e($row['published_date']) ?>"><i data-lucide="calendar" style="width:13px;height:13px" aria-hidden="true"></i> <?= e(thaiDateShort($row['published_date'])) ?></time>
-                        <?php endif; ?>
-                        <?php if (!empty($row['file_meta'])): ?>
-                            <span class="proc-ref"><?= e($row['file_meta']) ?></span>
-                        <?php endif; ?>
-                        <?php if (!empty($row['reference_no'])): ?>
-                            <span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span>
-                        <?php endif; ?>
-                        <?php if (!empty($row['fiscal_year'])): ?>
-                            <span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span>
-                        <?php endif; ?>
-                        <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?>
-                            <span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span>
-                        <?php endif; ?>
+                        <?php if (!empty($row['published_date'])): ?><time datetime="<?= e($row['published_date']) ?>"><?= $svgCal ?> <?= e(thaiDateShort($row['published_date'])) ?></time><?php endif; ?>
+                        <?php if (!empty($row['file_meta'])): ?><span class="proc-ref"><?= e($row['file_meta']) ?></span><?php endif; ?>
+                        <?php if (!empty($row['reference_no'])): ?><span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span><?php endif; ?>
+                        <?php if (!empty($row['fiscal_year'])): ?><span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span><?php endif; ?>
+                        <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?><span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span><?php endif; ?>
                     </div>
-                    <h3>
-                        <?php if ($row['url'] !== ''): ?>
-                            <a href="<?= e($row['url']) ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
-                        <?php else: ?>
-                            <?= e($row['title']) ?>
-                        <?php endif; ?>
-                    </h3>
+                    <h3><?php if ($row['url'] !== ''): ?><a href="<?= e($row['url']) ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a><?php else: ?><?= e($row['title']) ?><?php endif; ?></h3>
                 </div>
                 <?php if ($row['url'] !== ''): ?>
                 <div class="proc-item-action">
-                    <?php if ($previewHref !== ''): ?>
-                        <button
-                            type="button"
-                            class="proc-doc-btn"
-                            data-media-preview
-                            data-media-title="<?= e($row['title']) ?>"
-                            data-media-embed="<?= e($previewHref) ?>"
-                            data-media-open="<?= e($row['url']) ?>"
-                            data-media-mode="doc"
-                            data-media-label="<?= e($row['badge_label']) ?> (PDF)"
-                        >
-                            <i data-lucide="eye" style="width:14px;height:14px" aria-hidden="true"></i>
-                            <span>เปิดอ่าน</span>
-                        </button>
-                    <?php endif; ?>
-                    <a href="<?= e($row['url']) ?>" class="proc-doc-btn<?= $previewHref !== '' ? ' is-secondary' : '' ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
-                        <i data-lucide="<?= $row['external'] ? 'external-link' : 'download' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
-                        <span><?= $row['external'] ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?></span>
-                    </a>
+                    <?php if ($previewHref !== ''): ?><button type="button" class="proc-doc-btn" data-media-preview data-media-title="<?= e($row['title']) ?>" data-media-embed="<?= e($previewHref) ?>" data-media-open="<?= e($row['url']) ?>" data-media-mode="doc" data-media-label="<?= e($row['badge_label']) ?> (PDF)"><?= $svgEye ?><span>เปิดอ่าน</span></button><?php endif; ?>
+                    <a href="<?= e($row['url']) ?>" class="proc-doc-btn<?= $previewHref !== '' ? ' is-secondary' : '' ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $row['external'] ? $svgExt : $svgDl ?><span><?= $row['external'] ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?></span></a>
                 </div>
                 <?php endif; ?>
             </article>
             <?php endforeach; ?>
         </div>
 
+        <div class="proc-more-bar" data-proc-more-bar<?= $counts[$defaultTab] <= $initialVisibleLimit ? ' hidden' : '' ?>>
+            <button type="button" class="proc-more-btn" data-proc-more>
+                <i data-lucide="chevrons-down" style="width:15px;height:15px" aria-hidden="true"></i>
+                <span data-proc-more-label>แสดงเพิ่มเติม (เหลืออีก <?= max(0, (int)$counts[$defaultTab] - $initialVisibleLimit) ?> รายการ)</span>
+            </button>
+            <a href="<?= BASE_URL ?>/downloads.php" class="proc-more-all-link">
+                เปิดดูในคลังเอกสารเต็มหน้า →
+            </a>
+        </div>
+
         <div class="agency-empty-box" data-proc-empty<?= $counts[$defaultTab] > 0 ? ' hidden' : '' ?>>
             <i data-lucide="file-search" style="width:22px;height:22px" aria-hidden="true"></i>
             <div>
                 <strong data-proc-empty-title>ยังไม่มีรายการในหมวดนี้ขณะนี้</strong>
-                <p style="margin:2px 0 0;font-size:.82rem;">สามารถตรวจสอบประกาศเพิ่มเติมผ่าน <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer">ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP) กรมบัญชีกลาง</a> หรือ <a href="<?= BASE_URL ?>/downloads.php">คลังเอกสารทั้งหมด</a></p>
+                <p style="margin:2px 0 0;font-size:.82rem;">ลองเปลี่ยนคำค้นหา หรือตรวจสอบเพิ่มเติมได้ที่ <a href="<?= BASE_URL ?>/downloads.php">คลังเอกสารทั้งหมด</a> และ <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer">ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP)</a></p>
             </div>
         </div>
     </section>

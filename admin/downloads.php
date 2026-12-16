@@ -3,12 +3,16 @@
  * Admin - จัดการเอกสาร/ดาวน์โหลด
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_official_docs_library.php';
 requireLogin();
 
 $adminTitle = 'จัดการเอกสาร/ดาวน์โหลด';
 $db = getDB();
+ensureSenaOfficialDocsSeeded($db);
 $action = $_GET['action'] ?? 'list';
 $id = intval($_GET['id'] ?? 0);
+$filterCat = trim((string)($_GET['cat'] ?? ''));
+$filterQ = trim((string)($_GET['q'] ?? ''));
 $message = $_SESSION['message'] ?? '';
 $messageType = $_SESSION['message_type'] ?? 'success';
 unset($_SESSION['message']);
@@ -117,8 +121,24 @@ if ($action === 'edit' && $id) {
 }
 
 $items = [];
+$allCategories = [];
 if ($action === 'list') {
-    $items = $db->query("SELECT * FROM downloads ORDER BY sort_order ASC")->fetchAll();
+    $allCategories = $db->query("SELECT DISTINCT COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป') AS c FROM downloads ORDER BY c")->fetchAll(PDO::FETCH_COLUMN);
+    $where = [];
+    $params = [];
+    if ($filterCat !== '') {
+        $where[] = "COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป') = ?";
+        $params[] = $filterCat;
+    }
+    if ($filterQ !== '') {
+        $like = '%' . strtr($filterQ, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $where[] = "(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
+        array_push($params, $like, $like);
+    }
+    $sql = "SELECT * FROM downloads" . ($where ? " WHERE " . implode(' AND ', $where) : '') . " ORDER BY sort_order ASC, id DESC";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $items = $stmt->fetchAll();
 }
 
 include __DIR__ . '/includes/admin_header.php';
@@ -129,16 +149,39 @@ include __DIR__ . '/includes/admin_sidebar.php';
 
 <?php if ($action === 'list'): ?>
 <div class="card">
-    <div class="card-header"><h2>เอกสารทั้งหมด (<?= count($items) ?>)</h2><a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่ม</a></div>
+    <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+        <h2>เอกสารทั้งหมด (<?= number_format(count($items)) ?>)</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <form method="GET" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;">
+                <input type="search" name="q" value="<?= e($filterQ) ?>" class="form-control" style="width:230px;min-height:36px;padding:6px 10px;" placeholder="ค้นหาชื่อเอกสาร...">
+                <select name="cat" class="form-control" style="width:210px;min-height:36px;padding:6px 10px;" onchange="this.form.submit()">
+                    <option value="">ทุกหมวดหมู่</option>
+                    <?php foreach ($allCategories as $c): ?>
+                        <option value="<?= e($c) ?>" <?= $filterCat === $c ? 'selected' : '' ?>><?= e($c) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline"><i data-lucide="search" style="width:14px;height:14px"></i> ค้นหา</button>
+                <?php if ($filterCat !== '' || $filterQ !== ''): ?>
+                    <a href="<?= BASE_URL ?>/admin/downloads.php" class="btn btn-sm btn-outline">ล้างตัวกรอง</a>
+                <?php endif; ?>
+            </form>
+            <a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่ม</a>
+        </div>
+    </div>
     <div class="card-body" style="padding:0;overflow-x:auto;">
         <table class="data-table">
             <thead><tr><th style="width:88px">ลาก</th><th>ชื่อเอกสาร</th><th>หมวดหมู่</th><th>ประเภท</th><th>แหล่งไฟล์</th><th>ลำดับ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
-            <tbody data-sortable-list data-sortable-entity="downloads" data-sortable-mode="flat">
+            <tbody<?= ($filterCat === '' && $filterQ === '') ? ' data-sortable-list data-sortable-entity="downloads" data-sortable-mode="flat"' : '' ?>>
                 <?php foreach ($items as $i => $n): ?>
                 <?php $sourceType = getDownloadSourceType($n); ?>
                 <tr data-sortable-id="<?= (int)$n['id'] ?>">
                     <td data-sequence-cell><span class="drag-handle"><i data-lucide="grip-vertical" style="width:16px;height:16px"></i><?= $i+1 ?></span></td>
-                    <td><?= e(truncateText($n['title'], 60)) ?></td>
+                    <td>
+                        <?= e(truncateText($n['title'], 72)) ?>
+                        <?php if ($sourceType === 'external' && !empty($n['file_url'])): ?>
+                            <a href="<?= e($n['file_url']) ?>" target="_blank" rel="noopener noreferrer" title="เปิดลิงก์เอกสาร" style="margin-left:4px;color:#2563eb;"><i data-lucide="external-link" style="width:13px;height:13px;vertical-align:middle"></i></a>
+                        <?php endif; ?>
+                    </td>
                     <td><span class="badge badge-secondary"><?= e($n['doc_category'] ?? 'ทั่วไป') ?></span></td>
                     <td><span class="badge badge-info"><?= e($n['file_type']) ?></span></td>
                     <td>
@@ -202,7 +245,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group"><label>ประเภทไฟล์</label><select name="file_type" class="form-control"><option <?= ($item['file_type'] ?? '') === 'PDF' ? 'selected' : '' ?>>PDF</option><option <?= ($item['file_type'] ?? '') === 'DOC' ? 'selected' : '' ?>>DOC</option><option <?= ($item['file_type'] ?? '') === 'XLS' ? 'selected' : '' ?>>XLS</option><option <?= ($item['file_type'] ?? '') === 'PPT' ? 'selected' : '' ?>>PPT</option></select></div>
+                <div class="form-group"><label>ประเภทไฟล์</label><select name="file_type" class="form-control"><option <?= ($item['file_type'] ?? '') === 'PDF' ? 'selected' : '' ?>>PDF</option><option <?= ($item['file_type'] ?? '') === 'DOC' ? 'selected' : '' ?>>DOC</option><option <?= ($item['file_type'] ?? '') === 'XLS' ? 'selected' : '' ?>>XLS</option><option <?= ($item['file_type'] ?? '') === 'PPT' ? 'selected' : '' ?>>PPT</option><option <?= ($item['file_type'] ?? '') === 'WEB' ? 'selected' : '' ?>>WEB</option></select></div>
             </div>
             <div class="form-row">
                 <div class="form-group"><label>ลำดับ</label><input type="number" name="sort_order" class="form-control" value="<?= e($item['sort_order'] ?? 0) ?>"></div>

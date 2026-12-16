@@ -49,6 +49,58 @@
     color: #fff;
 }
 
+.public-catalog-button.is-outline {
+    background: #fff;
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.public-catalog-button.is-outline:hover {
+    background: var(--primary);
+    color: #fff;
+    filter: none;
+}
+
+.public-catalog-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    margin-top: 1rem;
+}
+
+.public-catalog-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .4rem .85rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card, #fff);
+    color: var(--text-secondary);
+    font-size: .85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.public-catalog-pill:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.public-catalog-pill.is-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.public-catalog-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
 .public-catalog :is(input, select, button, a):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 3px;
@@ -151,5 +203,13 @@
     .public-catalog-item {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .public-catalog-actions {
+        width: 100%;
+    }
+
+    .public-catalog-actions .public-catalog-button {
+        flex: 1 1 auto;
     }
 }

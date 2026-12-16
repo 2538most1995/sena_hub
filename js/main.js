@@ -925,45 +925,155 @@ function initHomeAgencyBlocks() {
         });
     });
 
-    // 1b. Unified Procurement / Manuals / Orders / Official Letters Tabs
+    // 1b. Unified Procurement / Manuals / Policy / Laws / HR / Orders Search + Tabs + Pagination
     document.querySelectorAll('[data-proc-tabs]').forEach((bar) => {
         const section = bar.closest('.home-procurement') || document;
         const list = section.querySelector('[data-proc-list]');
         const emptyBox = section.querySelector('[data-proc-empty]');
         const emptyTitle = section.querySelector('[data-proc-empty-title]');
+        const searchInput = section.querySelector('[data-proc-search]');
+        const clearBtn = section.querySelector('[data-proc-clear]');
+        const statusEl = section.querySelector('[data-proc-status]');
+        const moreBar = section.querySelector('[data-proc-more-bar]');
+        const moreBtn = section.querySelector('[data-proc-more]');
+        const moreLabel = section.querySelector('[data-proc-more-label]');
         if (!list) return;
+
         const rows = Array.from(list.querySelectorAll('[data-proc-bucket]'));
         const tabs = Array.from(bar.querySelectorAll('[data-proc-tab]'));
+        const basePageSize = Math.max(4, parseInt(bar.dataset.procPageSize || '8', 10) || 8);
+        let activeTab = (tabs.find((t) => t.classList.contains('is-active'))?.dataset.procTab) || 'all';
+        let visibleLimit = basePageSize;
+
         const emptyLabels = {
             procurement: 'ยังไม่มีประกาศจัดซื้อจัดจ้างที่เผยแพร่ในระบบขณะนี้',
-            manual: 'ยังไม่มีคู่มือหรือแนวทางปฏิบัติในระบบขณะนี้',
-            order: 'ยังไม่มีเอกสารคำสั่งที่เผยแพร่ในระบบขณะนี้',
-            letter: 'ยังไม่มีหนังสือราชการในระบบขณะนี้',
-            all: 'ยังไม่มีประกาศหรือเอกสารเผยแพร่ในขณะนี้',
+            manual: 'ไม่พบคู่มือหรือแนวทางปฏิบัติ สกร. ที่ตรงเงื่อนไข',
+            policy: 'ไม่พบนโยบายหรือแผนการศึกษาที่ตรงเงื่อนไข',
+            law: 'ไม่พบ พ.ร.บ. หรือกฎหมายการศึกษาที่ตรงเงื่อนไข',
+            teacher_reg: 'ไม่พบเอกสารข้าราชการครู / วPA ที่ตรงเงื่อนไข',
+            emp_reg: 'ไม่พบเอกสารพนักงานราชการที่ตรงเงื่อนไข',
+            order: 'ไม่พบคำสั่งหรือหนังสือราชการที่ตรงเงื่อนไข',
+            royal: 'ไม่พบเรื่องน่ารู้พระราชประวัติที่ตรงเงื่อนไข',
+            all: 'ไม่พบเอกสารที่ตรงกับคำค้นหา',
+        };
+
+        const renderFiltered = () => {
+            const rawQuery = searchInput ? searchInput.value.trim() : '';
+            const query = rawQuery.toLowerCase();
+            const terms = query ? query.split(/\s+/).filter(Boolean) : [];
+            if (clearBtn) clearBtn.hidden = rawQuery === '';
+
+            const bucketCounts = { all: 0 };
+            const matched = [];
+            rows.forEach((row) => {
+                const bucket = row.dataset.procBucket || '';
+                let termOk = true;
+                if (terms.length > 0) {
+                    const hay = (row.dataset.procHaystack || row.textContent || '').toLowerCase();
+                    termOk = terms.every((term) => hay.includes(term));
+                }
+                if (termOk) {
+                    bucketCounts.all += 1;
+                    if (bucket) bucketCounts[bucket] = (bucketCounts[bucket] || 0) + 1;
+                }
+
+                const bucketOk = activeTab === 'all' || bucket === activeTab;
+                if (!termOk || !bucketOk) {
+                    row.hidden = true;
+                    return;
+                }
+                matched.push(row);
+            });
+
+            tabs.forEach((tab) => {
+                const key = tab.dataset.procTab || 'all';
+                const countEl = tab.querySelector('.proc-tab-count');
+                if (countEl) {
+                    countEl.textContent = `(${(bucketCounts[key] || 0).toLocaleString('th-TH')})`;
+                }
+            });
+
+            const effectiveLimit = terms.length > 0 ? Math.max(visibleLimit, 20) : visibleLimit;
+            matched.forEach((row, index) => {
+                row.hidden = index >= effectiveLimit;
+            });
+
+            const shown = Math.min(matched.length, effectiveLimit);
+            const remaining = Math.max(0, matched.length - shown);
+
+            if (statusEl) {
+                if (rawQuery !== '') {
+                    statusEl.textContent = matched.length > 0
+                        ? `พบ ${matched.length.toLocaleString('th-TH')} รายการสำหรับ “${rawQuery}”`
+                        : `ไม่พบรายการสำหรับ “${rawQuery}”`;
+                } else {
+                    statusEl.textContent = matched.length > 0
+                        ? `แสดง ${shown.toLocaleString('th-TH')} จาก ${matched.length.toLocaleString('th-TH')} รายการ`
+                        : '0 รายการ';
+                }
+            }
+
+            if (moreBar) {
+                moreBar.hidden = remaining === 0;
+            }
+            if (moreLabel && remaining > 0) {
+                const nextBatch = Math.min(12, remaining);
+                moreLabel.textContent = `แสดงเพิ่มอีก ${nextBatch} รายการ (เหลืออีก ${remaining.toLocaleString('th-TH')} รายการ)`;
+            }
+
+            if (emptyBox) {
+                emptyBox.hidden = matched.length > 0;
+            }
+            if (emptyTitle) {
+                if (rawQuery !== '' && activeTab !== 'all' && bucketCounts.all > 0) {
+                    emptyTitle.textContent = `ไม่พบ “${rawQuery}” ในหมวดนี้ (พบ ${bucketCounts.all.toLocaleString('th-TH')} รายการในหมวดทั้งหมด)`;
+                } else {
+                    emptyTitle.textContent = rawQuery !== ''
+                        ? `ไม่พบเอกสารที่ตรงกับ “${rawQuery}”`
+                        : (emptyLabels[activeTab] || emptyLabels.all);
+                }
+            }
         };
 
         tabs.forEach((tab) => {
             tab.addEventListener('click', () => {
-                const target = tab.dataset.procTab || 'all';
+                activeTab = tab.dataset.procTab || 'all';
+                visibleLimit = basePageSize;
                 tabs.forEach((t) => {
                     const active = t === tab;
                     t.classList.toggle('is-active', active);
                     t.setAttribute('aria-selected', active ? 'true' : 'false');
                 });
-                let visible = 0;
-                rows.forEach((row) => {
-                    const show = target === 'all' || row.dataset.procBucket === target;
-                    row.hidden = !show;
-                    if (show) visible++;
-                });
-                if (emptyBox) {
-                    emptyBox.hidden = visible > 0;
-                }
-                if (emptyTitle) {
-                    emptyTitle.textContent = emptyLabels[target] || emptyLabels.all;
-                }
+                renderFiltered();
             });
         });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                visibleLimit = basePageSize;
+                renderFiltered();
+            });
+        }
+
+        if (clearBtn && searchInput) {
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                visibleLimit = basePageSize;
+                renderFiltered();
+                searchInput.focus();
+            });
+        }
+
+        if (moreBtn) {
+            moreBtn.addEventListener('click', () => {
+                const isSearching = Boolean(searchInput && searchInput.value.trim() !== '');
+                if (isSearching && visibleLimit < 20) {
+                    visibleLimit = 20;
+                }
+                visibleLimit += 12;
+                renderFiltered();
+            });
+        }
     });
 
     // 2. Responsive Media Preview Modal (Video / E-Book / PDF / Procurement PDF)

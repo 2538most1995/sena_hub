@@ -1,18 +1,20 @@
 <?php
 require_once __DIR__ . '/includes/public_catalog.php';
+require_once __DIR__ . '/includes/sena_official_docs_library.php';
 
 $path = BASE_URL . '/downloads.php';
 $query = publicCatalogQuery($_GET['q'] ?? '');
 $category = publicCatalogQuery($_GET['category'] ?? '');
 $requestedPage = (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-$pageTitle = 'ศูนย์ดาวน์โหลดเอกสาร';
-$pageDescription = 'ค้นหาเอกสาร คู่มือ แบบฟอร์ม และดาวน์โหลดจากศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา';
+$pageTitle = 'ศูนย์ดาวน์โหลดเอกสารและหนังสือราชการ';
+$pageDescription = 'ค้นหาเอกสาร คู่มือ สกร. นโยบาย พ.ร.บ. กฎหมาย วPA พนักงานราชการ คำสั่ง และแบบฟอร์มของศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา';
 $publicCatalogStyles = true;
 $failed = false;
 $categories = [];
 
 try {
     $db = getDB();
+    ensureSenaOfficialDocsSeeded($db);
     $categories = publicDocumentCategories($db);
     if ($category !== '' && !in_array($category, $categories, true)) $category = '';
     $results = publicDocumentResults($db, $category, $query, $requestedPage);
@@ -41,7 +43,7 @@ include __DIR__ . '/includes/header.php';
 <main class="container public-catalog" aria-labelledby="document-search-label">
     <form class="public-catalog-filters" method="get" action="<?= e($path) ?>" role="search" aria-label="ค้นหาเอกสารดาวน์โหลด">
         <label for="document-search-query" id="document-search-label">ชื่อเอกสาร</label>
-        <input id="document-search-query" type="search" name="q" value="<?= e($query) ?>" maxlength="100" placeholder="พิมพ์ชื่อหรือคำสำคัญ">
+        <input id="document-search-query" type="search" name="q" value="<?= e($query) ?>" maxlength="100" placeholder="พิมพ์ชื่อเอกสาร คู่มือ กฎหมาย หรือ พ.ศ. เช่น วPA, พ.ร.บ., พนักงานราชการ">
         <label for="document-search-category">หมวดหมู่</label>
         <select id="document-search-category" name="category">
             <option value="">ทุกหมวดหมู่</option>
@@ -51,6 +53,18 @@ include __DIR__ . '/includes/header.php';
         </select>
         <button type="submit" class="public-catalog-button">ค้นหา</button>
     </form>
+    <?php if (!$failed && !empty($categories)): ?>
+    <nav class="public-catalog-pills" aria-label="เลือกหมวดหมู่เอกสารอย่างรวดเร็ว">
+        <a class="public-catalog-pill<?= $category === '' ? ' is-active' : '' ?>" href="<?= e($path . ($query !== '' ? '?' . http_build_query(['q' => $query]) : '')) ?>">ทุกหมวดหมู่</a>
+        <?php foreach ($categories as $name): ?>
+            <?php
+            $pillParams = ['category' => $name];
+            if ($query !== '') $pillParams['q'] = $query;
+            ?>
+            <a class="public-catalog-pill<?= $category === $name ? ' is-active' : '' ?>" href="<?= e($path . '?' . http_build_query($pillParams)) ?>"><?= e($name) ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <?php endif; ?>
     <?php if ($failed): ?>
         <div class="public-catalog-state" role="status">ระบบเอกสารขัดข้องชั่วคราว กรุณาลองอีกครั้ง</div>
     <?php elseif (!$results['rows']): ?>
@@ -62,18 +76,50 @@ include __DIR__ . '/includes/header.php';
                 <?php
                 $summary = truncateText(strip_tags((string)$row['description']), 170);
                 $url = getDownloadUrl($row);
+                $externalUrl = trim((string)($row['file_url'] ?? ''));
+                $isExternal = $externalUrl !== '';
+                $isLocalPdf = !empty($row['file_path']) && str_ends_with(strtolower((string)$row['file_path']), '.pdf')
+                    && resolveStoredUploadPath((string)$row['file_path']) !== null;
+                $previewUrl = $isLocalPdf
+                    ? BASE_URL . '/' . ltrim((string)$row['file_path'], '/')
+                    : ($isExternal ? senaDocumentEmbedPreviewUrl($externalUrl) : '');
+                $catLabel = trim((string)$row['doc_category']) ?: 'ทั่วไป';
                 ?>
                 <li class="public-catalog-item">
                     <div>
-                        <p class="public-catalog-meta"><?= e(trim((string)$row['doc_category']) ?: 'ทั่วไป') ?>
+                        <p class="public-catalog-meta"><?= e($catLabel) ?>
                             <?php if ($row['file_type']): ?> · <?= e(strtoupper($row['file_type'])) ?><?php endif; ?>
                             <?php if ($row['file_size']): ?> · <?= e($row['file_size']) ?><?php endif; ?>
                         </p>
-                        <h3><?= e($row['title']) ?></h3>
+                        <h3>
+                            <?php if ($url !== '#'): ?>
+                                <a href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
+                            <?php else: ?>
+                                <?= e($row['title']) ?>
+                            <?php endif; ?>
+                        </h3>
                         <?php if ($summary !== ''): ?><p class="public-catalog-summary"><?= e($summary) ?></p><?php endif; ?>
                     </div>
                     <?php if ($url !== '#'): ?>
-                        <a class="public-catalog-button" href="<?= e($url) ?>"><i data-lucide="download" aria-hidden="true"></i> ดาวน์โหลด<span class="public-catalog-visually-hidden"> <?= e($row['title']) ?></span></a>
+                        <div class="public-catalog-actions">
+                            <?php if ($previewUrl !== ''): ?>
+                                <button
+                                    type="button"
+                                    class="public-catalog-button is-outline"
+                                    data-media-preview
+                                    data-media-title="<?= e($row['title']) ?>"
+                                    data-media-embed="<?= e($previewUrl) ?>"
+                                    data-media-open="<?= e($url) ?>"
+                                    data-media-mode="doc"
+                                    data-media-label="<?= e($catLabel) ?> (PDF)"
+                                >
+                                    <i data-lucide="eye" aria-hidden="true"></i> เปิดอ่าน
+                                </button>
+                            <?php endif; ?>
+                            <a class="public-catalog-button" href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
+                                <i data-lucide="<?= $isExternal ? 'external-link' : 'download' ?>" aria-hidden="true"></i> <?= $isExternal ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?><span class="public-catalog-visually-hidden"> <?= e($row['title']) ?></span>
+                            </a>
+                        </div>
                     <?php else: ?>
                         <span class="public-catalog-meta">ไฟล์ยังเปิดไม่ได้</span>
                     <?php endif; ?>
