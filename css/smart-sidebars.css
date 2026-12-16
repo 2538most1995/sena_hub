@@ -49,17 +49,17 @@
 @media (max-width:640px) {
     .homepage-layout[data-sidebar-studio-layout] {
         grid-template-columns:minmax(0,1fr);
-        grid-template-areas:"left" "main" "right";
+        grid-template-areas:"main" "right";
     }
     .homepage-layout[data-sidebar-studio-layout]:has(> .sena-sidebar-drawer-opener) {
-        grid-template-areas:"drawer" "main" "right";
+        grid-template-areas:"main" "right";
     }
-    .sena-sidebar-drawer-opener { grid-area:drawer; }
+    .sena-sidebar-drawer-opener { display:none!important; }
     .smc-managed-layout:has(> .sena-sidebar-drawer-opener) {
-        grid-template-areas:"drawer" "main";
+        grid-template-areas:"main";
     }
     .smc-managed-layout.has-right:has(> .sena-sidebar-drawer-opener) {
-        grid-template-areas:"drawer" "main" "right";
+        grid-template-areas:"main" "right";
     }
     [data-sidebar-drawer-source] { display:none!important; }
 }

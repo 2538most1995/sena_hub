@@ -227,6 +227,47 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
                     <a href="<?= BASE_URL ?>/subdistricts.php"><i data-lucide="map-pinned" style="width:16px;height:16px"></i> ศกร.ตำบล (17 ตำบล)</a>
                 </div>
                 <?php $renderFrontendMenu($mobileMenus); ?>
+                <details class="mobile-drawer-settings">
+                    <summary class="mobile-drawer-settings-toggle">
+                        <span class="mobile-drawer-settings-title">
+                            <i data-lucide="sliders-horizontal" style="width:17px;height:17px" aria-hidden="true"></i>
+                            <span>ตั้งค่าการแสดงผล / เข้าสู่ระบบ</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="mobile-drawer-settings-chevron" style="width:16px;height:16px" aria-hidden="true"></i>
+                    </summary>
+                    <div class="mobile-drawer-settings-body">
+                        <div class="site-settings-section">
+                            <h2>ขนาดตัวอักษร</h2>
+                            <div class="site-font-controls" role="group" aria-label="ปรับขนาดตัวอักษร">
+                                <button type="button" data-font-action="decrease" aria-label="ลดขนาดตัวอักษร">-</button>
+                                <button type="button" data-font-action="reset" aria-label="ขนาดตัวอักษรปกติ">A</button>
+                                <button type="button" data-font-action="increase" aria-label="เพิ่มขนาดตัวอักษร">+</button>
+                            </div>
+                        </div>
+
+                        <div class="site-settings-section">
+                            <h2>โหมดสี (ผู้บกพร่องทางสายตา)</h2>
+                            <div class="site-theme-controls" role="group" aria-label="เลือกโหมดสี">
+                                <button type="button" data-theme-mode="normal">ปกติ</button>
+                                <button type="button" data-theme-mode="bw">ขาว-ดำ</button>
+                                <button type="button" data-theme-mode="yellow">เหลือง</button>
+                            </div>
+                        </div>
+
+                        <div class="site-settings-section">
+                            <h2>เปลี่ยนภาษา (Language)</h2>
+                            <div class="site-language-controls" role="group" aria-label="เลือกภาษา">
+                                <button type="button" data-site-lang="th"><span aria-hidden="true">🇹🇭</span> TH</button>
+                                <button type="button" data-site-lang="en"><span aria-hidden="true">🇬🇧</span> EN</button>
+                            </div>
+                        </div>
+
+                        <a href="<?= BASE_URL ?>/admin/login.php" class="site-login-button">
+                            <i data-lucide="log-in" style="width:18px;height:18px" aria-hidden="true"></i>
+                            เข้าสู่ระบบ
+                        </a>
+                    </div>
+                </details>
             </div>
 
             <div class="nav-search-wrap">
