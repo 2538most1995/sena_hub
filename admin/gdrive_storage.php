@@ -34,12 +34,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($rootId === '' || !preg_match('/^[A-Za-z0-9_-]{10,100}$/', $rootId)) {
             $rootId = GDRIVE_DEFAULT_ROOT_FOLDER_ID;
         }
-        $scriptUrl = trim((string)($_POST['apps_script_url'] ?? ''));
-        if ($scriptUrl !== '' && !preg_match('#^https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec#i', $scriptUrl)) {
-            $_SESSION['message'] = 'URL ของ Google Apps Script ต้องขึ้นต้นด้วย https://script.google.com/macros/s/.../exec';
-            $_SESSION['message_type'] = 'danger';
-            header('Location: ' . BASE_URL . '/admin/gdrive_storage.php');
-            exit;
+
+        // Accept clean Deployment ID (WAF/ModSecurity safe — avoids posting raw "script.../exec" string)
+        $rawBridge = trim((string)($_POST['bridge_deployment_id'] ?? ($_POST['apps_script_url'] ?? '')));
+        $scriptUrl = '';
+        if ($rawBridge !== '') {
+            if (preg_match('#/macros/s/([A-Za-z0-9_-]{20,180})/exec#i', $rawBridge, $dm)) {
+                $scriptUrl = 'https://script.google.com/macros/s/' . $dm[1] . '/exec';
+            } elseif (preg_match('/^[A-Za-z0-9_-]{20,180}$/', $rawBridge)) {
+                $scriptUrl = 'https://script.google.com/macros/s/' . $rawBridge . '/exec';
+            } else {
+                $_SESSION['message'] = 'รูปแบบลิงก์ Web App หรือ Deployment ID ไม่ถูกต้อง กรุณาวางลิงก์ที่ขึ้นต้นด้วย https://script.google.com/macros/s/.../exec หรือรหัส AKfycb...';
+                $_SESSION['message_type'] = 'danger';
+                header('Location: ' . BASE_URL . '/admin/gdrive_storage.php');
+                exit;
+            }
         }
 
         gdriveSettingWrite($db, 'gdrive_root_folder_id', $rootId);
@@ -128,6 +137,10 @@ $serverUsage = gdriveScanServerUploads();
 $migratable = gdriveCountMigratableLocalRecords($db);
 $totalMigratable = array_sum($migratable);
 $appsScriptCode = gdriveGenerateAppsScriptCode($cfg);
+$currentDeploymentId = '';
+if (preg_match('#/macros/s/([A-Za-z0-9_-]{20,180})/exec#i', (string)$cfg['apps_script_url'], $dmCur)) {
+    $currentDeploymentId = $dmCur[1];
+}
 $csrf = getCsrfToken();
 
 $driveFolderCards = [
@@ -244,19 +257,26 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <h2><i data-lucide="sliders-horizontal" style="width:18px;height:18px;vertical-align:middle;margin-right:6px"></i>ตั้งค่าการเชื่อมต่อและโมดูลเก็บไฟล์</h2>
         </div>
         <div class="card-body">
-            <form method="POST">
+            <form method="POST" data-gdrive-config-form>
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                 <input type="hidden" name="form_action" value="save_and_test">
+                <input type="hidden" name="bridge_deployment_id" id="gdriveDeploymentId" value="<?= e($currentDeploymentId) ?>">
 
                 <div class="form-group">
-                    <label>Google Apps Script Web App URL *</label>
-                    <input type="url" name="apps_script_url" class="form-control" value="<?= e($cfg['apps_script_url']) ?>" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
-                    <small style="color:var(--admin-text-muted);display:block;margin-top:4px;">วางลิงก์ Web App ที่ได้จากการ Deploy โค้ดด้านขวา (ใช้ได้ทั้ง MAMP และโฮสต์จริง krumost.com)</small>
+                    <label for="gdriveDeploymentInput">Google Apps Script Web App URL หรือ Deployment ID *</label>
+                    <input type="text" id="gdriveDeploymentInput" class="form-control" value="<?= e($cfg['apps_script_url']) ?>" placeholder="วางลิงก์ https://script.google.com/macros/s/AKfycb.../exec หรือรหัส AKfycb..." autocomplete="off">
+                    <small id="gdriveDeploymentHint" style="color:<?= $currentDeploymentId !== '' ? '#15803d' : 'var(--admin-text-muted)' ?>;display:block;margin-top:4px;">
+                        <?php if ($currentDeploymentId !== ''): ?>
+                            ✓ เชื่อมต่อ Deployment ID: <code><?= e($currentDeploymentId) ?></code> (ส่งเฉพาะรหัสอย่างปลอดภัยไม่ติด Firewall/ModSecurity ของเซิร์ฟเวอร์)
+                        <?php else: ?>
+                            วางลิงก์ Web App เต็มหรือรหัส Deployment ID (<code>AKfycb...</code>) ระบบจะดึงเฉพาะรหัสส่งบันทึกอย่างปลอดภัยไม่ติด 403 Firewall บนโฮสต์จริง
+                        <?php endif; ?>
+                    </small>
                 </div>
 
                 <div class="form-group">
-                    <label>รหัสโฟลเดอร์หลัก Google Drive (Root Folder ID)</label>
-                    <input type="text" name="root_folder_id" class="form-control" value="<?= e($cfg['root_folder_id']) ?>" required>
+                    <label for="gdriveRootFolderInput">รหัสโฟลเดอร์หลัก Google Drive (Root Folder ID)</label>
+                    <input type="text" id="gdriveRootFolderInput" name="root_folder_id" class="form-control" value="<?= e($cfg['root_folder_id']) ?>" required>
                     <small style="color:var(--admin-text-muted);display:block;margin-top:4px;">วางได้ทั้ง Folder ID หรือวางลิงก์เต็ม ระบบจะตัดเอา ID ให้อัตโนมัติ</small>
                 </div>
 

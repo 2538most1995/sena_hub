@@ -446,13 +446,14 @@ function gdriveCallAppsScript(array $cfg, array $payload, int $timeout = 90): ar
         return ['ok' => false, 'error' => 'ไม่สามารถเข้ารหัสข้อมูล JSON ได้'];
     }
 
+    // Step 1: POST JSON to Apps Script (manual redirect handling for Plesk open_basedir compatibility)
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => $body,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS => 5,
+        CURLOPT_HEADER => true,
+        CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_CONNECTTIMEOUT => 15,
         CURLOPT_TIMEOUT => $timeout,
         CURLOPT_SSL_VERIFYPEER => true,
@@ -462,14 +463,56 @@ function gdriveCallAppsScript(array $cfg, array $payload, int $timeout = 90): ar
         ],
     ]);
 
-    $resp = curl_exec($ch);
+    $rawResp = curl_exec($ch);
     $errno = curl_errno($ch);
     $err = curl_error($ch);
     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
     curl_close($ch);
 
-    if ($errno !== 0 || $resp === false) {
+    if ($errno !== 0 || $rawResp === false) {
         return ['ok' => false, 'error' => 'เชื่อมต่อ Google Apps Script ไม่สำเร็จ: ' . ($err ?: 'cURL #' . $errno)];
+    }
+
+    $respHeaders = substr((string)$rawResp, 0, $headerSize);
+    $resp = substr((string)$rawResp, $headerSize);
+
+    // Step 2: Follow Google Apps Script 302 redirect (POST -> GET on script.googleusercontent.com)
+    $redirects = 0;
+    while (in_array($httpCode, [301, 302, 303, 307, 308], true) && $redirects < 5) {
+        if (!preg_match('/^location:\s*(\S+)/im', $respHeaders, $locMatch)) {
+            break;
+        }
+        $nextUrl = trim($locMatch[1]);
+        if (!preg_match('#^https://[a-z0-9.-]*google(?:usercontent)?\.com/#i', $nextUrl)) {
+            return ['ok' => false, 'error' => 'ปลายทาง Redirect ไม่ใช่โดเมน Google ที่อนุญาต'];
+        }
+        $redirects++;
+        $ch2 = curl_init($nextUrl);
+        curl_setopt_array($ch2, [
+            CURLOPT_HTTPGET => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json',
+            ],
+        ]);
+        $rawResp2 = curl_exec($ch2);
+        $errno2 = curl_errno($ch2);
+        $err2 = curl_error($ch2);
+        $httpCode = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+        $headerSize2 = (int)curl_getinfo($ch2, CURLINFO_HEADER_SIZE);
+        curl_close($ch2);
+
+        if ($errno2 !== 0 || $rawResp2 === false) {
+            return ['ok' => false, 'error' => 'อ่านผลลัพธ์จาก Google Apps Script ไม่สำเร็จ: ' . ($err2 ?: 'cURL #' . $errno2)];
+        }
+        $respHeaders = substr((string)$rawResp2, 0, $headerSize2);
+        $resp = substr((string)$rawResp2, $headerSize2);
     }
 
     $decoded = json_decode((string)$resp, true);

@@ -2564,4 +2564,64 @@ function initGoogleDriveAdminTools() {
         catSelect.addEventListener('change', updateTargetFolder);
         updateTargetFolder();
     }
+
+    // 5. WAF/ModSecurity-safe extraction of Google Apps Script Deployment ID & Folder ID before POST
+    const gdConfigForm = document.querySelector('[data-gdrive-config-form]');
+    if (gdConfigForm) {
+        const displayInput = document.getElementById('gdriveDeploymentInput');
+        const hiddenId = document.getElementById('gdriveDeploymentId');
+        const hintEl = document.getElementById('gdriveDeploymentHint');
+        const rootInput = document.getElementById('gdriveRootFolderInput');
+
+        const parseDeploymentId = (raw) => {
+            const v = String(raw || '').trim();
+            if (!v) return '';
+            const m = v.match(/\/macros\/s\/([A-Za-z0-9_-]{20,180})\/exec/i);
+            if (m) return m[1];
+            if (/^[A-Za-z0-9_-]{20,180}$/.test(v)) return v;
+            return null;
+        };
+
+        const syncDeploymentId = () => {
+            if (!displayInput || !hiddenId) return true;
+            const parsed = parseDeploymentId(displayInput.value);
+            if (parsed === null) {
+                hiddenId.value = '';
+                if (hintEl) {
+                    hintEl.style.color = '#dc2626';
+                    hintEl.textContent = 'รูปแบบลิงก์ไม่ถูกต้อง กรุณาวางลิงก์ https://script.google.com/macros/s/AKfycb.../exec หรือรหัส AKfycb...';
+                }
+                return false;
+            }
+            hiddenId.value = parsed;
+            if (hintEl) {
+                if (parsed) {
+                    hintEl.style.color = '#15803d';
+                    hintEl.innerHTML = '✓ พร้อมส่งรหัส Deployment ID: <code>' + parsed + '</code> (ปลอดภัย ไม่ติด 403 Firewall ของเซิร์ฟเวอร์)';
+                } else {
+                    hintEl.style.color = 'var(--admin-text-muted)';
+                    hintEl.textContent = 'วางลิงก์ Web App เต็มหรือรหัส Deployment ID (AKfycb...)';
+                }
+            }
+            return true;
+        };
+
+        if (displayInput) {
+            displayInput.addEventListener('input', syncDeploymentId);
+            displayInput.addEventListener('change', syncDeploymentId);
+        }
+
+        gdConfigForm.addEventListener('submit', (ev) => {
+            if (!syncDeploymentId()) {
+                ev.preventDefault();
+                displayInput?.focus();
+                return;
+            }
+            if (rootInput) {
+                const rv = String(rootInput.value || '').trim();
+                const fm = rv.match(/drive\.google\.com\/drive\/folders\/([A-Za-z0-9_-]{10,})/i);
+                if (fm) rootInput.value = fm[1];
+            }
+        });
+    }
 }
