@@ -214,7 +214,7 @@ function gdriveExtractFileId(string $url): string {
     if ($u === '') return '';
     if (preg_match('#drive\.google\.com/file/d/([A-Za-z0-9_-]{10,})#i', $u, $m)) return $m[1];
     if (preg_match('#lh3\.googleusercontent\.com/d/([A-Za-z0-9_-]{10,})#i', $u, $m)) return $m[1];
-    if (preg_match('#drive\.google\.com/(?:thumbnail|uc|open)\?[^#]*\bid=([A-Za-z0-9_-]{10,})#i', $u, $m)) return $m[1];
+    if (preg_match('~drive\.google\.com/(?:thumbnail|uc|open)\?[^#]*\bid=([A-Za-z0-9_-]{10,})~i', $u, $m)) return $m[1];
     return '';
 }
 

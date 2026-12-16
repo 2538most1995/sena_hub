@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+@ini_set('display_errors', '0');
 
 /**
  * SENA Digital Hub — AI Auto-Publisher REST API
@@ -28,10 +29,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     aiPubJson(['ok' => false, 'error' => 'Method not allowed (POST required)'], 405);
 }
 
-$rawBody = (string)file_get_contents('php://input');
-$data = json_decode($rawBody, true);
-if (!is_array($data)) {
-    aiPubJson(['ok' => false, 'error' => 'Invalid JSON request body'], 400);
+$contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+if (str_contains($contentType, 'multipart/form-data') && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    aiPubJson([
+        'ok' => false,
+        'error' => 'ไฟล์มีขนาดใหญ่เกินขีดจำกัดของเซิร์ฟเวอร์ (post_max_size=' . ini_get('post_max_size') . ')',
+    ], 413);
+}
+if (str_contains($contentType, 'multipart/form-data') || !empty($_FILES) || !empty($_POST)) {
+    $data = [];
+    if (!empty($_POST['payload']) && is_string($_POST['payload'])) {
+        $decodedPayload = json_decode($_POST['payload'], true);
+        if (is_array($decodedPayload)) {
+            $data = $decodedPayload;
+        }
+    }
+    foreach ($_POST as $k => $v) {
+        if ($k === 'payload') continue;
+        if (!array_key_exists($k, $data)) {
+            $data[$k] = $v;
+        }
+    }
+} else {
+    $rawBody = (string)file_get_contents('php://input');
+    $data = json_decode($rawBody, true);
+    if (!is_array($data)) {
+        aiPubJson(['ok' => false, 'error' => 'Invalid JSON request body'], 400);
+    }
 }
 
 $db = getDB();
@@ -131,7 +155,64 @@ $siteBaseUrl = (function (): string {
     return $scheme . '://' . $host . rtrim((string)(defined('BASE_URL') ? BASE_URL : ''), '/');
 })();
 
+$normalizeMultiFiles = static function (string $fieldName): array {
+    if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) return [];
+    $f = $_FILES[$fieldName];
+    if (!is_array($f['name'] ?? null)) {
+        return !empty($f['name']) ? [$f] : [];
+    }
+    $list = [];
+    $count = count($f['name']);
+    for ($i = 0; $i < $count; $i++) {
+        if (empty($f['name'][$i])) continue;
+        $list[] = [
+            'name' => $f['name'][$i],
+            'type' => $f['type'][$i] ?? '',
+            'tmp_name' => $f['tmp_name'][$i] ?? '',
+            'error' => $f['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+            'size' => $f['size'][$i] ?? 0,
+        ];
+    }
+    return $list;
+};
+
+$uploadAttachedFile = static function (array $file, string $module, string $category, string $fallbackDir, bool $isImage, string $titlePrefix) use ($db): array {
+    $up = gdriveHandleAdminUpload($db, $file, $module, $category, $fallbackDir, $isImage, $titlePrefix);
+    if (empty($up['success'])) {
+        aiPubJson(['ok' => false, 'error' => 'อัปโหลดไฟล์ไม่สำเร็จ: ' . ($up['message'] ?? '')], 422);
+    }
+    return $up;
+};
+
 try {
+    // ─── 0. UPLOAD SINGLE FILE DIRECTLY TO SENA GOOGLE DRIVE (no gdrive CLI required) ───
+    if ($action === 'upload_file') {
+        $fileKey = !empty($_FILES['file']['name']) ? 'file' : (!empty($_FILES['image']['name']) ? 'image' : '');
+        if ($fileKey === '') {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาแนบไฟล์ในฟิลด์ file (multipart/form-data)'], 422);
+        }
+        $module = trim((string)($data['module'] ?? 'downloads'));
+        $docCategory = trim((string)($data['doc_category'] ?? ''));
+        $isImage = !empty($data['is_image']) || in_array($module, ['news', 'newsletters', 'articles', 'editor'], true);
+        $titlePrefix = trim((string)($data['title'] ?? ''));
+        $fallbackDir = $isImage ? 'news' : 'documents';
+
+        $up = $uploadAttachedFile($_FILES[$fileKey], $module, $docCategory, $fallbackDir, $isImage, $titlePrefix);
+        $isDrive = ($up['storage'] ?? '') === 'gdrive';
+        aiPubJson([
+            'ok' => true,
+            'storage' => (string)($up['storage'] ?? 'local'),
+            'drive_file_id' => $isDrive ? (string)($up['id'] ?? '') : '',
+            'view_url' => $isDrive ? (string)($up['view_url'] ?? '') : ($siteBaseUrl . '/' . ltrim((string)($up['path'] ?? ''), '/')),
+            'preview_url' => $isDrive ? (string)($up['preview_url'] ?? '') : '',
+            'image_url' => $isDrive ? (string)($up['image_url'] ?? '') : ($siteBaseUrl . '/' . ltrim((string)($up['path'] ?? ''), '/')),
+            'local_path' => !$isDrive ? (string)($up['path'] ?? '') : '',
+            'size_text' => (string)($up['size_text'] ?? ''),
+            'ext' => (string)($up['ext'] ?? ''),
+            'notice' => (string)($up['notice'] ?? ''),
+        ]);
+    }
+
     // ─── 1. PING / METADATA DISCOVERY ───
     if ($action === 'ping') {
         $gdCfg = gdriveGetConfig($db, true);
@@ -142,6 +223,11 @@ try {
         aiPubJson([
             'ok' => true,
             'service' => 'SENA Digital Hub AI Auto-Publisher API',
+            'api_version' => '2.0',
+            'supports_multipart' => true,
+            'drive_connected' => !empty($gdCfg['is_connected']),
+            'upload_max_filesize' => (string)ini_get('upload_max_filesize'),
+            'post_max_size' => (string)ini_get('post_max_size'),
             'site_url' => $siteBaseUrl . '/',
             'drive_root_folder_id' => $gdCfg['root_folder_id'],
             'drive_folders' => [
@@ -170,30 +256,51 @@ try {
             gdriveAddCustomDocCategory($db, $docCategory);
         }
         $fileUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'file_url');
-        if ($fileUrl === '') {
-            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุ drive_file_id หรือ file_url'], 422);
-        }
+        $filePath = '';
+        $fileSize = trim((string)($data['file_size'] ?? ''));
         $fileType = strtoupper(trim((string)($data['file_type'] ?? 'PDF')));
+        $storageUsed = 'gdrive';
+
+        if (!empty($_FILES['file']['name'])) {
+            $up = $uploadAttachedFile($_FILES['file'], 'downloads', $docCategory, 'documents', false, $title);
+            $storageUsed = (string)($up['storage'] ?? 'local');
+            if ($storageUsed === 'gdrive') {
+                $fileUrl = (string)$up['view_url'];
+                $filePath = '';
+            } else {
+                $filePath = (string)$up['path'];
+                $fileUrl = '';
+            }
+            if ($fileSize === '' && !empty($up['size_text'])) $fileSize = (string)$up['size_text'];
+            $extMap = ['PDF' => 'PDF', 'DOC' => 'DOC', 'DOCX' => 'DOC', 'XLS' => 'XLS', 'XLSX' => 'XLS', 'PPT' => 'PPT', 'PPTX' => 'PPT'];
+            $upExt = strtoupper((string)($up['ext'] ?? ''));
+            if (isset($extMap[$upExt])) $fileType = $extMap[$upExt];
+        }
+
+        if ($fileUrl === '' && $filePath === '') {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาแนบไฟล์ (file) หรือระบุ drive_file_id / file_url'], 422);
+        }
         if (!in_array($fileType, ['PDF', 'DOC', 'XLS', 'PPT', 'WEB'], true)) {
             $fileType = 'PDF';
         }
-        $fileSize = trim((string)($data['file_size'] ?? ''));
         $sortOrder = (int)($data['sort_order'] ?? 0);
         $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
 
         $stmt = $db->prepare(
             "INSERT INTO downloads (title, description, file_path, file_url, file_type, file_size, doc_category, sort_order, is_active)
-             VALUES (?, ?, '', ?, ?, ?, ?, ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$title, $description, $fileUrl, $fileType, $fileSize, $docCategory, $sortOrder, $isActive]);
+        $stmt->execute([$title, $description, $filePath, $fileUrl, $fileType, $fileSize, $docCategory, $sortOrder, $isActive]);
         $newId = (int)$db->lastInsertId();
 
         aiPubJson([
             'ok' => true,
             'module' => 'downloads',
             'id' => $newId,
+            'storage' => $storageUsed,
             'title' => $title,
             'doc_category' => $docCategory,
+            'file_path' => $filePath,
             'drive_url' => $fileUrl,
             'preview_url' => gdrivePreviewUrl($fileUrl),
             'web_url' => $siteBaseUrl . '/downloads.php?' . http_build_query(['category' => $docCategory]),
@@ -241,19 +348,32 @@ try {
             $publishedDate = date('Y-m-d');
         }
         $externalUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'external_url');
+        $procFilePath = '';
+        $storageUsed = 'gdrive';
+        if (!empty($_FILES['file']['name'])) {
+            $up = $uploadAttachedFile($_FILES['file'], 'procurement', '', 'documents', false, $title);
+            $storageUsed = (string)($up['storage'] ?? 'local');
+            if ($storageUsed === 'gdrive') {
+                $externalUrl = (string)$up['view_url'];
+                $procFilePath = '';
+            } else {
+                $procFilePath = (string)$up['path'];
+            }
+        }
         $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
 
         $stmt = $db->prepare(
             "INSERT INTO procurement_notices (title, notice_type, reference_no, fiscal_year, budget_amount, published_date, file_path, external_url, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, '', ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $externalUrl, $isActive]);
+        $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $procFilePath, $externalUrl, $isActive]);
         $newId = (int)$db->lastInsertId();
 
         aiPubJson([
             'ok' => true,
             'module' => 'procurement_notices',
             'id' => $newId,
+            'storage' => $storageUsed,
             'title' => $title,
             'notice_type' => $noticeType,
             'drive_url' => $externalUrl,
@@ -283,11 +403,45 @@ try {
             $rawContent = implode("\n", array_map(static fn($p) => '<p>' . nl2br(e(trim($p))) . '</p>', $paras));
         }
         $galleryIds = is_array($data['gallery_drive_ids'] ?? null) ? $data['gallery_drive_ids'] : [];
+        $image = $resolveDriveImageUrl($data, 'drive_image_id', 'image_url');
+        $storageUsed = 'gdrive';
+
+        // Support direct cover image upload via multipart `image`, `cover`, or `file`
+        $coverField = !empty($_FILES['image']['name']) ? 'image'
+            : (!empty($_FILES['cover']['name']) ? 'cover'
+            : (!empty($_FILES['file']['name']) ? 'file' : ''));
+        if ($coverField !== '') {
+            $upCover = $uploadAttachedFile($_FILES[$coverField], $meta['table'], '', $meta['table'], true, $title);
+            $storageUsed = (string)($upCover['storage'] ?? 'local');
+            $image = $storageUsed === 'gdrive' ? (string)$upCover['image_url'] : (string)$upCover['path'];
+        }
+        // Support direct multi-photo gallery upload via multipart `gallery[]`
+        $galleryFiles = $normalizeMultiFiles('gallery');
+        $galleryHtmlExtra = '';
+        $localGalleryHtml = [];
+        if (!empty($galleryFiles)) {
+            foreach ($galleryFiles as $gi => $gf) {
+                $upG = $uploadAttachedFile($gf, $meta['table'], '', 'editor', true, $title . '_' . ($gi + 1));
+                if (($upG['storage'] ?? '') === 'gdrive' && !empty($upG['id'])) {
+                    $galleryIds[] = (string)$upG['id'];
+                } elseif (!empty($upG['path'])) {
+                    $storageUsed = (string)($upG['storage'] ?? 'local');
+                    $src = e(BASE_URL . '/' . ltrim((string)$upG['path'], '/'));
+                    $localGalleryHtml[] = '<figure class="album-grid-item"><img src="' . $src . '" alt="' . e($title) . '" loading="lazy"></figure>';
+                }
+            }
+            if (!empty($localGalleryHtml)) {
+                $cols = count($localGalleryHtml) <= 4 ? 2 : (count($localGalleryHtml) <= 9 ? 3 : 4);
+                $galleryHtmlExtra = '<div class="image-album-grid cols-' . $cols . '">' . implode('', $localGalleryHtml) . '</div>';
+            }
+        }
         if (!empty($galleryIds)) {
             $rawContent .= "\n" . $buildGalleryHtml($galleryIds, $title);
         }
+        if ($galleryHtmlExtra !== '') {
+            $rawContent .= "\n" . $galleryHtmlExtra;
+        }
         $content = sanitizeRichContent($rawContent);
-        $image = $resolveDriveImageUrl($data, 'drive_image_id', 'image_url');
 
         // Resolve category by ID or name (auto-creating if category_name is new)
         $categoryId = (int)($data['category_id'] ?? 0) ?: null;
@@ -321,8 +475,10 @@ try {
             'ok' => true,
             'module' => $meta['table'],
             'id' => $newId,
+            'storage' => $storageUsed,
             'title' => $title,
             'image_url' => $image,
+            'gallery_count' => count($galleryIds) + count($localGalleryHtml),
             'web_url' => $siteBaseUrl . $meta['detail'] . $newId,
             'message' => 'เผยแพร่เรียบร้อยแล้ว',
         ]);
@@ -343,20 +499,37 @@ try {
         }
         $mediaUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'media_url');
         $coverImage = $resolveDriveImageUrl($data, 'drive_cover_id', 'cover_image');
+        $repFilePath = '';
+        $storageUsed = 'gdrive';
+        if (!empty($_FILES['file']['name'])) {
+            $up = $uploadAttachedFile($_FILES['file'], 'monthly_reports', '', 'documents', false, $title);
+            $storageUsed = (string)($up['storage'] ?? 'local');
+            if ($storageUsed === 'gdrive') {
+                $mediaUrl = (string)$up['view_url'];
+            } else {
+                $repFilePath = (string)$up['path'];
+            }
+        }
+        $repCoverField = !empty($_FILES['cover']['name']) ? 'cover' : (!empty($_FILES['image']['name']) ? 'image' : '');
+        if ($repCoverField !== '') {
+            $upC = $uploadAttachedFile($_FILES[$repCoverField], 'monthly_reports', '', 'news', true, 'cover_' . $title);
+            $coverImage = (($upC['storage'] ?? '') === 'gdrive') ? (string)$upC['image_url'] : (string)$upC['path'];
+        }
         $sortOrder = (int)($data['sort_order'] ?? 0);
         $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
 
         $stmt = $db->prepare(
             "INSERT INTO monthly_reports (title, summary, report_month, media_type, media_url, file_path, cover_image, sort_order, is_active)
-             VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $coverImage, $sortOrder, $isActive]);
+        $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $repFilePath, $coverImage, $sortOrder, $isActive]);
         $newId = (int)$db->lastInsertId();
 
         aiPubJson([
             'ok' => true,
             'module' => 'monthly_reports',
             'id' => $newId,
+            'storage' => $storageUsed,
             'title' => $title,
             'media_url' => $mediaUrl,
             'cover_image' => $coverImage,
@@ -463,6 +636,11 @@ try {
             $old = $row->fetch(PDO::FETCH_ASSOC);
             if ($old) {
                 if (!empty($old['image']) && !gdriveIsUrl((string)$old['image'])) deleteStoredUploadFile((string)$old['image']);
+                if (!empty($old['content']) && preg_match_all('#uploads/(?:editor|news|newsletters|articles|documents)/[A-Za-z0-9._-]+#', (string)$old['content'], $lm)) {
+                    foreach (array_unique($lm[0]) as $localRel) {
+                        deleteStoredUploadFile((string)$localRel);
+                    }
+                }
                 $db->prepare("DELETE FROM {$module} WHERE id = ?")->execute([$id]);
                 $deleted = true;
                 $trashed = gdriveTrashUrlsIfUnused($db, array_merge(
