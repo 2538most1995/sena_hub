@@ -76,14 +76,17 @@ include __DIR__ . '/includes/header.php';
                     ?>
                     <article class="news-card public-news-card">
                         <a class="public-news-card-link" <?= publishedNewsLinkAttributes($item) ?>>
-                            <div class="card-image<?= $imageUrl === '' ? ' is-fallback' : '' ?>" aria-hidden="true">
+                            <div class="card-image<?= $imageUrl === '' ? ' is-fallback' : '' ?>">
                                 <?php if ($imageUrl !== ''): ?>
                                     <img src="<?= e($imageUrl) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
                                 <?php endif; ?>
-                                <div class="placeholder-img news-cover-fallback">
+                                <div class="placeholder-img news-cover-fallback" aria-hidden="true">
                                     <i data-lucide="newspaper" aria-hidden="true"></i>
                                     <span>ข่าวประชาสัมพันธ์ สกร.อ.เสนา</span>
                                 </div>
+                                <?php if (!empty($item['category_name'])): ?>
+                                    <?= renderNewsCategoryTag((string)$item['category_name'], true) ?>
+                                <?php endif; ?>
                             </div>
                             <div class="card-body">
                                 <div class="public-news-meta">
@@ -95,9 +98,6 @@ include __DIR__ . '/includes/header.php';
                                 <h2 class="card-title"><?= e($item['title']) ?></h2>
                                 <?php $excerpt = $item['excerpt'] ?: truncateText((string)$item['content'], 110); ?>
                                 <?php if ($excerpt !== ''): ?><p class="card-excerpt"><?= e($excerpt) ?></p><?php endif; ?>
-                                <?php if (!empty($item['category_name'])): ?>
-                                    <div class="public-news-tags"><?= renderNewsCategoryTag((string)$item['category_name']) ?></div>
-                                <?php endif; ?>
                             </div>
                             <div class="card-footer">
                                 <?php if ($fromFacebook): ?>

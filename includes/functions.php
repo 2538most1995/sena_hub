@@ -3924,10 +3924,11 @@ function newsCategoryShortTag(string $raw): array {
     return ['label' => $short, 'full' => $full, 'tone' => 'neutral'];
 }
 
-function renderNewsCategoryTag(string $raw): string {
+function renderNewsCategoryTag(string $raw, bool $onCover = false): string {
     $tag = newsCategoryShortTag($raw);
     if ($tag['label'] === '') {
         return '';
     }
-    return '<span class="news-cat-tag is-tone-' . e($tag['tone']) . '" title="' . e($tag['full']) . '">' . e($tag['label']) . '</span>';
+    $extra = $onCover ? ' is-on-cover' : '';
+    return '<span class="news-cat-tag' . $extra . ' is-tone-' . e($tag['tone']) . '" title="' . e($tag['full']) . '">' . e($tag['label']) . '</span>';
 }

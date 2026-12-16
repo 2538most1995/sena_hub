@@ -103,43 +103,51 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
         </div>
         <?php
     };
+    $coverTag = static function (array $item) use ($options): string {
+        if (!$options['category'] || empty($item['category_name'])) return '';
+        return renderNewsCategoryTag((string)$item['category_name'], true);
+    };
     $catTag = static function (array $item) use ($options): void {
         if (!$options['category'] || empty($item['category_name'])) return;
-        $tagHtml = renderNewsCategoryTag((string)$item['category_name']);
+        $tagHtml = renderNewsCategoryTag((string)$item['category_name'], false);
         if ($tagHtml !== '') {
             echo '<div class="hn-tags">' . $tagHtml . '</div>';
         }
     };
-    $image = static function (array $item): void {
+    $image = static function (array $item, bool $withBadge = true) use ($coverTag): bool {
         $url = publishedNewsImageUrl($item);
-        if ($url === '') return;
+        if ($url === '') return false;
+        $badge = $withBadge ? $coverTag($item) : '';
         ?>
-        <div class="hn-image"><img src="<?= e($url) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>></div>
+        <div class="hn-image"><img src="<?= e($url) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>><?= $badge ?></div>
         <?php
+        return true;
     };
-    $card = static function (array $item, string $mode = '') use ($meta,$image,$catTag): void {
+    $card = static function (array $item, string $mode = '') use ($meta,$image,$catTag,$coverTag): void {
         $excerpt = truncateText((string)(($item['excerpt'] ?? '') ?: ($item['content'] ?? '')), 155);
         if ($mode === 'accordion') {
             ?>
             <details class="hn-card hn-accordion">
                 <summary><?= e($item['title']) ?></summary>
-                <div class="hn-copy"><?php $image($item); $meta($item); ?>
+                <div class="hn-copy"><?php $hasImg = $image($item, true); $meta($item); ?>
                     <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
-                    <?php $catTag($item); ?>
+                    <?php if (!$hasImg) $catTag($item); ?>
                     <a <?= publishedNewsLinkAttributes($item) ?>>อ่านข่าว</a>
                 </div>
             </details>
             <?php
             return;
         }
+        $isCoverOverlay = ($mode === 'cover');
         ?>
         <article class="hn-card <?= $mode !== '' ? 'hn-'.e($mode) : '' ?>">
             <a <?= publishedNewsLinkAttributes($item) ?>>
-                <?php if ($mode !== 'text') $image($item); ?>
+                <?php $hasImg = ($mode !== 'text') ? $image($item, !$isCoverOverlay) : false; ?>
+                <?php if ($isCoverOverlay): ?><?= $coverTag($item) ?><?php endif; ?>
                 <div class="hn-copy"><?php $meta($item); ?>
                     <h3><?= e($item['title']) ?></h3>
                     <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
-                    <?php $catTag($item); ?>
+                    <?php if (!$hasImg && !$isCoverOverlay) $catTag($item); ?>
                 </div>
             </a>
         </article>
@@ -238,6 +246,8 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                     $date = publishedNewsDate($item);
                     $image = publishedNewsImageUrl($item);
                     $excerpt = truncateText((string)(($item['excerpt'] ?? '') ?: ($item['content'] ?? '')), 145);
+                    $showCat = $options['category'] && !empty($item['category_name']);
+                    $isOverlayCard = ($template === 'photo-wall') || ($template === 'featured-list' && $index === 0);
                 ?>
                     <article class="home-news-card<?= $index === 0 ? ' is-lead' : '' ?>">
                         <a class="home-news-link" <?= publishedNewsLinkAttributes($item) ?>>
@@ -249,7 +259,13 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                                     <div class="news-cover-fallback">
                                         <span>ข่าวประชาสัมพันธ์ สกร.อ.เสนา</span>
                                     </div>
+                                    <?php if ($showCat && !$isOverlayCard): ?>
+                                        <?= renderNewsCategoryTag((string)$item['category_name'], true) ?>
+                                    <?php endif; ?>
                                 </div>
+                                <?php if ($showCat && $isOverlayCard): ?>
+                                    <?= renderNewsCategoryTag((string)$item['category_name'], true) ?>
+                                <?php endif; ?>
                             <?php endif; ?>
                             <div class="home-news-copy">
                                 <div class="home-news-meta">
@@ -260,8 +276,8 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                                 </div>
                                 <h3><?= e($item['title']) ?></h3>
                                 <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
-                                <?php if ($options['category'] && !empty($item['category_name'])): ?>
-                                    <div class="home-news-tags"><?= renderNewsCategoryTag((string)$item['category_name']) ?></div>
+                                <?php if ($showCat && $template === 'headlines'): ?>
+                                    <div class="home-news-tags"><?= renderNewsCategoryTag((string)$item['category_name'], false) ?></div>
                                 <?php endif; ?>
                             </div>
                         </a>
