@@ -771,7 +771,6 @@
                     e.stopPropagation();
                     openDetailPopover(ev, card, e, { pinned: true });
                 });
-                bindHoverPreview(card, ev);
                 frag.appendChild(card);
             });
 
