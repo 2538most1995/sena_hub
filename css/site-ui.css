@@ -4546,3 +4546,1539 @@ body.mobile-nav-open {
 .news-cat-tag.is-on-cover.is-tone-teal { background: rgba(13, 148, 136, 0.92); border-color: rgba(255, 255, 255, 0.3); color: #ffffff; }
 .news-cat-tag.is-on-cover.is-tone-rose { background: rgba(225, 29, 72, 0.92); border-color: rgba(255, 255, 255, 0.3); color: #ffffff; }
 .news-cat-tag.is-on-cover.is-tone-slate { background: rgba(15, 23, 42, 0.84); border-color: rgba(255, 255, 255, 0.28); color: #ffffff; }
+
+/* =====================================================
+   14. Enhanced Subdistricts Directory (ทำเนียบ ศกร. 17 ตำบล)
+   ===================================================== */
+.subdistrict-stat-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.subdistrict-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #dbe4f0;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.subdistrict-main-units {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.subdistrict-unit-banner {
+    padding: 20px;
+    border-radius: 16px;
+    border: 1px solid #d8ccfa;
+    background: linear-gradient(135deg, #faf8ff 0%, #ffffff 65%, #f4f7ff 100%);
+    box-shadow: 0 6px 20px rgba(91, 33, 182, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.subdistrict-unit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.subdistrict-unit-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #5b21b6;
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.subdistrict-unit-banner h2 {
+    margin: 0;
+    font-size: 1.08rem;
+    line-height: 1.4;
+    color: #0f172a;
+}
+
+.subdistrict-address {
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 0.84rem;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.subdistrict-address svg,
+.subdistrict-meta svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: #64748b;
+}
+
+.subdistrict-code {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.subdistrict-search-wrap {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 440px;
+    display: flex;
+    align-items: center;
+}
+
+.subdistrict-search-wrap svg {
+    position: absolute;
+    left: 13px;
+    color: #64748b;
+    pointer-events: none;
+}
+
+.subdistrict-search-wrap .subdistrict-search {
+    width: 100%;
+    max-width: none;
+    padding-left: 38px;
+}
+
+.subdistrict-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.subdistrict-pill {
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font: 600 0.82rem/1.3 var(--font-thai);
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.subdistrict-pill:hover {
+    border-color: #7c3aed;
+    color: #5b21b6;
+}
+
+.subdistrict-pill.is-active {
+    background: #5b21b6;
+    border-color: #5b21b6;
+    color: #ffffff;
+}
+
+.subdistrict-teacher-box {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.subdistrict-teacher-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6d28d9;
+    letter-spacing: 0.01em;
+}
+
+.subdistrict-teacher-name {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.subdistrict-teacher-name svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: #5b21b6;
+}
+
+.subdistrict-teacher-name.is-muted svg {
+    color: #64748b;
+}
+
+.subdistrict-teacher-name strong,
+.subdistrict-staff-row strong {
+    display: block;
+    font-size: 0.89rem;
+    color: #0f172a;
+    line-height: 1.35;
+}
+
+.subdistrict-teacher-name span,
+.subdistrict-staff-row span {
+    display: block;
+    font-size: 0.77rem;
+    color: #64748b;
+    line-height: 1.35;
+}
+
+.subdistrict-staff-list {
+    display: grid;
+    gap: 6px;
+}
+
+.subdistrict-info-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.subdistrict-info-rows .subdistrict-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 0.82rem;
+}
+
+.subdistrict-note-inline {
+    font-style: normal;
+    color: #64748b;
+}
+
+.subdistrict-email-link {
+    color: #475569;
+    text-decoration: none;
+    word-break: break-all;
+}
+
+.subdistrict-email-link:hover {
+    color: #5b21b6;
+    text-decoration: underline;
+}
+
+.subdistrict-actions a.is-phone {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+    font-weight: 700;
+}
+
+.subdistrict-actions a.is-phone:hover {
+    border-color: #16a34a;
+    background: #dcfce7;
+    color: #14532d;
+}
+
+.subdistrict-actions a.is-map {
+    border-color: #ddd6fe;
+    background: #f5f3ff;
+    color: #5b21b6;
+    font-weight: 600;
+}
+
+.subdistrict-actions a.is-map:hover {
+    border-color: #6d28d9;
+    background: #ede9fe;
+    color: #4c1d95;
+}
+
+.subdistrict-actions a.is-facebook {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 700;
+}
+
+.subdistrict-actions a.is-facebook:hover {
+    border-color: #1877f2;
+    background: #1877f2;
+    color: #ffffff;
+}
+
+.subdistrict-source-note {
+    margin: 22px 0 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.8rem;
+    color: #64748b;
+    line-height: 1.55;
+}
+
+.subdistrict-card[hidden] {
+    display: none !important;
+}
+
+/* =====================================================
+   15. Sena Heritage & History Showcase (ประวัติความเป็นมา)
+   ===================================================== */
+.history-hero {
+    padding: 28px 0 34px;
+    background: linear-gradient(155deg, #f8f5ff 0%, #ffffff 52%, #fffaf0 100%);
+    border-bottom: 1px solid #e6ebf2;
+}
+
+.history-hero .basic-info-breadcrumb {
+    color: #64748b;
+    font-size: 0.84rem;
+    font-weight: 500;
+    margin-bottom: 10px;
+}
+
+.history-hero .basic-info-breadcrumb a {
+    color: #475569;
+    text-decoration: none;
+}
+
+.history-hero .basic-info-breadcrumb a:hover {
+    color: #5b21b6;
+    text-decoration: underline;
+}
+
+.history-hero .basic-info-breadcrumb [aria-current="page"] {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.history-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 28px;
+    align-items: center;
+    margin-top: 14px;
+}
+
+.history-hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #f3e8ff;
+    border: 1px solid #e9d5ff;
+    color: #6b21a8;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.history-hero-copy h1 {
+    margin: 0 0 12px;
+    font-size: clamp(1.5rem, 2.7vw, 2.1rem);
+    line-height: 1.3;
+    color: #0f172a;
+    letter-spacing: -0.015em;
+}
+
+.history-hero-copy p {
+    margin: 0 0 20px;
+    font-size: 0.96rem;
+    line-height: 1.75;
+    color: #475569;
+}
+
+.history-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.history-stat-item {
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.history-stat-item strong {
+    display: block;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #5b21b6;
+    line-height: 1.25;
+}
+
+.history-stat-item span {
+    display: block;
+    margin-top: 3px;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.history-hero-visual {
+    display: grid;
+    gap: 10px;
+}
+
+.history-hero-thumbs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap: 10px;
+}
+
+.history-hero-photo {
+    margin: 0;
+    position: relative;
+    border-radius: 15px;
+    overflow: hidden;
+    background: #0f172a;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+}
+
+.history-hero-photo img {
+    display: block;
+    width: 100%;
+    height: 146px;
+    object-fit: cover;
+    object-position: center 22%;
+    cursor: zoom-in;
+    transition: transform 0.3s ease;
+}
+
+.history-hero-photo.is-primary img {
+    height: 242px;
+    object-position: center 20%;
+}
+
+.history-hero-photo:hover img {
+    transform: scale(1.03);
+}
+
+.history-hero-photo figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 24px 12px 9px;
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.86), rgba(15, 23, 42, 0));
+    color: #f8fafc;
+    font-size: 0.76rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+}
+
+.history-tabs-shell {
+    background: #f8fafc;
+    padding-bottom: 48px;
+}
+
+.history-tabs-bar-wrap {
+    position: sticky;
+    top: var(--site-header-height, 68px);
+    z-index: 25;
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom: 1px solid #e2e8f0;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.history-tablist {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 4px;
+    overflow-x: auto;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.history-tablist::-webkit-scrollbar {
+    display: none;
+}
+
+.history-tab {
+    position: relative;
+    flex: none;
+    scroll-snap-align: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 14px 16px;
+    border: 0;
+    background: transparent;
+    color: #475569;
+    font: 600 0.89rem/1.3 var(--font-thai);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.history-tab:hover {
+    color: #5b21b6;
+    background: rgba(109, 40, 217, 0.04);
+}
+
+.history-tab[aria-selected="true"] {
+    color: #5b21b6;
+}
+
+.history-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 10px 0;
+    border-block-end: 3px solid #5b21b6;
+    border-radius: 3px 3px 0 0;
+}
+
+.history-panels-container {
+    padding-top: 24px;
+}
+
+/* Important: keep panel itself unstyled so hidden="until-found" leaves no empty strip */
+.history-tabpanel {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.history-panel-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.history-section-intro {
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+
+.history-chapter-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #f3e8ff;
+    color: #6b21a8;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.history-chapter-badge.is-river {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.history-chapter-badge.is-gold {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.history-chapter-badge.is-district {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.history-section-intro h2 {
+    margin: 0 0 10px;
+    font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+    line-height: 1.35;
+    color: #0f172a;
+}
+
+.history-section-intro p {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.75;
+    color: #475569;
+}
+
+.history-royal-quote {
+    margin: 0;
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #faf5ff 0%, #ffffff 70%, #f5f3ff 100%);
+    border: 1px solid #ddd6fe;
+    border-left: 5px solid #6d28d9;
+    box-shadow: 0 8px 22px rgba(91, 33, 182, 0.06);
+}
+
+.history-royal-quote-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #6b21a8;
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.history-royal-quote p {
+    margin: 0 0 12px;
+    font-size: 0.94rem;
+    line-height: 1.85;
+    color: #1e293b;
+}
+
+.history-royal-quote cite {
+    display: block;
+    font-style: normal;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #5b21b6;
+}
+
+.history-subheading {
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.08rem;
+    color: #0f172a;
+}
+
+.history-subheading svg {
+    color: #6d28d9;
+    flex-shrink: 0;
+}
+
+.history-timeline-block {
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+}
+
+.history-timeline li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.history-timeline li.is-featured {
+    background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%);
+    border-color: #c4b5fd;
+}
+
+.history-tl-year {
+    display: inline-flex;
+    justify-content: center;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #ede9fe;
+    color: #5b21b6;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+.history-timeline li.is-featured .history-tl-year {
+    background: #5b21b6;
+    color: #ffffff;
+}
+
+.history-tl-body h4 {
+    margin: 0 0 5px;
+    font-size: 0.96rem;
+    color: #0f172a;
+}
+
+.history-tl-body p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: #475569;
+}
+
+.history-gallery-section {
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-gallery-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.history-gallery-head .history-subheading {
+    margin: 0;
+}
+
+.history-gallery-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.history-photo-grid {
+    display: grid;
+    gap: 14px;
+}
+
+.history-photo-grid.is-royal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.history-photo-grid.is-archive {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.history-photo-card {
+    margin: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+}
+
+.history-photo-frame {
+    overflow: hidden;
+    background: #0f172a;
+    aspect-ratio: 3 / 2;
+}
+
+.history-photo-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: zoom-in;
+    transition: transform 0.28s ease;
+}
+
+.history-photo-card:hover .history-photo-frame img {
+    transform: scale(1.03);
+}
+
+.history-photo-card figcaption {
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.history-photo-card figcaption strong {
+    font-size: 0.86rem;
+    color: #0f172a;
+    line-height: 1.4;
+}
+
+.history-photo-card figcaption span {
+    font-size: 0.78rem;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.history-photo-card.is-compact figcaption {
+    padding: 9px 10px;
+}
+
+/* Native <details> Accordion (Modern Web Guidance) */
+.history-accordion {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.history-details {
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #dbe4f0;
+    overflow: hidden;
+}
+
+.history-details-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+    cursor: pointer;
+    font-weight: 700;
+    color: #0f172a;
+    user-select: none;
+}
+
+.history-details-summary::-webkit-details-marker {
+    display: none;
+}
+
+.history-details-summary::before {
+    content: "";
+    inline-size: 16px;
+    block-size: 16px;
+    flex-shrink: 0;
+    background-color: #6d28d9;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+    rotate: -90deg;
+    transition: rotate 0.2s ease;
+}
+
+.history-details[open] > .history-details-summary::before {
+    rotate: 0deg;
+}
+
+.history-details-summary:hover {
+    background: #faf8ff;
+}
+
+.history-details-title {
+    flex: 1 1 auto;
+    font-size: 0.94rem;
+    line-height: 1.45;
+}
+
+.history-details-badge {
+    flex-shrink: 0;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f3e8ff;
+    color: #6b21a8;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.history-details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+}
+
+.history-details:not([open])::details-content {
+    block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .history-details::details-content {
+        transition: block-size 0.28s ease, content-visibility 0.28s ease allow-discrete;
+    }
+}
+
+.history-details-body {
+    padding: 0 20px 20px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.history-donor-summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 14px;
+    margin-bottom: 12px;
+}
+
+.history-donor-summary-pills span {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    color: #475569;
+}
+
+.history-donor-search-wrap {
+    margin-bottom: 12px;
+}
+
+.history-donor-search-wrap input {
+    width: 100%;
+    max-width: 340px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    font: 500 0.86rem/1.4 var(--font-thai);
+}
+
+.history-donor-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 14px;
+}
+
+.history-donor-grid li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.history-donor-grid li[hidden] {
+    display: none !important;
+}
+
+.history-donor-no {
+    color: #64748b;
+    font-weight: 700;
+    min-width: 24px;
+    font-variant-numeric: tabular-nums;
+}
+
+.history-donor-name {
+    flex: 1 1 auto;
+    color: #1e293b;
+}
+
+.history-donor-amt {
+    flex-shrink: 0;
+    color: #6b21a8;
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+/* Chapter 2: ตำนานบ้านแพน */
+.history-feature-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: 20px;
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-mini-kicker {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #0369a1;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin-bottom: 6px;
+}
+
+.history-mini-kicker.is-gold {
+    color: #b45309;
+}
+
+.history-feature-text h3,
+.history-lppan-bio h3,
+.history-sacred-copy h3 {
+    margin: 0 0 10px;
+    font-size: 1.18rem;
+    line-height: 1.4;
+    color: #0f172a;
+}
+
+.history-feature-text > p,
+.history-lppan-bio p,
+.history-sacred-copy p {
+    margin: 0 0 14px;
+    font-size: 0.91rem;
+    line-height: 1.78;
+    color: #475569;
+}
+
+.history-origin-trio {
+    display: grid;
+    gap: 10px;
+}
+
+.history-origin-chip {
+    padding: 13px 15px;
+    border-radius: 13px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+}
+
+.history-origin-chip strong {
+    display: block;
+    font-size: 0.92rem;
+    color: #0c4a6e;
+    margin-bottom: 4px;
+}
+
+.history-origin-chip p {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    color: #334155;
+}
+
+.history-feature-media {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.history-dual-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.history-story-card {
+    padding: 22px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.history-story-card.is-gold-tint {
+    background: linear-gradient(155deg, #fffdf5 0%, #ffffff 100%);
+    border-color: #fde68a;
+}
+
+.history-story-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #e0f2fe;
+    color: #0369a1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.history-story-icon.is-gold {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.history-story-card h3 {
+    margin: 0;
+    font-size: 1.02rem;
+    color: #0f172a;
+}
+
+.history-story-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.75;
+    color: #475569;
+}
+
+.history-lifestyle-block {
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-lifestyle-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.history-life-card {
+    padding: 15px 16px;
+    border-radius: 13px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.history-life-card h4 {
+    margin: 0 0 6px;
+    font-size: 0.9rem;
+    color: #0f172a;
+}
+
+.history-life-card p {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.65;
+    color: #475569;
+}
+
+/* Chapter 3: หลวงพ่อปาน วัดบางนมโค */
+.history-lppan-hero {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #fffbeb 0%, #ffffff 55%, #fef9c3 140%);
+    border: 1px solid #fde68a;
+    align-items: start;
+}
+
+.history-lppan-portrait {
+    margin: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #1c1917;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 10px 24px rgba(180, 83, 9, 0.16);
+}
+
+.history-lppan-portrait img {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: zoom-in;
+}
+
+.history-lppan-portrait figcaption {
+    padding: 9px 10px;
+    text-align: center;
+    background: #451a03;
+    color: #fef3c7;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.history-lppan-milestones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.history-lppan-milestones > div {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid #fde68a;
+}
+
+.history-lppan-milestones span {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #b45309;
+}
+
+.history-lppan-milestones strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.84rem;
+    color: #1e293b;
+}
+
+.history-arch-block {
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-arch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.history-arch-card {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #fafaf9;
+    border: 1px solid #e7e5e4;
+    align-items: start;
+}
+
+.history-arch-media {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #1c1917;
+    aspect-ratio: 4 / 3;
+}
+
+.history-arch-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: zoom-in;
+}
+
+.history-arch-badge {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #fef3c7;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.history-arch-body h4 {
+    margin: 0 0 6px;
+    font-size: 0.94rem;
+    color: #0f172a;
+}
+
+.history-arch-body p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: #475569;
+}
+
+.history-sacred-showcase {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 20px;
+    padding: 24px 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #fde68a;
+    align-items: start;
+}
+
+.history-amulet-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.history-amulet-tile {
+    margin: 0;
+    padding: 8px;
+    border-radius: 12px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.history-amulet-tile img {
+    display: block;
+    width: 100%;
+    max-width: 108px;
+    height: 126px;
+    object-fit: contain;
+    border-radius: 8px;
+    cursor: zoom-in;
+}
+
+.history-amulet-tile figcaption strong {
+    display: block;
+    font-size: 0.77rem;
+    color: #78350f;
+    line-height: 1.3;
+}
+
+.history-amulet-tile figcaption span {
+    display: block;
+    font-size: 0.7rem;
+    color: #92400e;
+    line-height: 1.3;
+}
+
+.history-yantra-card {
+    margin: 0;
+    padding: 10px;
+    border-radius: 14px;
+    background: #fafaf9;
+    border: 1px solid #e7e5e4;
+    text-align: center;
+}
+
+.history-yantra-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    cursor: zoom-in;
+}
+
+.history-yantra-card figcaption {
+    margin-top: 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.history-abbot-list {
+    margin: 14px 0 0;
+    padding-left: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+}
+
+.history-abbot-list li {
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: #fffbeb;
+    border: 1px solid #fef3c7;
+    font-size: 0.85rem;
+    color: #451a03;
+}
+
+/* Chapter 4: ประวัติอำเภอเสนา */
+.history-district-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.history-district-copy {
+    padding: 22px 24px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-district-map-card {
+    padding: 16px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.history-district-map-card figure {
+    margin: 0;
+}
+
+.history-district-map-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    border: 1px solid #f1f5f9;
+    cursor: zoom-in;
+}
+
+.history-district-map-card figcaption {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.history-district-map-card figcaption strong {
+    font-size: 0.92rem;
+    color: #0f172a;
+}
+
+.history-district-map-card figcaption span {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.history-district-map-card figcaption a {
+    color: #5b21b6;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+/* Source Footer */
+.history-source-footer {
+    margin-top: 28px;
+    padding: 18px 22px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #dbe4f0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.history-source-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #5b21b6;
+}
+
+.history-source-copy strong {
+    display: block;
+    font-size: 0.88rem;
+    color: #0f172a;
+}
+
+.history-source-copy p {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.history-source-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.history-source-links a {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.history-source-links a:hover {
+    border-color: #6d28d9;
+    background: #f5f3ff;
+    color: #5b21b6;
+}
+
+.history-source-links a.is-primary {
+    border-color: #5b21b6;
+    background: #5b21b6;
+    color: #ffffff;
+}
+
+.history-source-links a.is-primary:hover {
+    background: #4c1d95;
+}
+
+/* Responsive Breakpoints for Subdistricts & History Showcase */
+@media (max-width: 960px) {
+    .subdistrict-main-units,
+    .history-hero-grid,
+    .history-feature-split,
+    .history-dual-cards,
+    .history-arch-grid,
+    .history-sacred-showcase,
+    .history-district-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .history-photo-grid.is-archive {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .history-lifestyle-grid,
+    .history-donor-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .history-amulet-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .history-yantra-card {
+        max-width: 240px;
+        margin-inline: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .history-hero {
+        padding: 18px 0 24px;
+    }
+
+    .history-hero-photo.is-primary img {
+        height: 204px;
+    }
+
+    .history-hero-photo img {
+        height: 124px;
+    }
+
+    .history-tab {
+        padding: 12px 13px;
+        font-size: 0.84rem;
+    }
+
+    .history-section-intro,
+    .history-royal-quote,
+    .history-timeline-block,
+    .history-gallery-section,
+    .history-feature-split,
+    .history-lifestyle-block,
+    .history-lppan-hero,
+    .history-arch-block,
+    .history-sacred-showcase,
+    .history-district-copy {
+        padding: 18px 16px;
+    }
+
+    .history-timeline li,
+    .history-lppan-hero,
+    .history-arch-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .history-tl-year {
+        justify-self: start;
+    }
+
+    .history-lppan-portrait {
+        max-width: 200px;
+        margin-inline: auto;
+    }
+
+    .history-photo-grid.is-royal,
+    .history-lifestyle-grid,
+    .history-lppan-milestones,
+    .history-donor-grid,
+    .history-abbot-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .history-amulet-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .history-details-summary {
+        padding: 14px 15px;
+    }
+
+    .history-details-badge {
+        display: none;
+    }
+
+    .subdistrict-unit-banner {
+        padding: 16px;
+    }
+}
+

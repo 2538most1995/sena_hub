@@ -43,8 +43,10 @@ $db = getDB();
 $smartBasic = $smartPreviewForRoute ?? smartLegacyRelease($db,'basic:'.$page['slug']);
 $smartStyles = $smartBasic !== null;
 $canvas = !empty($smartCanvas);
-$pageTitle = ($smartBasic['document']['theme']['seoTitle'] ?? '') ?: $page['menu_title'];
-$pageDescription = truncateText(($smartBasic['document']['theme']['description'] ?? '') ?: ($page['intro_text'] ?: strip_tags($page['content'] ?? '')), 155);
+$pageTitle = ($smartBasic['document']['theme']['seoTitle'] ?? '') ?: ($page['slug'] === 'history' ? 'ประวัติความเป็นมา · ตำนานบ้านแพน · หลวงพ่อปาน วัดบางนมโค' : $page['menu_title']);
+$pageDescription = $page['slug'] === 'history'
+    ? 'ประวัติความเป็นมาห้องสมุดประชาชน เฉลิมราชกุมารี และ สกร.ระดับอำเภอเสนา ตำนานบ้านแพน คลองเจ้าเจ็ด หลวงพ่อปาน วัดบางนมโค และประวัติอำเภอเสนา พร้อมภาพประกอบประวัติศาสตร์'
+    : truncateText(($smartBasic['document']['theme']['description'] ?? '') ?: ($page['intro_text'] ?: strip_tags($page['content'] ?? '')), 155);
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -52,27 +54,31 @@ include __DIR__ . '/includes/header.php';
 <div class="basic-info-page basic-theme-<?= e($page['theme']) ?> basic-media-ratio-<?= e($page['media_ratio']) ?>" style="--basic-accent:<?= e($page['accent_color']) ?>;--basic-card-radius:<?= (int)$page['card_radius'] ?>px;">
     <?php cmsVisualLayout($db,$smartBasic,$canvas,static function () use ($db,$page,$smartBasic,$canvas) { ?>
         <?php if (empty($smartBasic['document']['managedLayout'])): ?>
-            <?php cmsRenderBasicPart('basic_cover',[
-                'kicker'=>$page['hero_kicker'],'title'=>$page['page_title'],'text'=>$page['intro_text'],
-            ],$page,'original'); ?>
-            <section class="basic-info-content" id="basic-info-detail">
-                <div class="container basic-info-workspace">
-                    <main class="basic-info-main">
-                        <?php if ($smartBasic): ?>
-                            <div class="cms-public-page" <?= $canvas ? 'data-smart-canvas-output' : '' ?>>
-                                <?= smartRender($db,$smartBasic['page'],$smartBasic['document'],$smartBasic['legacy'],editing:$canvas,frozen:$smartBasic['frozen'] ?? false) ?>
-                            </div>
-                        <?php endif; ?>
-                        <?php
-                        cmsRenderBasicPart('basic_image',['image'=>$page['hero_image'],'alt'=>$page['page_title']],$page,'original');
-                        $summary = trim(strip_tags(html_entity_decode((string)$page['summary_text'],ENT_QUOTES | ENT_HTML5,'UTF-8')));
-                        cmsRenderBasicPart('basic_summary',['title'=>$page['summary_title'],'text'=>$summary],$page,'original');
-                        cmsRenderBasicPart('basic_highlights',['items'=>implode("\n",$page['highlights'])],$page,'original');
-                        cmsRenderBasicPart('basic_article',['text'=>$page['content']],$page,'original');
-                        ?>
-                    </main>
-                </div>
-            </section>
+            <?php if ($page['slug'] === 'history' && !$canvas): ?>
+                <?php include __DIR__ . '/includes/sena_history_showcase.php'; ?>
+            <?php else: ?>
+                <?php cmsRenderBasicPart('basic_cover',[
+                    'kicker'=>$page['hero_kicker'],'title'=>$page['page_title'],'text'=>$page['intro_text'],
+                ],$page,'original'); ?>
+                <section class="basic-info-content" id="basic-info-detail">
+                    <div class="container basic-info-workspace">
+                        <main class="basic-info-main">
+                            <?php if ($smartBasic): ?>
+                                <div class="cms-public-page" <?= $canvas ? 'data-smart-canvas-output' : '' ?>>
+                                    <?= smartRender($db,$smartBasic['page'],$smartBasic['document'],$smartBasic['legacy'],editing:$canvas,frozen:$smartBasic['frozen'] ?? false) ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php
+                            cmsRenderBasicPart('basic_image',['image'=>$page['hero_image'],'alt'=>$page['page_title']],$page,'original');
+                            $summary = trim(strip_tags(html_entity_decode((string)$page['summary_text'],ENT_QUOTES | ENT_HTML5,'UTF-8')));
+                            cmsRenderBasicPart('basic_summary',['title'=>$page['summary_title'],'text'=>$summary],$page,'original');
+                            cmsRenderBasicPart('basic_highlights',['items'=>implode("\n",$page['highlights'])],$page,'original');
+                            cmsRenderBasicPart('basic_article',['text'=>$page['content']],$page,'original');
+                            ?>
+                        </main>
+                    </div>
+                </section>
+            <?php endif; ?>
         <?php else: ?>
             <main class="cms-managed-content" id="basic-info-detail" <?= $canvas ? 'data-smart-canvas-output' : '' ?>>
                 <?= smartRender($db,$smartBasic['page'],$smartBasic['document'],$smartBasic['legacy'],editing:$canvas,frozen:$smartBasic['frozen'] ?? false) ?>
