@@ -3879,3 +3879,55 @@ function getDownloadsByCategory($category, $limit = 50, $onlyActive = true) {
     $stmt->execute();
     return $stmt->fetchAll();
 }
+
+/**
+ * Shorten long Thai news category labels into compact micro-tag badges for card footers.
+ */
+function newsCategoryShortTag(string $raw): array {
+    $full = trim($raw);
+    if ($full === '') {
+        return ['label' => '', 'full' => '', 'tone' => 'neutral'];
+    }
+    $lower = mb_strtolower($full, 'UTF-8');
+    if (str_contains($lower, 'คุณวุฒิ')) {
+        return ['label' => 'คุณวุฒิ', 'full' => $full, 'tone' => 'blue'];
+    }
+    if (str_contains($lower, 'พัฒนาตนเอง') || str_contains($lower, 'พัฒนาตน')) {
+        return ['label' => 'พัฒนาตนเอง', 'full' => $full, 'tone' => 'emerald'];
+    }
+    if (str_contains($lower, 'ตลอดชีวิต')) {
+        return ['label' => 'ตลอดชีวิต', 'full' => $full, 'tone' => 'violet'];
+    }
+    if (str_contains($lower, 'ประชาสัมพันธ์')) {
+        return ['label' => 'ประชาสัมพันธ์', 'full' => $full, 'tone' => 'slate'];
+    }
+    if (str_contains($lower, 'กิจกรรม')) {
+        return ['label' => 'กิจกรรม', 'full' => $full, 'tone' => 'sky'];
+    }
+    if (str_contains($lower, 'วิชาการ') || str_contains($lower, 'บทความ')) {
+        return ['label' => 'วิชาการ', 'full' => $full, 'tone' => 'amber'];
+    }
+    if (str_contains($lower, 'วิจัย') || str_contains($lower, 'ผลงาน')) {
+        return ['label' => 'ผลงาน/วิจัย', 'full' => $full, 'tone' => 'teal'];
+    }
+    if (str_contains($lower, 'ประกาศ')) {
+        return ['label' => 'ประกาศ', 'full' => $full, 'tone' => 'rose'];
+    }
+    if (str_contains($lower, 'คำสั่ง')) {
+        return ['label' => 'คำสั่ง', 'full' => $full, 'tone' => 'amber'];
+    }
+    $short = preg_replace('/^การเรียนรู้(?:เพื่อ(?:การ)?)?/u', '', $full) ?? $full;
+    $short = trim($short) !== '' ? trim($short) : $full;
+    if (mb_strlen($short, 'UTF-8') > 16) {
+        $short = mb_substr($short, 0, 15, 'UTF-8') . '…';
+    }
+    return ['label' => $short, 'full' => $full, 'tone' => 'neutral'];
+}
+
+function renderNewsCategoryTag(string $raw): string {
+    $tag = newsCategoryShortTag($raw);
+    if ($tag['label'] === '') {
+        return '';
+    }
+    return '<span class="news-cat-tag is-tone-' . e($tag['tone']) . '" title="' . e($tag['full']) . '">' . e($tag['label']) . '</span>';
+}

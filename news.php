@@ -90,12 +90,14 @@ include __DIR__ . '/includes/header.php';
                                     <?php if ($item['published_at']): ?>
                                         <time datetime="<?= e(gmdate(DATE_ATOM, (int)$item['published_at'])) ?>"><?= e(publishedNewsDate($item)) ?></time>
                                     <?php endif; ?>
-                                    <?php if ($item['category_name']): ?><span><?= e($item['category_name']) ?></span><?php endif; ?>
                                     <?php if ($item['is_pinned']): ?><span class="news-important-label">ข่าวสำคัญ</span><?php endif; ?>
                                 </div>
                                 <h2 class="card-title"><?= e($item['title']) ?></h2>
                                 <?php $excerpt = $item['excerpt'] ?: truncateText((string)$item['content'], 110); ?>
                                 <?php if ($excerpt !== ''): ?><p class="card-excerpt"><?= e($excerpt) ?></p><?php endif; ?>
+                                <?php if (!empty($item['category_name'])): ?>
+                                    <div class="public-news-tags"><?= renderNewsCategoryTag((string)$item['category_name']) ?></div>
+                                <?php endif; ?>
                             </div>
                             <div class="card-footer">
                                 <?php if ($fromFacebook): ?>

@@ -97,12 +97,18 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
             <?php if ($options['date'] && $date !== ''): ?>
                 <time datetime="<?= e(gmdate(DATE_ATOM,(int)$item['published_at'])) ?>"><?= e($date . ($template === 'timeline' ? ' · '.(new DateTimeImmutable('@'.(int)$item['published_at']))->setTimezone(new DateTimeZone('Asia/Bangkok'))->format('H:i').' น.' : '')) ?></time>
             <?php endif; ?>
-            <?php if ($options['category'] && !empty($item['category_name'])): ?><span><?= e($item['category_name']) ?></span><?php endif; ?>
             <?php if ($options['facebook'] && !empty($item['facebook_id'])): ?><span>Facebook</span><?php endif; ?>
             <?php if ($options['pin'] && !empty($item['is_pinned'])): ?><strong>ข่าวปักหมุด</strong><?php endif; ?>
             <?php if ($options['views'] && isset($item['views'])): ?><span>อ่าน <?= number_format((int)$item['views']) ?> ครั้ง</span><?php endif; ?>
         </div>
         <?php
+    };
+    $catTag = static function (array $item) use ($options): void {
+        if (!$options['category'] || empty($item['category_name'])) return;
+        $tagHtml = renderNewsCategoryTag((string)$item['category_name']);
+        if ($tagHtml !== '') {
+            echo '<div class="hn-tags">' . $tagHtml . '</div>';
+        }
     };
     $image = static function (array $item): void {
         $url = publishedNewsImageUrl($item);
@@ -111,7 +117,7 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
         <div class="hn-image"><img src="<?= e($url) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>></div>
         <?php
     };
-    $card = static function (array $item, string $mode = '') use ($meta,$image): void {
+    $card = static function (array $item, string $mode = '') use ($meta,$image,$catTag): void {
         $excerpt = truncateText((string)(($item['excerpt'] ?? '') ?: ($item['content'] ?? '')), 155);
         if ($mode === 'accordion') {
             ?>
@@ -119,6 +125,7 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
                 <summary><?= e($item['title']) ?></summary>
                 <div class="hn-copy"><?php $image($item); $meta($item); ?>
                     <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
+                    <?php $catTag($item); ?>
                     <a <?= publishedNewsLinkAttributes($item) ?>>อ่านข่าว</a>
                 </div>
             </details>
@@ -132,6 +139,7 @@ function renderHomeNewsTemplate(string $template, array $items, ?array $options 
                 <div class="hn-copy"><?php $meta($item); ?>
                     <h3><?= e($item['title']) ?></h3>
                     <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
+                    <?php $catTag($item); ?>
                 </div>
             </a>
         </article>
@@ -246,13 +254,15 @@ function renderClassicHomeNewsTemplate(string $key, string $template, array $ite
                             <div class="home-news-copy">
                                 <div class="home-news-meta">
                                     <?php if ($options['date'] && $date !== ''): ?><time datetime="<?= e(gmdate(DATE_ATOM, (int)$item['published_at'])) ?>"><?= e($date) ?></time><?php endif; ?>
-                                    <?php if ($options['category'] && !empty($item['category_name'])): ?><span class="home-news-cat"><?= e($item['category_name']) ?></span><?php endif; ?>
                                     <?php if ($options['facebook'] && (!empty($item['external_url']) || !empty($item['facebook_id']))): ?><span>Facebook <span aria-hidden="true">↗</span></span><?php endif; ?>
                                     <?php if ($options['pin'] && !empty($item['is_pinned'])): ?><strong>ข่าวปักหมุด</strong><?php endif; ?>
                                     <?php if ($options['views'] && isset($item['views'])): ?><span>อ่าน <?= number_format((int)$item['views']) ?> ครั้ง</span><?php endif; ?>
                                 </div>
                                 <h3><?= e($item['title']) ?></h3>
                                 <?php if ($excerpt !== ''): ?><p><?= e($excerpt) ?></p><?php endif; ?>
+                                <?php if ($options['category'] && !empty($item['category_name'])): ?>
+                                    <div class="home-news-tags"><?= renderNewsCategoryTag((string)$item['category_name']) ?></div>
+                                <?php endif; ?>
                             </div>
                         </a>
                     </article>
