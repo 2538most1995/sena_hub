@@ -3048,7 +3048,11 @@ body.mobile-nav-open {
     min-width: 0;
 }
 
-.sena-cal [hidden] {
+.sena-cal [hidden],
+.sena-cal-modal[hidden],
+.sena-cal-modal [hidden],
+.sena-cal-popover[hidden],
+.sena-cal-popover [hidden] {
     display: none !important;
 }
 
@@ -3594,9 +3598,16 @@ body.mobile-nav-open {
     border: 1px solid #cbd5e1;
 }
 
-.sena-cal-span-bar:hover {
-    filter: brightness(0.96);
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+.sena-cal-span-bar:hover,
+.sena-cal-span-bar.is-popover-active {
+    filter: brightness(0.95);
+    box-shadow: 0 0 0 1.5px var(--cat-color, #2563eb), 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+.sena-cal-agenda-item.is-popover-active {
+    background: #ffffff;
+    border-color: var(--cat-color, #2563eb);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cat-color, #2563eb) 18%, transparent);
 }
 
 .sena-cal-span-bar.is-multiday {
@@ -3855,7 +3866,144 @@ body.mobile-nav-open {
     margin: 0;
 }
 
-/* Modals (Detail, School-Code Auth, & Teacher Event Editor) */
+/* Anchored Event Detail Popover (Top Layer, Tethered Near Click Trigger) */
+.sena-cal-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    width: min(336px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    z-index: 2147483150;
+    color: #0f172a;
+    font-family: var(--font-thai, inherit);
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sena-cal-popover::backdrop {
+    background: transparent;
+    pointer-events: none;
+}
+
+.sena-cal-popover:popover-open,
+.sena-cal-popover.is-fallback-open {
+    display: block;
+    opacity: 1;
+    transform: scale(1);
+}
+
+@starting-style {
+    .sena-cal-popover:popover-open {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+.sena-cal-popover-inner {
+    position: relative;
+    z-index: 2;
+    background: #ffffff;
+    border: 1px solid #dbe3ef;
+    border-radius: 14px;
+    padding: 14px 15px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16), 0 3px 10px rgba(15, 23, 42, 0.07);
+    max-height: min(72dvh, 420px);
+    overflow-y: auto;
+}
+
+.sena-cal-popover-arrow {
+    position: absolute;
+    z-index: 3;
+    width: 11px;
+    height: 11px;
+    background: #ffffff;
+    border: 1px solid #dbe3ef;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+.sena-cal-popover[data-placement="right"] .sena-cal-popover-arrow {
+    left: -6px;
+    top: calc(var(--pop-arrow, 28px) - 5.5px);
+    border-top-color: transparent;
+    border-right-color: transparent;
+}
+
+.sena-cal-popover[data-placement="left"] .sena-cal-popover-arrow {
+    right: -6px;
+    top: calc(var(--pop-arrow, 28px) - 5.5px);
+    border-bottom-color: transparent;
+    border-left-color: transparent;
+}
+
+.sena-cal-popover[data-placement="bottom"] .sena-cal-popover-arrow {
+    top: -6px;
+    left: calc(var(--pop-arrow, 50%) - 5.5px);
+    border-bottom-color: transparent;
+    border-right-color: transparent;
+}
+
+.sena-cal-popover[data-placement="top"] .sena-cal-popover-arrow {
+    bottom: -6px;
+    left: calc(var(--pop-arrow, 50%) - 5.5px);
+    border-top-color: transparent;
+    border-left-color: transparent;
+}
+
+.sena-cal-popover .sena-cal-modal-head {
+    margin-bottom: 8px;
+}
+
+.sena-cal-popover .sena-cal-modal-close {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+}
+
+.sena-cal-popover .sena-cal-detail-title {
+    margin: 0 0 9px;
+    font-size: 0.93rem;
+    line-height: 1.42;
+}
+
+.sena-cal-popover .sena-cal-detail-meta {
+    gap: 5px;
+    padding: 9px 10px;
+    margin-bottom: 9px;
+}
+
+.sena-cal-popover .sena-cal-meta-row {
+    font-size: 0.78rem;
+}
+
+.sena-cal-popover .sena-cal-detail-desc {
+    margin: 0 0 10px;
+    font-size: 0.79rem;
+    line-height: 1.55;
+}
+
+.sena-cal-popover .sena-cal-detail-foot {
+    padding-top: 8px;
+}
+
+.sena-cal-popover .sena-cal-detail-link {
+    padding: 6px 11px;
+    font-size: 0.76rem;
+}
+
+.sena-cal-btn.is-sm {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    border-radius: 7px;
+}
+
+/* Modals (School-Code Auth & Teacher Event Editor — Portaled to Body) */
 .sena-cal-modal {
     position: fixed;
     inset: 0;

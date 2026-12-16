@@ -174,8 +174,8 @@
         const lockTeacherBtn = root.querySelector('[data-cal-lock-teacher]');
         const teacherBarEl = root.querySelector('[data-cal-teacher-bar]');
 
-        // Detail modal
-        const detailModal = root.querySelector('[data-cal-detail-modal]');
+        // Detail Popover (Top Layer / Anchored near clicked trigger)
+        const detailPopover = root.querySelector('[data-cal-detail-popover]');
         const detailBadge = root.querySelector('[data-cal-detail-badge]');
         const detailTitle = root.querySelector('[data-cal-detail-title]');
         const detailMeta = root.querySelector('[data-cal-detail-meta]');
@@ -197,6 +197,28 @@
         const editorHeading = root.querySelector('[data-cal-editor-heading]');
         const editorForm = root.querySelector('[data-cal-editor-form]');
         const editorStatus = root.querySelector('[data-cal-editor-status]');
+
+        // Portal overlays to document.body so parent CSS transforms (e.g. .fade-in) never trap fixed positioning
+        const hasNativePopover = Boolean(
+            detailPopover
+            && Object.hasOwn(HTMLElement.prototype, 'popover')
+            && typeof detailPopover.showPopover === 'function'
+        );
+        if (detailPopover) {
+            if (!hasNativePopover) {
+                detailPopover.removeAttribute('popover');
+                detailPopover.hidden = true;
+            }
+            document.body.appendChild(detailPopover);
+        }
+        [authModal, editorModal].forEach((m) => {
+            if (m) document.body.appendChild(m);
+        });
+
+        let activeAnchorEl = null;
+        let lastPointerPoint = null;
+        let lastDismissed = { anchor: null, at: 0 };
+        let repositionRaf = 0;
 
         const currentYm = () => `${state.year}-${pad2(state.month)}`;
 
@@ -263,11 +285,132 @@
             }
         };
 
+        const isPopoverOpen = () => {
+            if (!detailPopover) return false;
+            if (hasNativePopover) {
+                return detailPopover.matches(':popover-open');
+            }
+            return !detailPopover.hidden && detailPopover.classList.contains('is-fallback-open');
+        };
+
+        const clearActiveAnchor = () => {
+            if (activeAnchorEl) {
+                activeAnchorEl.classList.remove('is-popover-active');
+                activeAnchorEl = null;
+            }
+            lastPointerPoint = null;
+        };
+
+        const closePopover = () => {
+            if (!detailPopover) return;
+            if (hasNativePopover) {
+                if (detailPopover.matches(':popover-open')) {
+                    try { detailPopover.hidePopover(); } catch (_) {}
+                }
+            } else {
+                detailPopover.classList.remove('is-fallback-open');
+                detailPopover.hidden = true;
+            }
+            clearActiveAnchor();
+        };
+
         const closeModals = () => {
-            [detailModal, authModal, editorModal].forEach((m) => {
+            closePopover();
+            [authModal, editorModal].forEach((m) => {
                 if (!m) return;
                 m.hidden = true;
                 m.setAttribute('aria-hidden', 'true');
+            });
+        };
+
+        const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+        const positionPopover = () => {
+            if (!detailPopover || !activeAnchorEl || !isPopoverOpen()) return;
+            if (!document.body.contains(activeAnchorEl)) {
+                closePopover();
+                return;
+            }
+
+            const rect = activeAnchorEl.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const pad = 12;
+            const gap = 10;
+
+            // If anchor scrolled completely off viewport, close popover smoothly
+            if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) {
+                closePopover();
+                return;
+            }
+
+            const popRect = detailPopover.getBoundingClientRect();
+            const popW = popRect.width || Math.min(336, vw - pad * 2);
+            const popH = popRect.height || 220;
+
+            const isAgendaCard = activeAnchorEl.classList.contains('sena-cal-agenda-item');
+            const isMobile = vw <= 640;
+
+            const focusX = (lastPointerPoint && lastPointerPoint.x >= rect.left && lastPointerPoint.x <= rect.right)
+                ? lastPointerPoint.x
+                : (rect.left + rect.width / 2);
+            const focusY = rect.top + rect.height / 2;
+
+            let placement = 'bottom';
+            let left = pad;
+            let top = pad;
+            let arrowOffset = 24;
+
+            const spaceRight = vw - rect.right - pad;
+            const spaceLeft = rect.left - pad;
+            const spaceBelow = vh - rect.bottom - pad;
+            const spaceAbove = rect.top - pad;
+
+            if (!isMobile && !isAgendaCard) {
+                if (spaceRight >= popW + gap) {
+                    placement = 'right';
+                    left = rect.right + gap;
+                    top = clamp(focusY - Math.min(44, popH / 2), pad, Math.max(pad, vh - popH - pad));
+                    arrowOffset = clamp(focusY - top, 18, Math.max(18, popH - 18));
+                } else if (spaceLeft >= popW + gap) {
+                    placement = 'left';
+                    left = rect.left - popW - gap;
+                    top = clamp(focusY - Math.min(44, popH / 2), pad, Math.max(pad, vh - popH - pad));
+                    arrowOffset = clamp(focusY - top, 18, Math.max(18, popH - 18));
+                } else if (spaceBelow >= popH + gap || spaceBelow >= spaceAbove) {
+                    placement = 'bottom';
+                    top = Math.min(rect.bottom + gap, Math.max(pad, vh - popH - pad));
+                    left = clamp(focusX - popW / 2, pad, Math.max(pad, vw - popW - pad));
+                    arrowOffset = clamp(focusX - left, 18, Math.max(18, popW - 18));
+                } else {
+                    placement = 'top';
+                    top = Math.max(pad, rect.top - popH - gap);
+                    left = clamp(focusX - popW / 2, pad, Math.max(pad, vw - popW - pad));
+                    arrowOffset = clamp(focusX - left, 18, Math.max(18, popW - 18));
+                }
+            } else {
+                if (spaceBelow >= popH + gap || spaceBelow >= spaceAbove) {
+                    placement = 'bottom';
+                    top = Math.min(rect.bottom + gap, Math.max(pad, vh - popH - pad));
+                } else {
+                    placement = 'top';
+                    top = Math.max(pad, rect.top - popH - gap);
+                }
+                left = clamp(focusX - popW / 2, pad, Math.max(pad, vw - popW - pad));
+                arrowOffset = clamp(focusX - left, 18, Math.max(18, popW - 18));
+            }
+
+            detailPopover.dataset.placement = placement;
+            detailPopover.style.left = `${Math.round(left)}px`;
+            detailPopover.style.top = `${Math.round(top)}px`;
+            detailPopover.style.setProperty('--pop-arrow', `${Math.round(arrowOffset)}px`);
+        };
+
+        const scheduleReposition = () => {
+            if (!isPopoverOpen() || repositionRaf) return;
+            repositionRaf = window.requestAnimationFrame(() => {
+                repositionRaf = 0;
+                positionPopover();
             });
         };
 
@@ -330,10 +473,36 @@
             setTimeout(() => editorForm.querySelector('[data-cal-field="title"]')?.focus(), 40);
         };
 
-        const openDetailModal = (ev) => {
-            if (!detailModal || !ev) return;
-            closeModals();
+        const openDetailPopover = (ev, anchorEl = null, clickEvent = null) => {
+            if (!detailPopover || !ev) return;
+
+            // Prevent immediate re-open if native light-dismiss just closed this exact trigger on pointerdown
+            if (anchorEl && lastDismissed.anchor === anchorEl && (performance.now() - lastDismissed.at) < 280) {
+                lastDismissed = { anchor: null, at: 0 };
+                return;
+            }
+            lastDismissed = { anchor: null, at: 0 };
+
+            // Clicking the exact same trigger toggles the popover closed cleanly
+            if (isPopoverOpen() && anchorEl && activeAnchorEl === anchorEl && state.activeDetailEvent?.id === ev.id) {
+                closePopover();
+                return;
+            }
+
+            // Close any open auth/editor modal first
+            [authModal, editorModal].forEach((m) => {
+                if (!m) return;
+                m.hidden = true;
+                m.setAttribute('aria-hidden', 'true');
+            });
+
+            clearActiveAnchor();
             state.activeDetailEvent = ev;
+            activeAnchorEl = anchorEl || root;
+            if (anchorEl) anchorEl.classList.add('is-popover-active');
+            lastPointerPoint = (clickEvent && typeof clickEvent.clientX === 'number' && clickEvent.clientX > 0)
+                ? { x: clickEvent.clientX, y: clickEvent.clientY }
+                : null;
 
             const cat = getCategoryStyle(ev);
             detailBadge.textContent = cat.label;
@@ -383,9 +552,18 @@
                 detailFoot.hidden = !(hasUrl || canManageThis);
             }
 
-            detailModal.hidden = false;
-            detailModal.setAttribute('aria-hidden', 'false');
-            refreshIcons(detailModal);
+            refreshIcons(detailPopover);
+
+            if (hasNativePopover) {
+                if (!detailPopover.matches(':popover-open')) {
+                    try { detailPopover.showPopover(); } catch (_) {}
+                }
+            } else {
+                detailPopover.hidden = false;
+                detailPopover.classList.add('is-fallback-open');
+            }
+
+            positionPopover();
         };
 
         const MAX_SPAN_BAR_DAYS = 5;
@@ -524,7 +702,10 @@
                         ` : ''}
                     </div>
                 `;
-                card.addEventListener('click', () => openDetailModal(ev));
+                card.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openDetailPopover(ev, card, e);
+                });
                 frag.appendChild(card);
             });
 
@@ -797,7 +978,7 @@
                     }
                     bar.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        openDetailModal(seg.ev);
+                        openDetailPopover(seg.ev, bar, e);
                     });
                     lanesEl.appendChild(bar);
                 });
@@ -1107,9 +1288,30 @@
             }
         });
 
-        // Close Modals
-        root.querySelectorAll('[data-cal-close-modal]').forEach((el) => {
-            el.addEventListener('click', closeModals);
+        // Close Popover & Portaled Modals
+        detailPopover?.querySelector('[data-cal-close-popover]')?.addEventListener('click', closePopover);
+        if (hasNativePopover && detailPopover) {
+            detailPopover.addEventListener('toggle', (e) => {
+                if (e.newState === 'closed') {
+                    lastDismissed = { anchor: activeAnchorEl, at: performance.now() };
+                    clearActiveAnchor();
+                }
+            });
+        } else if (detailPopover) {
+            document.addEventListener('click', (e) => {
+                if (!isPopoverOpen()) return;
+                if (detailPopover.contains(e.target) || activeAnchorEl?.contains(e.target)) return;
+                closePopover();
+            });
+        }
+
+        window.addEventListener('scroll', scheduleReposition, { passive: true, capture: true });
+        window.addEventListener('resize', scheduleReposition, { passive: true });
+
+        [authModal, editorModal].forEach((m) => {
+            m?.querySelectorAll('[data-cal-close-modal]').forEach((el) => {
+                el.addEventListener('click', closeModals);
+            });
         });
 
         document.addEventListener('keydown', (e) => {

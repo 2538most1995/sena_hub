@@ -1240,30 +1240,30 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
             </div>
         </div>
 
-        <!-- Event / Holiday Detail Modal -->
-        <div class="sena-cal-modal" data-cal-detail-modal aria-hidden="true" hidden>
-            <div class="sena-cal-modal-backdrop" data-cal-close-modal></div>
-            <div class="sena-cal-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="senaCalDetailTitle">
+        <!-- Event / Holiday Detail Popover (Anchored Near Click Trigger, Top Layer) -->
+        <div class="sena-cal-popover" data-cal-detail-popover popover="auto" role="dialog" aria-label="รายละเอียดกิจกรรม">
+            <span class="sena-cal-popover-arrow" aria-hidden="true"></span>
+            <div class="sena-cal-popover-inner">
                 <div class="sena-cal-modal-head">
                     <span class="sena-cal-badge" data-cal-detail-badge></span>
-                    <button type="button" class="sena-cal-modal-close" data-cal-close-modal aria-label="ปิดหน้าต่าง">
+                    <button type="button" class="sena-cal-modal-close" data-cal-close-popover aria-label="ปิดรายละเอียด">
                         <i data-lucide="x" aria-hidden="true"></i>
                     </button>
                 </div>
-                <h4 class="sena-cal-detail-title" id="senaCalDetailTitle" data-cal-detail-title></h4>
+                <h4 class="sena-cal-detail-title" data-cal-detail-title></h4>
                 <div class="sena-cal-detail-meta" data-cal-detail-meta></div>
                 <p class="sena-cal-detail-desc" data-cal-detail-desc hidden></p>
                 <div class="sena-cal-detail-foot" data-cal-detail-foot hidden>
                     <a href="#" target="_blank" rel="noopener noreferrer" class="sena-cal-detail-link" data-cal-detail-link hidden>
-                        <span>เปิดลิงก์รายละเอียด</span>
+                        <span>เปิดลิงก์</span>
                         <i data-lucide="external-link" aria-hidden="true"></i>
                     </a>
                     <div class="sena-cal-detail-manage" data-cal-detail-manage hidden>
-                        <button type="button" class="sena-cal-btn is-ghost" data-cal-detail-edit>
+                        <button type="button" class="sena-cal-btn is-ghost is-sm" data-cal-detail-edit>
                             <i data-lucide="edit-3" aria-hidden="true"></i>
                             <span>แก้ไข</span>
                         </button>
-                        <button type="button" class="sena-cal-btn is-danger" data-cal-detail-delete>
+                        <button type="button" class="sena-cal-btn is-danger is-sm" data-cal-detail-delete>
                             <i data-lucide="trash-2" aria-hidden="true"></i>
                             <span>ลบ</span>
                         </button>
