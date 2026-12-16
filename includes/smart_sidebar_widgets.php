@@ -52,38 +52,43 @@ function smartSidebarMetrics(array $metrics): string {
 }
 
 function smartSidebarCalendar(PDO $db,string $configuredUrl): string {
+    require_once __DIR__ . '/agency_calendar.php';
     $month = new DateTimeImmutable('first day of this month',new DateTimeZone('Asia/Bangkok'));
-    $next = $month->modify('first day of next month');
-    $query = $db->prepare('SELECT id,title,created_at FROM operation_reports
-        WHERE is_active=1 AND created_at >= ? AND created_at < ? ORDER BY created_at,id LIMIT 60');
-    $query->execute([$month->format('Y-m-d'),$next->format('Y-m-d')]);
-    $reports = $query->fetchAll(PDO::FETCH_ASSOC);
+    $ym = $month->format('Y-m');
+    $calEvents = agencyCalendarGetEvents($db, $ym, '', true);
     $dated = [];
-    foreach ($reports as $report) $dated[(int)substr($report['created_at'],8,2)][] = $report;
+    $daysInMonth = (int)$month->format('t');
+    $monthStart = $ym . '-01';
+    $monthEnd = sprintf('%s-%02d', $ym, $daysInMonth);
+    foreach ($calEvents as $ev) {
+        $s = max($ev['start_date'], $monthStart);
+        $e = min($ev['end_date'] ?: $ev['start_date'], $monthEnd);
+        $sDay = (int)substr($s, 8, 2);
+        $eDay = (int)substr($e, 8, 2);
+        for ($d = $sDay; $d <= $eDay; $d++) {
+            $dated[$d][] = $ev;
+        }
+    }
     $days = str_repeat('<span aria-hidden="true"></span>',(int)$month->format('w'));
     $today = (int)(new DateTimeImmutable('today',$month->getTimezone()))->format('j');
-    for ($day=1;$day<=(int)$month->format('t');$day++) {
+    for ($day=1;$day<=$daysInMonth;$day++) {
         $date = $month->setDate((int)$month->format('Y'),(int)$month->format('n'),$day);
         $days .= '<time datetime="'.$date->format('Y-m-d').'"'.($today === $day ? ' aria-current="date"' : '')
-            .(!empty($dated[$day]) ? ' class="has-activity" title="'.count($dated[$day]).' รายงานเผยแพร่"' : '').'>'.$day.'</time>';
+            .(!empty($dated[$day]) ? ' class="has-activity" title="'.count($dated[$day]).' กิจกรรม"' : '').'>'.$day.'</time>';
     }
     $monthLabel = preg_replace('/^\d+\s+/u','',thaiDate($month->format('Y-m-d')));
     $html = '<p class="sena-sidebar-calendar-month">'.e($monthLabel).'</p><div class="sena-sidebar-calendar">'
         .'<b>อา</b><b>จ</b><b>อ</b><b>พ</b><b>พฤ</b><b>ศ</b><b>ส</b>'.$days.'</div>';
-    if ($reports) {
-        $html .= '<details><summary>รายงานที่เผยแพร่ในเดือนนี้</summary><ul class="sena-sidebar-data-list">';
-        foreach ($reports as $report) {
-            $html .= '<li data-sidebar-event><a href="'.e(buildAppUrl('report_detail.php?id='.(int)$report['id'])).'">'
-                .'<time datetime="'.e(substr($report['created_at'],0,10)).'">'.e(thaiDateShort($report['created_at'])).'</time>'
-                .' · '.e($report['title']).'</a></li>';
+    if ($calEvents) {
+        $html .= '<details open><summary>กิจกรรมเดือนนี้ ('.count($calEvents).')</summary><ul class="sena-sidebar-data-list">';
+        foreach (array_slice($calEvents, 0, 5) as $ev) {
+            $html .= '<li data-sidebar-event><a href="'.e(buildAppUrl('calendar.php?month='.$ym)).'">'
+                .'<time datetime="'.e($ev['start_date']).'">'.e(thaiDateShort($ev['start_date'])).'</time>'
+                .' · '.e($ev['title']).'</a></li>';
         }
         $html .= '</ul></details>';
     }
-    $calendar = smartEmbed('calendar',$configuredUrl ?: (string)(getSettings(['google_calendar_embed_url'])['google_calendar_embed_url'] ?? ''));
-    if ($calendar !== '') {
-        $html .= '<details><summary>เปิดปฏิทินนัดหมาย</summary><iframe loading="lazy" title="ปฏิทินกิจกรรม"'
-            .' referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" src="'.e($calendar).'"></iframe></details>';
-    }
+    $html .= '<p style="margin:8px 0 0;font-size:.8rem;"><a href="'.e(buildAppUrl('calendar.php')).'" style="color:#4f46e5;font-weight:600;text-decoration:none;">เปิดปฏิทินงานทั้งหมด (4 หมวดหมู่) →</a></p>';
     return $html;
 }
 

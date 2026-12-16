@@ -19,6 +19,7 @@ $navGroups = [
         ['articles', 'บทความ', 'book-open', 'article'],
         ['monthly_reports', 'รายงานผลประจำเดือน', 'bar-chart-3', 'รายงานประจำเดือน วิดีโอ ebook pdf ลิงก์'],
         ['procurement', 'ประกาศจัดซื้อจัดจ้าง', 'file-check-2', 'จัดซื้อจัดจ้าง พัสดุ ประกวดราคา ราคากลาง egp ita'],
+        ['calendar', 'ปฏิทินงาน (JSON)', 'calendar-days', 'ปฏิทิน กิจกรรม แผนปฏิบัติงาน json คุณวุฒิ พัฒนาตนเอง ตลอดชีวิต'],
         ['contact_requests', 'ข้อความติดต่อ', 'inbox', 'แจ้งปัญหา สอบถาม contact telegram'],
     ],
     'หน้าเว็บและสื่อ' => [

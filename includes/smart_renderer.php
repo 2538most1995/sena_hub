@@ -325,9 +325,12 @@ function smartRender(PDO $db,array $page,array $document,array $legacy, ?string 
             case 'panel': $html = $heading.$text.$link; break;
             case 'video':
             case 'map':
-            case 'calendar':
-                $src = smartEmbed($def['renderer'],$p['url'] ?: ($type === 'calendar' ? (string)(getSettings(['google_calendar_embed_url'])['google_calendar_embed_url'] ?? '') : ''));
+                $src = smartEmbed($def['renderer'],$p['url']);
                 $html = $heading.($src ? '<iframe data-smart-field="url" src="'.e($src).'" title="'.e($title ?: $def['label']).'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen></iframe>' : '');
+                break;
+            case 'calendar':
+                require_once __DIR__ . '/agency_calendar.php';
+                $html = $heading . renderAgencyCalendarWidget($db, false);
                 break;
             case 'table':
                 $rows = preg_split('/\R/u',$p['items'],-1,PREG_SPLIT_NO_EMPTY);

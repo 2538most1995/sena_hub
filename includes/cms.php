@@ -2065,19 +2065,9 @@ function cmsRenderHomePresetSection(array $page, array $section, array $settings
     }
 
     if ($preset === 'calendar') {
-        $siteSettings = function_exists('getSettings') ? getSettings(['google_calendar_embed_url']) : [];
-        $calendarUrl = function_exists('normalizeGoogleCalendarEmbedUrl')
-            ? normalizeGoogleCalendarEmbedUrl($siteSettings['google_calendar_embed_url'] ?? '')
-            : trim((string)($siteSettings['google_calendar_embed_url'] ?? ''));
-        if ($calendarUrl === '' && !$adminPreview) {
-            return '';
-        }
-        $html = $sectionOpen('main-calendar-section section-padding', '') . '<div class="container">' . $headerHtml('แผนปฏิบัติงาน');
-        if ($calendarUrl !== '') {
-            $html .= '<div class="calendar-embed-container-main fade-in" style="position:relative;padding-bottom:70%;height:0;overflow:hidden;border-radius:var(--radius-lg);border:1px solid var(--border-color);background:#fff;box-shadow:var(--shadow-sm);"><iframe src="' . cmsEscape($calendarUrl) . '" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" frameborder="0" scrolling="no"></iframe></div>';
-        } else {
-            $html .= '<div class="empty-state" style="padding:40px;text-align:center;color:var(--text-muted);">ยังไม่ได้ตั้งค่า Google Calendar</div>';
-        }
+        require_once __DIR__ . '/agency_calendar.php';
+        $html = $sectionOpen('main-calendar-section section-padding', '') . '<div class="container">' . $headerHtml('ปฏิทินงาน');
+        $html .= '<div class="fade-in">' . renderAgencyCalendarWidget(getDB(), false) . '</div>';
         return $html . '</div></section>';
     }
 

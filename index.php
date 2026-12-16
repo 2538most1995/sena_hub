@@ -96,7 +96,7 @@ $managedSidebars = !empty($smartHome['document']['regions']);
 </div>
 <?php endif; ?>
 
-<!-- ════════ Citizen & Teacher Dual Gateway ════════ -->
+<!-- ════════ Citizen Quick Services Strip ════════ -->
 <section class="citizen-services-wrap container" aria-label="บริการด่วนสำหรับประชาชนและนักศึกษา">
     <div class="citizen-services-strip">
         <div class="citizen-services-head">
@@ -127,33 +127,6 @@ $managedSidebars = !empty($smartHome['document']['regions']);
             <a href="<?= BASE_URL ?>/downloads.php" class="citizen-tile tone-slate">
                 <span class="citizen-tile-icon"><i data-lucide="folder-down" aria-hidden="true"></i></span>
                 <span class="citizen-tile-copy"><strong>คลังเอกสาร / คู่มือ</strong><small>แบบฟอร์มและประกาศ</small></span>
-            </a>
-        </div>
-    </div>
-</section>
-
-<!-- ════════ SENA Digital Hub One-Stop Gateway ════════ -->
-<section class="hub-gateway-wrap container" aria-label="ทางลัดเข้าสู่ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร">
-    <div class="hub-gateway-bar">
-        <div class="hub-gateway-main">
-            <span class="hub-gateway-icon" aria-hidden="true"><i data-lucide="layout-grid"></i></span>
-            <div class="hub-gateway-copy">
-                <span class="hub-gateway-kicker">SENA DIGITAL HUB · ONE-STOP PORTAL</span>
-                <h2>ศูนย์รวมบริการดิจิทัลสำหรับครูและบุคลากร</h2>
-                <p>รวมทุกระบบงานทั้ง 6 หมวดภารกิจไว้หน้าเดียว ค้นหาด้วยคำคุ้นเคยเจอใน 5 วินาที พร้อมปักหมุดงานด่วน รายการโปรด และคู่มือย่อ 1 นาที</p>
-            </div>
-        </div>
-        <div class="hub-gateway-actions">
-            <div class="hub-gateway-chips">
-                <a href="<?= BASE_URL ?>/hub/?category=student">การศึกษา / ITW51</a>
-                <a href="<?= BASE_URL ?>/hub/?category=staff">ใบลา / E-Office / WFH</a>
-                <a href="<?= BASE_URL ?>/hub/?category=reports">SAR / กผ-04 / งบฯ</a>
-                <a href="<?= BASE_URL ?>/hub/?category=forms">แบบฟอร์ม / เครื่องมือ</a>
-                <a href="<?= BASE_URL ?>/hub/?view=favorites">รายการโปรด</a>
-            </div>
-            <a href="<?= BASE_URL ?>/hub/" class="hub-gateway-btn">
-                <span>เปิดศูนย์บริการครู</span>
-                <i data-lucide="arrow-right" aria-hidden="true"></i>
             </a>
         </div>
     </div>
@@ -355,17 +328,18 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                 ?>
             <?php elseif ($sectionType === 'preset' && ($presetKey === 'downloads' || $presetKey === 'document_tabs')): ?>
                 <?php /* Merged into unified Notices, Manuals, Orders & Official Letters hub below Monthly Reports */ ?>
-            <?php elseif ($sectionType === 'preset' && $presetKey === 'calendar' && !empty($settings['google_calendar_embed_url'])): ?>
+            <?php elseif ($sectionType === 'preset' && $presetKey === 'calendar'): ?>
+                <?php require_once __DIR__ . '/includes/agency_calendar.php'; ?>
                 <section class="main-calendar-section section-padding homepage-managed-section homepage-padding-<?= e($sectionPadding) ?> homepage-bg-<?= e($sectionBg) ?>" style="--section-accent:<?= e($sectionAccent) ?>;">
                     <div class="container">
                         <?php if ($showSectionHeader): ?>
                             <div class="section-title fade-in">
-                                <h2 style="display:flex;align-items:center;gap:8px;color:var(--section-accent);"><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px;"></i> <?= e($sectionTitle ?: 'แผนปฏิบัติงาน') ?></h2>
+                                <h2 style="display:flex;align-items:center;gap:8px;color:var(--section-accent);"><i data-lucide="<?= e($sectionIcon) ?>" style="width:24px;height:24px;"></i> <?= e($sectionTitle ?: 'ปฏิทินงาน') ?></h2>
                                 <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
                             </div>
                         <?php endif; ?>
-                        <div class="calendar-embed-container-main fade-in" style="position:relative; padding-bottom:70%; height:0; overflow:hidden; border-radius:var(--radius-lg); border:1px solid var(--border-color); background:#fff; box-shadow:var(--shadow-sm);">
-                            <iframe src="<?= e($settings['google_calendar_embed_url']) ?>" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" frameborder="0" scrolling="no"></iframe>
+                        <div class="fade-in">
+                            <?= renderAgencyCalendarWidget($db, false) ?>
                         </div>
                     </div>
                 </section>

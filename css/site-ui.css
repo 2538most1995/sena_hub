@@ -2851,3 +2851,1127 @@ body.mobile-nav-open {
         text-align: center;
     }
 }
+
+/* =====================================================
+   14. Minimal Refined News List Typography (Desktop & Mobile)
+   ===================================================== */
+.news-spotlight-list {
+    gap: 10px !important;
+}
+
+.news-spotlight-item {
+    grid-template-columns: clamp(88px, 16cqw, 128px) minmax(0, 1fr) !important;
+    gap: 14px !important;
+    min-height: 0 !important;
+    padding: 10px 14px !important;
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+}
+
+.news-spotlight-item:hover {
+    transform: translateY(-2px) !important;
+    border-color: #c4b5fd !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07) !important;
+}
+
+.news-spotlight-thumb {
+    border-radius: 10px !important;
+    aspect-ratio: 4 / 3 !important;
+}
+
+.news-spotlight-copy {
+    gap: 4px !important;
+}
+
+.news-spotlight-copy .news-display-meta {
+    font-size: 0.75rem !important;
+    color: #64748b !important;
+    margin-bottom: 1px !important;
+}
+
+.news-spotlight-copy h3 {
+    font-size: 0.93rem !important;
+    font-weight: 600 !important;
+    line-height: 1.48 !important;
+    color: #1e293b !important;
+    letter-spacing: -0.005em;
+}
+
+.news-spotlight-copy p {
+    font-size: 0.79rem !important;
+    line-height: 1.48 !important;
+    color: #64748b !important;
+}
+
+.news-list-item .list-item-title,
+.news-display-body h3,
+.home-news-copy h3,
+.hn-card h3 {
+    font-size: 0.93rem !important;
+    font-weight: 600 !important;
+    line-height: 1.48 !important;
+}
+
+.news-spotlight-overlay h3,
+.news-dynamic-overlay h3,
+.news-featured-card .card-title {
+    font-size: clamp(1.02rem, 1.4vw, 1.18rem) !important;
+    font-weight: 700 !important;
+    line-height: 1.42 !important;
+}
+
+@media (max-width: 640px) {
+    .news-spotlight-item {
+        grid-template-columns: 78px minmax(0, 1fr) !important;
+        gap: 10px !important;
+        padding: 9px 10px !important;
+        border-radius: 12px !important;
+    }
+    .news-spotlight-thumb {
+        border-radius: 8px !important;
+    }
+    .news-spotlight-copy h3,
+    .news-list-item .list-item-title,
+    .news-display-body h3,
+    .home-news-copy h3,
+    .hn-card h3 {
+        font-size: 0.85rem !important;
+        line-height: 1.44 !important;
+    }
+    .news-spotlight-copy .news-display-meta {
+        font-size: 0.7rem !important;
+    }
+    .news-spotlight-copy p {
+        font-size: 0.75rem !important;
+    }
+}
+
+/* ==========================================================================
+   15. Custom 4-Category Agency Calendar (Minimal + Mobile-First + JSON)
+   ========================================================================== */
+.sena-cal {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    color: #0f172a;
+    width: 100%;
+    min-width: 0;
+}
+
+.sena-cal [hidden] {
+    display: none !important;
+}
+
+.sena-cal-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+}
+
+.sena-cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sena-cal-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.sena-cal-icon-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.sena-cal-icon-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.sena-cal-month-wrap {
+    min-width: 128px;
+    text-align: center;
+    padding: 0 4px;
+}
+
+.sena-cal-month-label {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.sena-cal-today-btn {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    font-family: inherit;
+}
+
+.sena-cal-today-btn:hover {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+
+.sena-cal-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sena-cal-view-switch {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    padding: 2px;
+    border-radius: 9px;
+}
+
+.sena-cal-view-btn {
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    font-family: inherit;
+}
+
+.sena-cal-view-btn.is-active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.sena-cal-util-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 31px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.sena-cal-util-btn svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.sena-cal-util-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.sena-cal-util-btn.is-accent {
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+    color: #6d28d9;
+}
+
+.sena-cal-util-btn.is-accent:hover {
+    background: #ede9fe;
+    border-color: #c4b5fd;
+}
+
+/* 4 Category Filter Pills */
+.sena-cal-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #fafbfc;
+}
+
+.sena-cal-filters::-webkit-scrollbar {
+    display: none;
+}
+
+.sena-cal-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    font-size: 0.74rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    font-family: inherit;
+    flex-shrink: 0;
+}
+
+.sena-cal-pill:hover {
+    border-color: var(--cat-border, #cbd5e1);
+    background: var(--cat-bg, #f8fafc);
+    color: var(--cat-text, #0f172a);
+}
+
+.sena-cal-pill.is-active {
+    background: var(--cat-bg, #0f172a);
+    border-color: var(--cat-color, #0f172a);
+    color: var(--cat-text, #ffffff);
+    font-weight: 600;
+}
+
+.sena-cal-pill[data-cal-cat="all"].is-active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.sena-cal-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--cat-color, #64748b);
+    flex-shrink: 0;
+}
+
+.sena-cal-pill-count {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.06);
+    color: inherit;
+}
+
+.sena-cal-pill[data-cal-cat="all"].is-active .sena-cal-pill-count {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Preview Notice Bar */
+.sena-cal-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 16px;
+    background: #fefce8;
+    border-bottom: 1px solid #fde68a;
+    font-size: 0.78rem;
+    color: #854d0e;
+}
+
+.sena-cal-preview-msg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+}
+
+.sena-cal-preview-msg svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.sena-cal-preview-reset {
+    border: 1px solid #f59e0b;
+    background: #ffffff;
+    color: #92400e;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+/* Body Layout */
+.sena-cal-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.sena-cal.is-fullpage:not(.is-list-view) .sena-cal-body {
+    grid-template-columns: minmax(0, 1fr) 330px;
+}
+
+.sena-cal-grid-wrap {
+    min-width: 0;
+}
+
+.sena-cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+}
+
+.sena-cal-weekdays span {
+    text-align: center;
+    padding: 8px 4px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.sena-cal-weekdays span.is-sun {
+    color: #dc2626;
+}
+
+.sena-cal-weekdays span.is-sat {
+    color: #4f46e5;
+}
+
+.sena-cal-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: #f1f5f9;
+    gap: 1px;
+}
+
+.sena-cal-cell {
+    background: #ffffff;
+    min-height: 82px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+    min-width: 0;
+    position: relative;
+}
+
+.sena-cal-cell:hover {
+    background: #f8fafc;
+}
+
+.sena-cal-cell.is-muted {
+    background: #fafbfc;
+}
+
+.sena-cal-cell.is-muted .sena-cal-day-num {
+    color: #cbd5e1;
+}
+
+.sena-cal-cell.is-selected {
+    background: #f5f3ff;
+    box-shadow: inset 0 0 0 1.5px #7c3aed;
+}
+
+.sena-cal-day-num {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    font-family: inherit;
+    flex-shrink: 0;
+}
+
+.sena-cal-cell.is-sun:not(.is-muted) .sena-cal-day-num {
+    color: #dc2626;
+}
+
+.sena-cal-cell.is-sat:not(.is-muted) .sena-cal-day-num {
+    color: #4f46e5;
+}
+
+.sena-cal-cell.is-today .sena-cal-day-num {
+    background: #2563eb;
+    color: #ffffff !important;
+    font-weight: 700;
+}
+
+.sena-cal-cell-events {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sena-cal-event-chip {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-left: 2.5px solid var(--cat-color, #2563eb);
+    background: var(--cat-bg, #eff6ff);
+    color: var(--cat-text, #1d4ed8);
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    font-family: inherit;
+    transition: filter 0.14s ease;
+}
+
+.sena-cal-event-chip:hover {
+    filter: brightness(0.95);
+}
+
+.sena-cal-more {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #64748b;
+    padding-left: 3px;
+}
+
+.sena-cal-cell-dots {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin-top: 2px;
+}
+
+.sena-cal-cell-dots span {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+}
+
+/* Agenda / Event List Panel */
+.sena-cal-agenda {
+    border-top: 1px solid #f1f5f9;
+    padding: 14px 16px 16px;
+    background: #ffffff;
+    min-width: 0;
+}
+
+.sena-cal.is-fullpage:not(.is-list-view) .sena-cal-agenda {
+    border-top: 0;
+    border-left: 1px solid #f1f5f9;
+    max-height: 580px;
+    overflow-y: auto;
+}
+
+.sena-cal-agenda-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.sena-cal-agenda-title {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.sena-cal-agenda-sub {
+    margin: 2px 0 0;
+    font-size: 0.74rem;
+    color: #64748b;
+}
+
+.sena-cal-agenda-clear {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.73rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-family: inherit;
+    flex-shrink: 0;
+}
+
+.sena-cal-agenda-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sena-cal-agenda-item {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 11px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid #f1f5f9;
+    border-left: 3px solid var(--cat-color, #2563eb);
+    background: #fafbfc;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    font-family: inherit;
+}
+
+.sena-cal-agenda-item:hover {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    border-left-color: var(--cat-color, #2563eb);
+    transform: translateY(-1px);
+}
+
+.sena-cal-agenda-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 5px 4px;
+    line-height: 1.1;
+}
+
+.sena-cal-agenda-date strong {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.sena-cal-agenda-date span {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.sena-cal-agenda-info {
+    min-width: 0;
+}
+
+.sena-cal-agenda-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.sena-cal-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    background: var(--cat-bg, #eff6ff);
+    color: var(--cat-text, #1d4ed8);
+    border: 1px solid var(--cat-border, #bfdbfe);
+}
+
+.sena-cal-range-tag {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.sena-cal-agenda-name {
+    font-size: 0.87rem;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.42;
+    word-break: break-word;
+}
+
+.sena-cal-agenda-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 4px;
+    font-size: 0.73rem;
+    color: #64748b;
+}
+
+.sena-cal-agenda-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sena-cal-agenda-meta svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+}
+
+.sena-cal-empty {
+    text-align: center;
+    padding: 24px 12px;
+    color: #94a3b8;
+    font-size: 0.82rem;
+}
+
+.sena-cal-empty svg {
+    width: 24px;
+    height: 24px;
+    margin-bottom: 6px;
+    opacity: 0.65;
+}
+
+.sena-cal-empty p {
+    margin: 0;
+}
+
+/* Modals (Detail & JSON Import) */
+.sena-cal-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.sena-cal-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+}
+
+.sena-cal-modal-dialog {
+    position: relative;
+    z-index: 1;
+    width: min(460px, 100%);
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24);
+    border: 1px solid #e2e8f0;
+}
+
+.sena-cal-modal-dialog.is-import {
+    width: min(540px, 100%);
+}
+
+.sena-cal-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.sena-cal-modal-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sena-cal-modal-title-group svg {
+    width: 18px;
+    height: 18px;
+    color: #4f46e5;
+}
+
+.sena-cal-modal-title-group h4 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.sena-cal-modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.sena-cal-modal-close svg {
+    width: 16px;
+    height: 16px;
+}
+
+.sena-cal-detail-title {
+    margin: 0 0 12px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.45;
+}
+
+.sena-cal-detail-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px 12px;
+    background: #f8fafc;
+    border-radius: 10px;
+    border: 1px solid #f1f5f9;
+    margin-bottom: 12px;
+}
+
+.sena-cal-meta-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.83rem;
+    color: #334155;
+}
+
+.sena-cal-meta-row svg {
+    width: 15px;
+    height: 15px;
+    color: #64748b;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.sena-cal-detail-desc {
+    margin: 0 0 14px;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: #475569;
+    white-space: pre-line;
+}
+
+.sena-cal-detail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none !important;
+}
+
+.sena-cal-detail-link svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* JSON Import Modal Controls */
+.sena-cal-import-hint {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: #475569;
+}
+
+.sena-cal-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 14px;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sena-cal-dropzone:hover {
+    border-color: #6366f1;
+    background: #f5f3ff;
+}
+
+.sena-cal-dropzone input {
+    display: none;
+}
+
+.sena-cal-dropzone svg {
+    width: 22px;
+    height: 22px;
+    color: #4f46e5;
+}
+
+.sena-cal-dropzone strong {
+    font-size: 0.82rem;
+    color: #1e293b;
+}
+
+.sena-cal-dropzone small {
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.sena-cal-import-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 0.76rem;
+}
+
+.sena-cal-import-field-head label {
+    font-weight: 600;
+    color: #334155;
+}
+
+.sena-cal-import-field-head a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.sena-cal-import-field-head a:hover {
+    text-decoration: underline;
+}
+
+.sena-cal-import-field textarea {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: #0f172a;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+.sena-cal-import-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: #334155;
+}
+
+.sena-cal-import-modes label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.sena-cal-import-status {
+    margin-top: 10px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+.sena-cal-import-status.is-success {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.sena-cal-import-status.is-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+.sena-cal-import-status.is-info {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.sena-cal-import-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.sena-cal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none !important;
+    font-family: inherit;
+    border: 1px solid transparent;
+}
+
+.sena-cal-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.sena-cal-btn.is-primary {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.sena-cal-btn.is-primary:hover {
+    background: #4338ca;
+}
+
+.sena-cal-btn.is-ghost {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #334155;
+}
+
+.sena-cal-btn.is-ghost:hover {
+    background: #f1f5f9;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 959px) {
+    .sena-cal.is-fullpage:not(.is-list-view) .sena-cal-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sena-cal.is-fullpage:not(.is-list-view) .sena-cal-agenda {
+        border-left: 0;
+        border-top: 1px solid #f1f5f9;
+        max-height: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .sena-cal {
+        border-radius: 13px;
+    }
+    .sena-cal-toolbar {
+        padding: 11px 12px;
+        gap: 8px;
+    }
+    .sena-cal-nav {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .sena-cal-month-wrap {
+        flex: 1;
+        min-width: 0;
+    }
+    .sena-cal-month-label {
+        font-size: 0.92rem;
+    }
+    .sena-cal-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .sena-cal-util-btn {
+        padding: 0 8px;
+        font-size: 0.72rem;
+        height: 29px;
+    }
+    .sena-cal-hide-xs {
+        display: none;
+    }
+    .sena-cal-filters {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        padding: 8px 12px;
+        gap: 5px;
+    }
+    .sena-cal-pill {
+        padding: 4px 9px;
+        font-size: 0.72rem;
+    }
+    .sena-cal-weekdays span {
+        padding: 6px 2px;
+        font-size: 0.69rem;
+    }
+    .sena-cal-cell {
+        min-height: 46px;
+        padding: 4px 2px;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 2px;
+    }
+    .sena-cal-day-num {
+        width: 24px;
+        height: 24px;
+        font-size: 0.76rem;
+    }
+    .sena-cal-cell-events {
+        display: none;
+    }
+    .sena-cal-cell-dots {
+        display: flex;
+    }
+    .sena-cal-agenda {
+        padding: 12px;
+    }
+    .sena-cal-agenda-item {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 9px;
+        padding: 9px 10px;
+    }
+    .sena-cal-agenda-name {
+        font-size: 0.83rem;
+    }
+}

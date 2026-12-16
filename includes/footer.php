@@ -490,5 +490,6 @@ try {
 
     <!-- Scripts -->
     <script defer src="<?= e(assetUrl('js/main.js')) ?>"></script>
+    <script defer src="<?= e(assetUrl('js/sena-calendar.js')) ?>"></script>
 </body>
 </html>
