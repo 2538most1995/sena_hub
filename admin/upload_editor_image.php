@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
 
 if (!isLoggedIn()) {
     jsonResponse([
@@ -33,7 +34,8 @@ if (!in_array($extension, $allowedExtensions, true)) {
     ], 422);
 }
 
-$upload = uploadFile($_FILES['file'], 'editor', ['orient_jpeg' => true]);
+$db = getDB();
+$upload = gdriveHandleAdminUpload($db, $_FILES['file'], 'editor', '', 'editor', true, 'news_photo');
 
 if (empty($upload['success'])) {
     jsonResponse([
@@ -41,6 +43,11 @@ if (empty($upload['success'])) {
     ], 422);
 }
 
+$location = ($upload['storage'] ?? '') === 'gdrive'
+    ? (string)$upload['image_url']
+    : BASE_URL . '/' . ltrim((string)$upload['path'], '/');
+
 jsonResponse([
-    'location' => BASE_URL . '/' . ltrim((string)$upload['path'], '/'),
+    'location' => $location,
+    'storage' => (string)($upload['storage'] ?? 'local'),
 ]);

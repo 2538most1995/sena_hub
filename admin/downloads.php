@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/sena_official_docs_library.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
 $adminTitle = 'จัดการเอกสาร/ดาวน์โหลด';
@@ -27,24 +28,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $file_type = strtoupper(trim($_POST['file_type'] ?? 'PDF'));
     $doc_category = trim($_POST['doc_category'] ?? 'ทั่วไป');
+    $newDocCat = trim((string)($_POST['new_doc_category'] ?? ''));
+    if ($newDocCat !== '') {
+        $catRes = gdriveAddCustomDocCategory($db, $newDocCat);
+        if (!empty($catRes['success'])) {
+            $doc_category = (string)$catRes['name'];
+        }
+    }
     $sort_order = intval($_POST['sort_order'] ?? 0);
     $is_active = isset($_POST['is_active']) ? 1 : 0;
     $currentFilePath = trim((string)($_POST['current_file'] ?? ''));
     $file_path = $currentFilePath;
     $file_size = trim($_POST['current_file_size'] ?? '');
     $hasNewUpload = !empty($_FILES['file']['name']);
+    $uploadNotice = '';
+    $uploadedToDrive = false;
     
     if ($hasNewUpload) {
-        $upload = uploadFile($_FILES['file'], 'documents');
-        if ($upload['success']) {
-            $file_path = $upload['path'];
-            $file_size = !empty($upload['size']) ? formatBytes($upload['size']) : $file_size;
-            $file_url = '';
-            if ($currentFilePath !== '' && $currentFilePath !== $file_path) {
-                deleteStoredUploadFile($currentFilePath);
+        $upload = gdriveHandleAdminUpload($db, $_FILES['file'], 'downloads', $doc_category, 'documents', false, $title);
+        if (!empty($upload['success'])) {
+            if (($upload['storage'] ?? '') === 'gdrive') {
+                $file_url = (string)$upload['view_url'];
+                $file_size = (string)($upload['size_text'] ?? '');
+                $file_path = '';
+                $uploadedToDrive = true;
+                if ($currentFilePath !== '') {
+                    deleteStoredUploadFile($currentFilePath);
+                }
+            } else {
+                $file_path = (string)$upload['path'];
+                $file_size = !empty($upload['size_text']) ? (string)$upload['size_text'] : (!empty($upload['size']) ? formatBytes((int)$upload['size']) : $file_size);
+                $file_url = '';
+                if ($currentFilePath !== '' && $currentFilePath !== $file_path) {
+                    deleteStoredUploadFile($currentFilePath);
+                }
             }
+            $extMap = ['PDF' => 'PDF', 'DOC' => 'DOC', 'DOCX' => 'DOC', 'XLS' => 'XLS', 'XLSX' => 'XLS', 'PPT' => 'PPT', 'PPTX' => 'PPT'];
+            $upExt = strtoupper((string)($upload['ext'] ?? ''));
+            if (isset($extMap[$upExt])) {
+                $file_type = $extMap[$upExt];
+            }
+            $uploadNotice = (string)($upload['notice'] ?? '');
         } else {
-            $_SESSION['message'] = $upload['message'];
+            $_SESSION['message'] = (string)($upload['message'] ?? 'อัปโหลดไฟล์ไม่สำเร็จ');
             $_SESSION['message_type'] = 'danger';
             $redirectTarget = ($_POST['form_action'] ?? 'add') === 'edit'
                 ? BASE_URL . '/admin/downloads.php?action=edit&id=' . intval($_POST['id'] ?? 0)
@@ -84,15 +110,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     
+    $driveSuffix = $uploadedToDrive ? ' (จัดเก็บบน Google Drive เรียบร้อย)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($_POST['form_action'] === 'add') {
         $stmt = $db->prepare("INSERT INTO downloads (title, description, file_path, file_url, file_type, file_size, doc_category, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$title, $description, $file_path, $file_url, $file_type, $file_size, $doc_category, $sort_order, $is_active]);
-        $_SESSION['message'] = 'เพิ่มเอกสารเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'เพิ่มเอกสารเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
         $stmt = $db->prepare("UPDATE downloads SET title=?, description=?, file_path=?, file_url=?, file_type=?, file_size=?, doc_category=?, sort_order=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $description, $file_path, $file_url, $file_type, $file_size, $doc_category, $sort_order, $is_active, $_POST['id']]);
-        $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     }
     header('Location: ' . BASE_URL . '/admin/downloads.php');
@@ -165,6 +192,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <a href="<?= BASE_URL ?>/admin/downloads.php" class="btn btn-sm btn-outline">ล้างตัวกรอง</a>
                 <?php endif; ?>
             </form>
+            <a href="<?= BASE_URL ?>/admin/gdrive_storage.php" class="btn btn-outline btn-sm"><i data-lucide="cloud-upload" style="width:15px;height:15px"></i> คลัง Google Drive</a>
             <a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่ม</a>
         </div>
     </div>
@@ -173,7 +201,10 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <thead><tr><th style="width:88px">ลาก</th><th>ชื่อเอกสาร</th><th>หมวดหมู่</th><th>ประเภท</th><th>แหล่งไฟล์</th><th>ลำดับ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
             <tbody<?= ($filterCat === '' && $filterQ === '') ? ' data-sortable-list data-sortable-entity="downloads" data-sortable-mode="flat"' : '' ?>>
                 <?php foreach ($items as $i => $n): ?>
-                <?php $sourceType = getDownloadSourceType($n); ?>
+                <?php
+                    $sourceType = getDownloadSourceType($n);
+                    $isDriveDoc = $sourceType === 'external' && gdriveIsUrl((string)($n['file_url'] ?? ''));
+                ?>
                 <tr data-sortable-id="<?= (int)$n['id'] ?>">
                     <td data-sequence-cell><span class="drag-handle"><i data-lucide="grip-vertical" style="width:16px;height:16px"></i><?= $i+1 ?></span></td>
                     <td>
@@ -185,8 +216,10 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <td><span class="badge badge-secondary"><?= e($n['doc_category'] ?? 'ทั่วไป') ?></span></td>
                     <td><span class="badge badge-info"><?= e($n['file_type']) ?></span></td>
                     <td>
-                        <?php if ($sourceType === 'local'): ?>
-                            <span class="badge badge-success">ไฟล์อัปโหลด</span>
+                        <?php if ($isDriveDoc): ?>
+                            <span class="badge badge-gdrive">☁️ Google Drive</span>
+                        <?php elseif ($sourceType === 'local'): ?>
+                            <span class="badge badge-warning">เซิร์ฟเวอร์</span>
                         <?php elseif ($sourceType === 'external'): ?>
                             <span class="badge badge-info">ลิงก์ภายนอก</span>
                         <?php else: ?>
@@ -212,41 +245,55 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <div class="card">
     <div class="card-header"><h2><?= $action === 'edit' ? 'แก้ไข' : 'เพิ่ม' ?>เอกสาร</h2><a href="<?= BASE_URL ?>/admin/downloads.php" class="btn btn-sm btn-outline"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> กลับ</a></div>
     <div class="card-body">
+        <?php
+            $curCat = (string)($item['doc_category'] ?? 'คู่มือ/แนวทาง สกร.');
+            $catFolderJsMap = [];
+            foreach (getDocCategories() as $cLabel) {
+                $resolvedF = gdriveResolveTargetFolder($db, 'downloads', $cLabel);
+                $catFolderJsMap[$cLabel] = ['name' => $resolvedF['name'] ?? $cLabel, 'url' => $resolvedF['url'] ?? gdriveDefaultFolders()['root']['url']];
+            }
+            renderAdminDriveStatusBanner($db, 'downloads', $catFolderJsMap[$curCat]['name'] ?? 'sena_hub');
+        ?>
+        <script>window.GDRIVE_CAT_FOLDER_MAP = <?= json_encode($catFolderJsMap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
         <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>
             <input type="hidden" name="current_file" value="<?= e($item['file_path'] ?? '') ?>">
             <input type="hidden" name="current_file_size" value="<?= e($item['file_size'] ?? '') ?>">
             
-            <div class="form-group"><label>ชื่อเอกสาร *</label><input type="text" name="title" class="form-control" value="<?= e($item['title'] ?? '') ?>" required></div>
-            <div class="form-group"><label>คำอธิบาย</label><input type="text" name="description" class="form-control" value="<?= e($item['description'] ?? '') ?>"></div>
-            <div class="form-row">
-                <div class="form-group"><label>อัพโหลดไฟล์</label><input type="file" name="file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"></div>
-                <div class="form-group"><label>หรือ ลิงก์ URL ภายนอก</label><input type="text" name="file_url" class="form-control" value="<?= e($item['file_url'] ?? '') ?>" placeholder="https://drive.google.com/..."></div>
-            </div>
-            <?php if (!empty($item)): ?>
-            <div class="form-group">
-                <?php $currentSourceType = getDownloadSourceType($item); ?>
-                <?php if ($currentSourceType === 'local'): ?>
-                    <small style="color:#16a34a;">ไฟล์ปัจจุบันพร้อมดาวน์โหลดแล้ว</small>
-                <?php elseif ($currentSourceType === 'external'): ?>
-                    <small style="color:#2563eb;">รายการนี้ใช้ลิงก์ภายนอกอยู่</small>
-                <?php else: ?>
-                    <small style="color:#dc2626;">รายการนี้ยังไม่มีไฟล์หรือลิงก์ที่ใช้งานได้</small>
-                <?php endif; ?>
-            </div>
-            <?php endif; ?>
+            <div class="form-group"><label>ชื่อเอกสาร *</label><input type="text" name="title" class="form-control" value="<?= e($item['title'] ?? '') ?>" placeholder="เช่น คู่มือการดำเนินงาน สกร. พ.ศ. 2569" required></div>
+            <div class="form-group"><label>คำอธิบาย</label><input type="text" name="description" class="form-control" value="<?= e($item['description'] ?? '') ?>" placeholder="รายละเอียดสั้น ๆ เพื่อช่วยให้ค้นหาง่ายขึ้น"></div>
             <div class="form-row">
                 <div class="form-group">
-                    <label>หมวดหมู่เอกสาร</label>
-                    <select name="doc_category" class="form-control">
-                        <?php foreach (getDocCategories() as $cat): ?>
-                            <option value="<?= e($cat) ?>" <?= ($item['doc_category'] ?? 'ทั่วไป') === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <label>หมวดหมู่เอกสาร (แยกโฟลเดอร์บน Google Drive อัตโนมัติ)</label>
+                    <div class="gd-cat-row">
+                        <select name="doc_category" class="form-control" data-gdrive-cat-select>
+                            <?php foreach (getDocCategories() as $cat): ?>
+                                <option value="<?= e($cat) ?>" <?= $curCat === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline" data-toggle-new-cat="#newDocCatBox" title="เพิ่มหมวดหมู่เอกสารใหม่">
+                            <i data-lucide="folder-plus" style="width:15px;height:15px"></i> เพิ่มหมวดใหม่
+                        </button>
+                    </div>
+                    <div id="newDocCatBox" class="gd-new-cat-box" hidden>
+                        <input type="text" name="new_doc_category" class="form-control" style="flex:1 1 200px;" placeholder="พิมพ์ชื่อหมวดหมู่ใหม่ เช่น งานประกันคุณภาพ SAR" maxlength="80">
+                        <small style="color:#6d28d9;width:100%;">เมื่อกดบันทึก ระบบจะสร้างหมวดหมู่และโฟลเดอร์ใหม่ใน Google Drive ให้ทันที</small>
+                    </div>
                 </div>
                 <div class="form-group"><label>ประเภทไฟล์</label><select name="file_type" class="form-control"><option <?= ($item['file_type'] ?? '') === 'PDF' ? 'selected' : '' ?>>PDF</option><option <?= ($item['file_type'] ?? '') === 'DOC' ? 'selected' : '' ?>>DOC</option><option <?= ($item['file_type'] ?? '') === 'XLS' ? 'selected' : '' ?>>XLS</option><option <?= ($item['file_type'] ?? '') === 'PPT' ? 'selected' : '' ?>>PPT</option><option <?= ($item['file_type'] ?? '') === 'WEB' ? 'selected' : '' ?>>WEB</option></select></div>
             </div>
+            <div class="form-group">
+                <label>อัปโหลดไฟล์เอกสาร (ส่งตรงขึ้น Google Drive ตามหมวดหมู่ด้านบน)</label>
+                <?php renderAdminDriveDropzone([
+                    'name' => 'file',
+                    'accept' => '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip',
+                    'title' => 'ลากไฟล์เอกสารมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์',
+                    'hint' => 'รองรับ PDF, Word, Excel, PowerPoint สูงสุด 25 MB · ประหยัดพื้นที่เซิร์ฟเวอร์',
+                    'current_url' => !empty($item['file_url']) ? $item['file_url'] : ($item['file_path'] ?? ''),
+                ]); ?>
+            </div>
+            <div class="form-group"><label>หรือ วางลิงก์ Google Drive / URL เอกสารโดยตรง</label><input type="text" name="file_url" class="form-control" value="<?= e($item['file_url'] ?? '') ?>" placeholder="https://drive.google.com/file/d/.../view"></div>
             <div class="form-row">
                 <div class="form-group"><label>ลำดับ</label><input type="number" name="sort_order" class="form-control" value="<?= e($item['sort_order'] ?? 0) ?>"></div>
             </div>

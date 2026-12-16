@@ -78,10 +78,19 @@ include __DIR__ . '/includes/header.php';
                 <a href="<?= BASE_URL ?>/procurement.php">ล้างตัวกรอง</a>
             <?php endif; ?>
         </form>
-        <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
-            <span>ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP)</span>
-            <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
-        </a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <?php $procDriveUrl = function_exists('gdriveDefaultFolders') ? (gdriveDefaultFolders()['modules']['procurement']['url'] ?? '') : ''; ?>
+            <?php if ($procDriveUrl !== ''): ?>
+            <a href="<?= e($procDriveUrl) ?>" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
+                <span>โฟลเดอร์ Google Drive จัดซื้อจัดจ้าง</span>
+                <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
+            </a>
+            <?php endif; ?>
+            <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
+                <span>ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP)</span>
+                <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
+            </a>
+        </div>
     </div>
 
     <?php if (!empty($rows)): ?>
@@ -90,6 +99,7 @@ include __DIR__ . '/includes/header.php';
                 $tKey = isset($types[$row['notice_type']]) ? $row['notice_type'] : 'invitation';
                 $tInfo = $types[$tKey];
                 $isPdf = $row['url'] !== '' && str_ends_with(strtolower(parse_url($row['url'], PHP_URL_PATH) ?? ''), '.pdf');
+                $previewHref = $isPdf ? $row['url'] : ($row['url'] !== '' && function_exists('senaDocumentEmbedPreviewUrl') ? senaDocumentEmbedPreviewUrl($row['url']) : '');
             ?>
             <article class="proc-item">
                 <div class="proc-item-main">
@@ -118,26 +128,25 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <?php if ($row['url'] !== ''): ?>
                 <div class="proc-item-action">
-                    <?php if ($isPdf): ?>
+                    <?php if ($previewHref !== ''): ?>
                         <button
                             type="button"
                             class="proc-doc-btn"
                             data-media-preview
                             data-media-title="<?= e($row['title']) ?>"
-                            data-media-embed="<?= e($row['url']) ?>"
+                            data-media-embed="<?= e($previewHref) ?>"
                             data-media-open="<?= e($row['url']) ?>"
                             data-media-mode="doc"
                             data-media-label="ประกาศจัดซื้อจัดจ้าง (PDF)"
                         >
-                            <i data-lucide="file-text" style="width:14px;height:14px" aria-hidden="true"></i>
-                            <span>ดูประกาศ PDF</span>
+                            <i data-lucide="eye" style="width:14px;height:14px" aria-hidden="true"></i>
+                            <span>เปิดอ่าน</span>
                         </button>
-                    <?php else: ?>
-                        <a href="<?= e($row['url']) ?>" class="proc-doc-btn"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
-                            <i data-lucide="<?= $row['external'] ? 'external-link' : 'arrow-right' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
-                            <span>ดูรายละเอียด</span>
-                        </a>
                     <?php endif; ?>
+                    <a href="<?= e($row['url']) ?>" class="proc-doc-btn<?= $previewHref !== '' ? ' is-secondary' : '' ?>"<?= $row['external'] || $isPdf ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
+                        <i data-lucide="<?= $row['external'] ? 'external-link' : 'arrow-right' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
+                        <span><?= $row['external'] ? 'เปิดเอกสาร' : 'ดูรายละเอียด' ?></span>
+                    </a>
                 </div>
                 <?php endif; ?>
             </article>

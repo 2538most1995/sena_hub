@@ -505,7 +505,8 @@ function publishedNewsLinkAttributes(array $item): string {
 
 function publishedNewsImageUrl(array $item): string {
     if (!empty($item['cover_image'])) {
-        return buildAppUrl($item['cover_image']);
+        $cover = trim((string)$item['cover_image']);
+        return preg_match('#^https?://#i', $cover) === 1 ? $cover : buildAppUrl($cover);
     }
     $fbId = (string)($item['facebook_id'] ?? $item['post_id'] ?? '');
     if ($fbId !== '') {
@@ -523,7 +524,13 @@ function publishedNewsImageUrl(array $item): string {
         }
     }
     $image = trim((string)($item['image'] ?? ''));
-    return $image === '' || !empty($item['external_url']) ? $image : BASE_URL . '/' . ltrim($image, '/');
+    if ($image === '') {
+        return '';
+    }
+    if (!empty($item['external_url']) || preg_match('#^https?://#i', $image) === 1) {
+        return $image;
+    }
+    return BASE_URL . '/' . ltrim($image, '/');
 }
 
 function publishedNewsUsesFacebookImage(array $item): bool {
@@ -3851,21 +3858,26 @@ function getPublicDownloadGroups(): array {
  * Get doc categories
  */
 function getDocCategories() {
-    return [
-        'คู่มือ/แนวทาง สกร.',
-        'นโยบาย/แผนการศึกษา',
-        'พ.ร.บ./กฎหมายการศึกษา',
-        'ข้าราชการครู/วPA',
-        'พนักงานราชการ/สิทธิประโยชน์',
-        'คำสั่ง',
-        'หนังสือราชการ',
-        'เรื่องน่ารู้พระราชประวัติ ร.9',
-        'คู่มือ/แนวทาง',
-        'กฎหมาย',
-        'หลักสูตร',
-        'เอกสารวิชาการ',
-        'ทั่วไป'
-    ];
+    require_once __DIR__ . '/gdrive_storage.php';
+    try {
+        return gdriveAllDocCategories(getDB());
+    } catch (Throwable $e) {
+        return [
+            'คู่มือ/แนวทาง สกร.',
+            'นโยบาย/แผนการศึกษา',
+            'พ.ร.บ./กฎหมายการศึกษา',
+            'ข้าราชการครู/วPA',
+            'พนักงานราชการ/สิทธิประโยชน์',
+            'คำสั่ง',
+            'หนังสือราชการ',
+            'เรื่องน่ารู้พระราชประวัติ ร.9',
+            'คู่มือ/แนวทาง',
+            'กฎหมาย',
+            'หลักสูตร',
+            'เอกสารวิชาการ',
+            'ทั่วไป'
+        ];
+    }
 }
 
 /**

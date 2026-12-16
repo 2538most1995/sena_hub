@@ -3,6 +3,7 @@
  * Admin - จัดการจดหมายข่าว
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
 $adminTitle = 'จัดการจดหมายข่าว';
@@ -23,15 +24,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $currentImage = trim((string)($_POST['current_image'] ?? ''));
     $image = $currentImage;
     
+    $uploadedToDrive = false;
+    $uploadNotice = '';
     if (!empty($_FILES['image']['name'])) {
-        $upload = uploadFile($_FILES['image'], 'newsletters');
-        if ($upload['success']) {
-            $image = $upload['path'];
-            if ($currentImage !== '' && $currentImage !== $image) {
-                deleteStoredUploadFile($currentImage);
+        $upload = gdriveHandleAdminUpload($db, $_FILES['image'], 'newsletters', '', 'newsletters', true, (string)$title);
+        if (!empty($upload['success'])) {
+            if (($upload['storage'] ?? '') === 'gdrive') {
+                $image = (string)$upload['image_url'];
+                $uploadedToDrive = true;
+                if ($currentImage !== '' && !gdriveIsUrl($currentImage)) {
+                    deleteStoredUploadFile($currentImage);
+                }
+            } else {
+                $image = (string)$upload['path'];
+                if ($currentImage !== '' && $currentImage !== $image && !gdriveIsUrl($currentImage)) {
+                    deleteStoredUploadFile($currentImage);
+                }
             }
+            $uploadNotice = (string)($upload['notice'] ?? '');
         } else {
-            $_SESSION['message'] = $upload['message'];
+            $_SESSION['message'] = (string)($upload['message'] ?? 'อัปโหลดรูปไม่สำเร็จ');
             $_SESSION['message_type'] = 'danger';
             $redirectTarget = ($_POST['form_action'] ?? 'add') === 'edit'
                 ? BASE_URL . '/admin/newsletter.php?action=edit&id=' . intval($_POST['id'] ?? 0)
@@ -41,15 +53,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
+    $driveSuffix = $uploadedToDrive ? ' (เก็บรูปบน Google Drive แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($_POST['form_action'] === 'add') {
         $stmt = $db->prepare("INSERT INTO newsletters (title, content, excerpt, image, category_id, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$title, $content, $excerpt, $image, $category_id, $is_active, $_SESSION['admin_id']]);
-        $_SESSION['message'] = 'เพิ่มจดหมายข่าวเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'เพิ่มจดหมายข่าวเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
         $stmt = $db->prepare("UPDATE newsletters SET title=?, content=?, excerpt=?, image=?, category_id=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $content, $excerpt, $image, $category_id, $is_active, $_POST['id']]);
-        $_SESSION['message'] = 'แก้ไขจดหมายข่าวเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'แก้ไขจดหมายข่าวเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     }
     header('Location: ' . BASE_URL . '/admin/newsletter.php');
@@ -113,7 +126,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <?php foreach ($items as $i => $n): ?>
                 <tr>
                     <td><?= $i + 1 ?></td>
-                    <td><?php if ($n['image']): ?><img src="<?= BASE_URL ?>/<?= e($n['image']) ?>" class="thumb"><?php else: ?><div class="thumb" style="background:#f1f5f9;display:flex;align-items:center;justify-content:center;"><i data-lucide="image" style="width:16px;height:16px;color:#ccc"></i></div><?php endif; ?></td>
+                    <td><?php if ($n['image']): ?><img src="<?= e(normalizeRichContentUrl($n['image'])) ?>" class="thumb"><?php else: ?><div class="thumb" style="background:#f1f5f9;display:flex;align-items:center;justify-content:center;"><i data-lucide="image" style="width:16px;height:16px;color:#ccc"></i></div><?php endif; ?></td>
                     <td style="max-width:300px;"><?= e(truncateText($n['title'], 60)) ?></td>
                     <td><span class="badge badge-info"><?= e($n['category_name'] ?? '-') ?></span></td>
                     <td>
@@ -141,6 +154,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <a href="<?= BASE_URL ?>/admin/newsletter.php" class="btn btn-sm btn-outline"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> กลับ</a>
     </div>
     <div class="card-body">
+        <?php renderAdminDriveStatusBanner($db, 'newsletters'); ?>
         <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>

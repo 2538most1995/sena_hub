@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
 $adminTitle = 'จัดการรายงานผลประจำเดือน';
@@ -80,15 +81,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $coverImage = '';
     }
 
+    $uploadedToDrive = false;
+    $uploadNotice = '';
     if (!empty($_FILES['pdf_file']['name'])) {
-        $upload = uploadFile($_FILES['pdf_file'], 'documents');
-        if ($upload['success']) {
-            if ($filePath !== '' && $filePath !== $upload['path']) {
-                deleteStoredUploadFile($filePath);
+        $upload = gdriveHandleAdminUpload($db, $_FILES['pdf_file'], 'monthly_reports', '', 'documents', false, $title);
+        if (!empty($upload['success'])) {
+            if (($upload['storage'] ?? '') === 'gdrive') {
+                $mediaUrl = (string)$upload['view_url'];
+                if ($filePath !== '') {
+                    deleteStoredUploadFile($filePath);
+                    $filePath = '';
+                }
+                $uploadedToDrive = true;
+            } else {
+                if ($filePath !== '' && $filePath !== $upload['path']) {
+                    deleteStoredUploadFile($filePath);
+                }
+                $filePath = (string)$upload['path'];
             }
-            $filePath = $upload['path'];
+            $uploadNotice = (string)($upload['notice'] ?? '');
         } else {
-            $_SESSION['message'] = 'อัปโหลดไฟล์เอกสารไม่สำเร็จ: ' . $upload['message'];
+            $_SESSION['message'] = 'อัปโหลดไฟล์เอกสารไม่สำเร็จ: ' . ($upload['message'] ?? '');
             $_SESSION['message_type'] = 'danger';
             $target = $formAction === 'edit' ? '?action=edit&id=' . (int)($_POST['id'] ?? 0) : '?action=add';
             header('Location: ' . BASE_URL . '/admin/monthly_reports.php' . $target);
@@ -97,14 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!empty($_FILES['cover_file']['name'])) {
-        $upload = uploadFile($_FILES['cover_file'], 'news');
-        if ($upload['success']) {
-            if ($coverImage !== '' && $coverImage !== $upload['path']) {
-                deleteStoredUploadFile($coverImage);
+        $upload = gdriveHandleAdminUpload($db, $_FILES['cover_file'], 'monthly_reports', '', 'news', true, 'cover_' . $title);
+        if (!empty($upload['success'])) {
+            if (($upload['storage'] ?? '') === 'gdrive') {
+                if ($coverImage !== '' && !gdriveIsUrl($coverImage)) {
+                    deleteStoredUploadFile($coverImage);
+                }
+                $coverImage = (string)$upload['image_url'];
+                $uploadedToDrive = true;
+            } else {
+                if ($coverImage !== '' && $coverImage !== $upload['path'] && !gdriveIsUrl($coverImage)) {
+                    deleteStoredUploadFile($coverImage);
+                }
+                $coverImage = (string)$upload['path'];
             }
-            $coverImage = $upload['path'];
+            if ($uploadNotice === '') $uploadNotice = (string)($upload['notice'] ?? '');
         } else {
-            $_SESSION['message'] = 'อัปโหลดภาพปกไม่สำเร็จ: ' . $upload['message'];
+            $_SESSION['message'] = 'อัปโหลดภาพปกไม่สำเร็จ: ' . ($upload['message'] ?? '');
             $_SESSION['message_type'] = 'danger';
             $target = $formAction === 'edit' ? '?action=edit&id=' . (int)($_POST['id'] ?? 0) : '?action=add';
             header('Location: ' . BASE_URL . '/admin/monthly_reports.php' . $target);
@@ -120,15 +142,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    $driveSuffix = $uploadedToDrive ? ' (เก็บไฟล์ใน Google Drive โฟลเดอร์ 08_รายงานผลประจำเดือน แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($formAction === 'edit') {
         $editId = (int)($_POST['id'] ?? 0);
         $stmt = $db->prepare('UPDATE monthly_reports SET title=?, summary=?, report_month=?, media_type=?, media_url=?, file_path=?, cover_image=?, sort_order=?, is_active=? WHERE id=?');
         $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $filePath, $coverImage, $sortOrder, $isActive, $editId]);
-        $_SESSION['message'] = 'แก้ไขรายงานผลประจำเดือนเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'แก้ไขรายงานผลประจำเดือนเรียบร้อยแล้ว' . $driveSuffix;
     } else {
         $stmt = $db->prepare('INSERT INTO monthly_reports (title, summary, report_month, media_type, media_url, file_path, cover_image, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $filePath, $coverImage, $sortOrder, $isActive]);
-        $_SESSION['message'] = 'เพิ่มรายงานผลประจำเดือนเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'เพิ่มรายงานผลประจำเดือนเรียบร้อยแล้ว' . $driveSuffix;
     }
     $_SESSION['message_type'] = 'success';
     header('Location: ' . BASE_URL . '/admin/monthly_reports.php');
@@ -161,6 +184,8 @@ include __DIR__ . '/includes/admin_sidebar.php';
     <div class="card-header">
         <h2>รายงานผลประจำเดือนทั้งหมด (<?= count($items) ?>)</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="<?= e(gdriveDefaultFolders()['modules']['monthly_reports']['url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"><i data-lucide="folder-open" style="width:15px;height:15px"></i> โฟลเดอร์ Drive</a>
+            <a href="<?= BASE_URL ?>/admin/gdrive_storage.php" class="btn btn-outline btn-sm"><i data-lucide="cloud-upload" style="width:15px;height:15px"></i> ตั้งค่า Drive</a>
             <a href="<?= BASE_URL ?>/monthly_reports.php" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"><i data-lucide="external-link" style="width:15px;height:15px"></i> ดูหน้าเว็บ</a>
             <a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่มรายงานใหม่</a>
         </div>
@@ -188,8 +213,10 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <td><?= e((string)$row['report_month'] ?: '-') ?></td>
                     <td><span class="badge badge-info"><?= e($tMeta['label']) ?></span></td>
                     <td>
-                        <?php if (!empty($row['file_path'])): ?>
-                            <span class="badge badge-success">ไฟล์อัปโหลด</span>
+                        <?php if (!empty($row['media_url']) && gdriveIsUrl((string)$row['media_url'])): ?>
+                            <span class="badge badge-gdrive">☁️ Google Drive</span>
+                        <?php elseif (!empty($row['file_path'])): ?>
+                            <span class="badge badge-warning">เซิร์ฟเวอร์</span>
                         <?php elseif (!empty($row['media_url'])): ?>
                             <span class="badge badge-secondary">ลิงก์/ฝังสื่อ</span>
                         <?php else: ?>
@@ -233,6 +260,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <a href="<?= BASE_URL ?>/admin/monthly_reports.php" class="btn btn-sm btn-outline"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> กลับ</a>
     </div>
     <div class="card-body">
+        <?php renderAdminDriveStatusBanner($db, 'monthly_reports'); ?>
         <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
@@ -265,29 +293,39 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <textarea name="summary" class="form-control" rows="3" maxlength="500" placeholder="สรุปสาระสำคัญของรายงาน 1-2 บรรทัด"><?= e($item['summary'] ?? '') ?></textarea>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label>ลิงก์วิดีโอ / E-Book / Google Drive / URL</label>
-                    <input type="url" name="media_url" class="form-control" value="<?= e($item['media_url'] ?? '') ?>" placeholder="https://youtu.be/... หรือ https://online.fliphtml5.com/... หรือลิงก์ Google Drive">
-                    <small style="color:#64748b;">รองรับ YouTube (ดึงปกอัตโนมัติ), Google Drive PDF, FlipHTML5 / AnyFlip / Canva E-Book และลิงก์เว็บไซต์ทั่วไป</small>
-                </div>
-                <div class="form-group">
-                    <label>หรือ อัปโหลดไฟล์ PDF โดยตรง</label>
-                    <input type="file" name="pdf_file" class="form-control" accept=".pdf">
-                    <?php if (!empty($item['file_path'])): ?>
-                        <small style="color:#16a34a;">มีไฟล์แนบแล้ว: <?= e(basename((string)$item['file_path'])) ?></small>
-                        <label style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:.82rem;"><input type="checkbox" name="remove_file" value="1"> ลบไฟล์แนบ</label>
-                    <?php endif; ?>
-                </div>
+            <div class="form-group">
+                <label>อัปโหลดไฟล์ PDF รายงานผล (ส่งเก็บใน Google Drive โฟลเดอร์ 08_รายงานผลประจำเดือน)</label>
+                <?php renderAdminDriveDropzone([
+                    'name' => 'pdf_file',
+                    'accept' => '.pdf',
+                    'title' => 'ลากไฟล์ PDF รายงานผลมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์',
+                    'hint' => 'รองรับ PDF สูงสุด 25 MB · ประหยัดพื้นที่เซิร์ฟเวอร์และพรีวิวในเว็บได้ทันที',
+                    'current_url' => !empty($item['media_url']) && gdriveIsUrl((string)$item['media_url']) ? $item['media_url'] : ($item['file_path'] ?? ''),
+                ]); ?>
+                <?php if (!empty($item['file_path'])): ?>
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.82rem;"><input type="checkbox" name="remove_file" value="1"> ลบไฟล์แนบเดิม</label>
+                <?php endif; ?>
+            </div>
+
+            <div class="form-group">
+                <label>หรือ วางลิงก์วิดีโอ / E-Book / Google Drive / URL</label>
+                <input type="url" name="media_url" class="form-control" value="<?= e($item['media_url'] ?? '') ?>" placeholder="https://youtu.be/... หรือ https://online.fliphtml5.com/... หรือลิงก์ Google Drive">
+                <small style="color:#64748b;">รองรับ YouTube (ดึงปกอัตโนมัติ), Google Drive PDF, FlipHTML5 / AnyFlip / Canva E-Book และลิงก์เว็บไซต์ทั่วไป</small>
             </div>
 
             <div class="form-row">
                 <div class="form-group">
-                    <label>ภาพหน้าปกการ์ด (ไม่บังคับ — วิดีโอ YouTube ดึงปกให้อัตโนมัติ)</label>
-                    <input type="file" name="cover_file" class="form-control" accept="image/jpeg,image/png,image/webp">
+                    <label>ภาพหน้าปกการ์ด (ส่งเก็บใน Google Drive · วิดีโอ YouTube ดึงปกอัตโนมัติ)</label>
+                    <?php renderAdminDriveDropzone([
+                        'name' => 'cover_file',
+                        'accept' => 'image/jpeg,image/png,image/webp',
+                        'title' => 'ลากภาพหน้าปกการ์ดมาวางที่นี่ หรือคลิกเลือกรูป',
+                        'hint' => 'รองรับ JPG, PNG, WebP (ย่อขนาดอัตโนมัติก่อนส่งเข้า Drive)',
+                        'is_image' => true,
+                        'current_url' => $item['cover_image'] ?? '',
+                    ]); ?>
                     <?php if (!empty($item['cover_image'])): ?>
-                        <small style="color:#16a34a;">มีภาพปกแล้ว</small>
-                        <label style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:.82rem;"><input type="checkbox" name="remove_cover" value="1"> ลบภาพปก</label>
+                        <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.82rem;"><input type="checkbox" name="remove_cover" value="1"> ลบภาพปก</label>
                     <?php endif; ?>
                 </div>
                 <div class="form-group">

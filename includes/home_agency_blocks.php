@@ -17,6 +17,13 @@ function monthlyReportMediaTypes(): array {
 }
 
 function procurementNoticeTypes(): array {
+    require_once __DIR__ . '/gdrive_storage.php';
+    try {
+        if (function_exists('getDB')) {
+            return gdriveGetAllProcurementTypes(getDB());
+        }
+    } catch (Throwable $e) {
+    }
     return [
         'invitation' => ['label' => 'ประกาศเชิญชวน', 'tone' => 'blue'],
         'winner'     => ['label' => 'ผู้ชนะการเสนอราคา', 'tone' => 'emerald'],
@@ -457,6 +464,16 @@ function classifyDownloadBucket(array $dl): array {
         return $exactMap[$cat];
     }
 
+    // 1b. Dynamic custom document categories added by admin
+    $genericCats = ['', 'ทั่วไป', 'เอกสารวิชาการ', 'แบบฟอร์ม'];
+    if ($cat !== '' && !in_array($cat, $genericCats, true)) {
+        return [
+            'bucket' => 'custom_' . substr(md5($cat), 0, 8),
+            'label' => $cat,
+            'tone' => 'teal',
+        ];
+    }
+
     // 2. Fallback classification by title for legacy/general records
     if (preg_match('/พระราชประวัติ|ในหลวงรัชกาลที่\s*9|พ่อหลวง|เพลงพระราชนิพนธ์/u', $title)) {
         return ['bucket' => 'royal', 'label' => 'พระราชประวัติ ร.9', 'tone' => 'rose'];
@@ -498,6 +515,8 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             $external = true;
         }
         $tKey = isset($types[$n['notice_type']]) ? (string)$n['notice_type'] : 'invitation';
+        $isDirectPdf = $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf');
+        $procPreviewUrl = $isDirectPdf ? $url : ($url !== '' ? senaDocumentEmbedPreviewUrl($url) : '');
         $procRows[] = [
             'bucket' => 'procurement',
             'badge_label' => $types[$tKey]['label'],
@@ -510,9 +529,9 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             'published_date' => (string)$n['published_date'],
             'file_meta' => '',
             'url' => $url,
-            'preview_url' => $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf') ? $url : '',
+            'preview_url' => $procPreviewUrl,
             'external' => $external,
-            'is_pdf' => $url !== '' && str_ends_with(strtolower(parse_url($url, PHP_URL_PATH) ?? ''), '.pdf'),
+            'is_pdf' => $isDirectPdf || $procPreviewUrl !== '',
         ];
     }
 
@@ -585,10 +604,14 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
         'order' => 0,
         'royal' => 0,
     ];
+    $customTabLabels = [];
     foreach ($docRows as $r) {
-        if (isset($counts[$r['bucket']])) {
-            $counts[$r['bucket']]++;
+        $bk = (string)$r['bucket'];
+        if (!isset($counts[$bk])) {
+            $counts[$bk] = 0;
+            $customTabLabels[$bk] = (string)$r['badge_label'];
         }
+        $counts[$bk]++;
     }
 
     $tabs = [
@@ -602,6 +625,9 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
         'order' => ['label' => 'คำสั่ง / หนังสือราชการ', 'icon' => 'mail-open'],
         'royal' => ['label' => 'พระราชประวัติ ร.9', 'icon' => 'crown'],
     ];
+    foreach ($customTabLabels as $bk => $lbl) {
+        $tabs[$bk] = ['label' => $lbl, 'icon' => 'folder'];
+    }
 
     $defaultTab = $counts['all'] > 0 ? 'all' : 'procurement';
     $initialVisibleLimit = 8;

@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initAutoEditorFontSizeControls();
     initFontSizeControls();
     initTelegramTest();
+    initGoogleDriveAdminTools();
 });
 
 function getAdminCsrfToken() {
@@ -2427,5 +2428,140 @@ function initTinyMCE() {
             promotion: false, // Hide upgrade promo
             branding: false // Hide tiny branding
         });
+    }
+}
+
+// ─── Google Drive Cloud Storage Dropzone, Clipboard & Dynamic Category UX ───
+function initGoogleDriveAdminTools() {
+    const formatFileSize = (bytes) => {
+        if (!bytes || bytes <= 0) return '0 B';
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    };
+
+    // 1. Copy-to-clipboard buttons (Apps Script code & API Secret)
+    document.querySelectorAll('[data-copy-target], [data-copy-text]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            let text = btn.dataset.copyText || '';
+            if (!text && btn.dataset.copyTarget) {
+                const target = document.querySelector(btn.dataset.copyTarget);
+                text = target ? (target.value || target.textContent || '') : '';
+            }
+            if (!text) return;
+            const origHtml = btn.innerHTML;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    ta.remove();
+                }
+                btn.innerHTML = '✓ คัดลอกแล้ว';
+                setTimeout(() => { btn.innerHTML = origHtml; }, 1800);
+            } catch (e) {
+                btn.innerHTML = 'คัดลอกไม่สำเร็จ';
+                setTimeout(() => { btn.innerHTML = origHtml; }, 1800);
+            }
+        });
+    });
+
+    // 2. Drag-and-drop file dropzone + instant preview
+    document.querySelectorAll('[data-gdrive-dropzone]').forEach((zone) => {
+        const input = zone.querySelector('[data-gdrive-file-input]');
+        const preview = zone.querySelector('[data-gdrive-file-preview]');
+        const previewImg = zone.querySelector('[data-gdrive-preview-img]');
+        const nameEl = zone.querySelector('[data-gdrive-selected-name]');
+        const sizeEl = zone.querySelector('[data-gdrive-selected-size]');
+        const clearBtn = zone.querySelector('[data-gdrive-clear-file]');
+        const isImage = zone.dataset.isImage === '1';
+        if (!input) return;
+
+        const updatePreview = () => {
+            const file = input.files && input.files[0];
+            if (!file) {
+                if (preview) preview.hidden = true;
+                if (previewImg) { previewImg.hidden = true; previewImg.src = ''; }
+                return;
+            }
+            if (nameEl) nameEl.textContent = file.name;
+            if (sizeEl) sizeEl.textContent = formatFileSize(file.size) + ' · พร้อมอัปโหลดเมื่อกดบันทึก';
+            if (preview) preview.hidden = false;
+            if (previewImg && isImage && file.type && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    previewImg.src = String(ev.target?.result || '');
+                    previewImg.hidden = false;
+                };
+                reader.readAsDataURL(file);
+            } else if (previewImg) {
+                previewImg.hidden = true;
+            }
+        };
+
+        input.addEventListener('change', updatePreview);
+
+        ['dragenter', 'dragover'].forEach((evName) => {
+            zone.addEventListener(evName, (ev) => {
+                ev.preventDefault();
+                zone.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach((evName) => {
+            zone.addEventListener(evName, (ev) => {
+                ev.preventDefault();
+                zone.classList.remove('is-dragover');
+            });
+        });
+        zone.addEventListener('drop', (ev) => {
+            const files = ev.dataTransfer && ev.dataTransfer.files;
+            if (files && files.length > 0) {
+                const dt = new DataTransfer();
+                dt.items.add(files[0]);
+                input.files = dt.files;
+                updatePreview();
+            }
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                input.value = '';
+                updatePreview();
+            });
+        }
+    });
+
+    // 3. Inline "+ เพิ่มหมวดหมู่ใหม่" toggle on forms
+    document.querySelectorAll('[data-toggle-new-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = document.querySelector(btn.dataset.toggleNewCat || '');
+            if (!target) return;
+            target.hidden = !target.hidden;
+            if (!target.hidden) {
+                const inp = target.querySelector('input[type="text"]');
+                if (inp) inp.focus();
+            }
+        });
+    });
+
+    // 4. Live Drive target folder indicator when switching document category
+    const catSelect = document.querySelector('[data-gdrive-cat-select]');
+    const targetLink = document.querySelector('[data-gdrive-target-link]');
+    if (catSelect && targetLink && window.GDRIVE_CAT_FOLDER_MAP) {
+        const updateTargetFolder = () => {
+            const val = catSelect.value || '';
+            const mapped = window.GDRIVE_CAT_FOLDER_MAP[val];
+            if (mapped) {
+                targetLink.textContent = mapped.name + ' ↗';
+                targetLink.href = mapped.url;
+            } else if (val) {
+                targetLink.textContent = 'sena_hub / ' + val + ' (สร้างโฟลเดอร์อัตโนมัติ) ↗';
+            }
+        };
+        catSelect.addEventListener('change', updateTargetFolder);
+        updateTargetFolder();
     }
 }

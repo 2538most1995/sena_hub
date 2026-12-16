@@ -639,11 +639,44 @@ try {
             if (empty($_FILES['file']['name'])) {
                 throw new RuntimeException('กรุณาเลือกไฟล์รูปภาพ');
             }
+            require_once __DIR__ . '/../includes/gdrive_storage.php';
             $folderId = cmsResolveMediaFolderId($db, (int)($_POST['folder_id'] ?? 0), 'cms');
             $folder = $folderId ? cmsGetMediaFolderById($db, $folderId) : null;
             $uploadDirectory = 'cms';
             if ($folder && !empty($folder['slug']) && $folder['slug'] !== 'cms') {
                 $uploadDirectory .= '/' . cmsNormalizeMediaFolderSlug($folder['slug'], 'cms');
+            }
+
+            if (gdriveIsModuleActive($db, 'news')) {
+                $origSize = (int)($_FILES['file']['size'] ?? 0);
+                $imgDim = !empty($_FILES['file']['tmp_name']) ? @getimagesize((string)$_FILES['file']['tmp_name']) : null;
+                $gdUpload = gdriveHandleAdminUpload($db, $_FILES['file'], 'news', '', $uploadDirectory, true, pathinfo((string)$_FILES['file']['name'], PATHINFO_FILENAME));
+                if (!empty($gdUpload['success']) && ($gdUpload['storage'] ?? '') === 'gdrive') {
+                    $driveUrl = (string)$gdUpload['image_url'];
+                    $assetId = cmsSaveMediaAsset($db, [
+                        'filename' => (string)($gdUpload['filename'] ?? basename((string)$_FILES['file']['name'])),
+                        'original_name' => (string)($_FILES['file']['name'] ?? ''),
+                        'path' => $driveUrl,
+                        'folder_id' => $folderId,
+                        'mime_type' => $imgDim['mime'] ?? 'image/jpeg',
+                        'file_size' => (int)($gdUpload['size'] ?? $origSize),
+                        'width' => $imgDim[0] ?? null,
+                        'height' => $imgDim[1] ?? null,
+                        'alt_text' => is_string($_POST['alt_text'] ?? null) ? $_POST['alt_text'] : '',
+                        'created_by' => $adminUserId,
+                    ]);
+                    jsonResponse([
+                        'success' => true,
+                        'message' => 'อัปโหลดรูปขึ้น Google Drive เรียบร้อยแล้ว ขนาด ' . formatBytes((int)($gdUpload['size'] ?? $origSize)) . ' (ไม่ใช้พื้นที่เซิร์ฟเวอร์)',
+                        'asset_id' => $assetId,
+                        'folder_id' => $folderId,
+                        'folder_name' => $folder['name'] ?? '',
+                        'path' => $driveUrl,
+                        'url' => $driveUrl,
+                        'storage' => 'gdrive',
+                    ]);
+                    break;
+                }
             }
 
             $upload = uploadFile($_FILES['file'], $uploadDirectory, [

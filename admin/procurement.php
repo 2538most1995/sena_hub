@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
 $adminTitle = 'จัดการประกาศจัดซื้อจัดจ้าง';
@@ -58,6 +59,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $title = trim((string)($_POST['title'] ?? ''));
     $noticeType = trim((string)($_POST['notice_type'] ?? 'invitation'));
+    $newProcLabel = trim((string)($_POST['new_procurement_type'] ?? ''));
+    if ($newProcLabel !== '') {
+        $pRes = gdriveAddCustomProcurementType($db, $newProcLabel, (string)($_POST['new_procurement_tone'] ?? 'teal'));
+        if (!empty($pRes['success']) && !empty($pRes['slug'])) {
+            $types = procurementNoticeTypes();
+            $noticeType = (string)$pRes['slug'];
+        }
+    }
     if (!isset($types[$noticeType])) {
         $noticeType = 'invitation';
     }
@@ -81,15 +90,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $filePath = '';
     }
 
+    $uploadedToDrive = false;
+    $uploadNotice = '';
     if (!empty($_FILES['pdf_file']['name'])) {
-        $upload = uploadFile($_FILES['pdf_file'], 'documents');
-        if ($upload['success']) {
-            if ($filePath !== '' && $filePath !== $upload['path']) {
-                deleteStoredUploadFile($filePath);
+        $upload = gdriveHandleAdminUpload($db, $_FILES['pdf_file'], 'procurement', '', 'documents', false, $title);
+        if (!empty($upload['success'])) {
+            if (($upload['storage'] ?? '') === 'gdrive') {
+                $externalUrl = (string)$upload['view_url'];
+                if ($filePath !== '') {
+                    deleteStoredUploadFile($filePath);
+                    $filePath = '';
+                }
+                $uploadedToDrive = true;
+            } else {
+                if ($filePath !== '' && $filePath !== $upload['path']) {
+                    deleteStoredUploadFile($filePath);
+                }
+                $filePath = (string)$upload['path'];
             }
-            $filePath = $upload['path'];
+            $uploadNotice = (string)($upload['notice'] ?? '');
         } else {
-            $_SESSION['message'] = 'อัปโหลดไฟล์ประกาศไม่สำเร็จ: ' . $upload['message'];
+            $_SESSION['message'] = 'อัปโหลดไฟล์ประกาศไม่สำเร็จ: ' . ($upload['message'] ?? '');
             $_SESSION['message_type'] = 'danger';
             $target = $formAction === 'edit' ? '?action=edit&id=' . (int)($_POST['id'] ?? 0) : '?action=add';
             header('Location: ' . BASE_URL . '/admin/procurement.php' . $target);
@@ -105,15 +126,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    $driveSuffix = $uploadedToDrive ? ' (เก็บไฟล์บน Google Drive โฟลเดอร์ 07_ประกาศจัดซื้อจัดจ้าง แล้ว)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
     if ($formAction === 'edit') {
         $editId = (int)($_POST['id'] ?? 0);
         $stmt = $db->prepare('UPDATE procurement_notices SET title=?, notice_type=?, reference_no=?, fiscal_year=?, budget_amount=?, published_date=?, file_path=?, external_url=?, is_active=? WHERE id=?');
         $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $filePath, $externalUrl, $isActive, $editId]);
-        $_SESSION['message'] = 'แก้ไขประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'แก้ไขประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . $driveSuffix;
     } else {
         $stmt = $db->prepare('INSERT INTO procurement_notices (title, notice_type, reference_no, fiscal_year, budget_amount, published_date, file_path, external_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $filePath, $externalUrl, $isActive]);
-        $_SESSION['message'] = 'เพิ่มประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'เพิ่มประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . $driveSuffix;
     }
     $_SESSION['message_type'] = 'success';
     header('Location: ' . BASE_URL . '/admin/procurement.php');
@@ -147,6 +169,8 @@ include __DIR__ . '/includes/admin_sidebar.php';
     <div class="card-header">
         <h2>ประกาศจัดซื้อจัดจ้างทั้งหมด (<?= count($items) ?>)</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="<?= e(gdriveDefaultFolders()['modules']['procurement']['url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"><i data-lucide="folder-open" style="width:15px;height:15px"></i> โฟลเดอร์ Drive</a>
+            <a href="<?= BASE_URL ?>/admin/gdrive_storage.php" class="btn btn-outline btn-sm"><i data-lucide="cloud-upload" style="width:15px;height:15px"></i> ตั้งค่า Drive</a>
             <a href="<?= BASE_URL ?>/procurement.php" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"><i data-lucide="external-link" style="width:15px;height:15px"></i> ดูหน้าเว็บ</a>
             <a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่มประกาศใหม่</a>
         </div>
@@ -184,8 +208,10 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         <?php endif; ?>
                     </td>
                     <td>
-                        <?php if (!empty($row['file_path'])): ?>
-                            <span class="badge badge-success">PDF</span>
+                        <?php if (!empty($row['external_url']) && gdriveIsUrl((string)$row['external_url'])): ?>
+                            <span class="badge badge-gdrive">☁️ Google Drive</span>
+                        <?php elseif (!empty($row['file_path'])): ?>
+                            <span class="badge badge-warning">เซิร์ฟเวอร์</span>
                         <?php elseif (!empty($row['external_url'])): ?>
                             <span class="badge badge-secondary">ลิงก์</span>
                         <?php else: ?>
@@ -229,6 +255,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <a href="<?= BASE_URL ?>/admin/procurement.php" class="btn btn-sm btn-outline"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> กลับ</a>
     </div>
     <div class="card-body">
+        <?php renderAdminDriveStatusBanner($db, 'procurement'); ?>
         <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
@@ -243,11 +270,28 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <div class="form-row">
                 <div class="form-group">
                     <label>ประเภทประกาศ *</label>
-                    <select name="notice_type" class="form-control">
-                        <?php foreach ($types as $key => $info): ?>
-                            <option value="<?= e($key) ?>" <?= ($item['notice_type'] ?? 'invitation') === $key ? 'selected' : '' ?>><?= e($info['label']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <div class="gd-cat-row">
+                        <select name="notice_type" class="form-control">
+                            <?php foreach ($types as $key => $info): ?>
+                                <option value="<?= e($key) ?>" <?= ($item['notice_type'] ?? 'invitation') === $key ? 'selected' : '' ?>><?= e($info['label']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline" data-toggle-new-cat="#newProcTypeBox" title="เพิ่มประเภทประกาศจัดซื้อจัดจ้างใหม่">
+                            <i data-lucide="plus" style="width:15px;height:15px"></i> เพิ่มหมวดใหม่
+                        </button>
+                    </div>
+                    <div id="newProcTypeBox" class="gd-new-cat-box" hidden>
+                        <input type="text" name="new_procurement_type" class="form-control" style="flex:1 1 170px;" placeholder="เช่น ประกาศยกเลิก, TOR, สัญญาจ้าง" maxlength="60">
+                        <select name="new_procurement_tone" class="form-control" style="width:120px;">
+                            <option value="teal">เขียวมิ้นต์</option>
+                            <option value="blue">น้ำเงิน</option>
+                            <option value="emerald">เขียว</option>
+                            <option value="purple">ม่วง</option>
+                            <option value="amber">ส้มทอง</option>
+                            <option value="rose">แดงกุหลาบ</option>
+                        </select>
+                        <small style="color:#6d28d9;width:100%;">เพิ่มหมวดใหม่พร้อมเลือกใช้กับประกาศนี้ทันทีเมื่อกดบันทึก</small>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>วันที่ประกาศ *</label>
@@ -270,19 +314,22 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label>อัปโหลดไฟล์ประกาศ (PDF / เอกสาร)</label>
-                    <input type="file" name="pdf_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
-                    <?php if (!empty($item['file_path'])): ?>
-                        <small style="color:#16a34a;">มีไฟล์แนบแล้ว: <?= e(basename((string)$item['file_path'])) ?></small>
-                        <label style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:.82rem;"><input type="checkbox" name="remove_file" value="1"> ลบไฟล์แนบ</label>
-                    <?php endif; ?>
-                </div>
-                <div class="form-group">
-                    <label>หรือ ลิงก์เอกสารภายนอก (e-GP / Google Drive)</label>
-                    <input type="url" name="external_url" class="form-control" value="<?= e($item['external_url'] ?? '') ?>" placeholder="https://process3.gprocurement.go.th/... หรือ Google Drive">
-                </div>
+            <div class="form-group">
+                <label>อัปโหลดไฟล์ประกาศจัดซื้อจัดจ้าง (เก็บในโฟลเดอร์ 07_ประกาศจัดซื้อจัดจ้าง บน Google Drive)</label>
+                <?php renderAdminDriveDropzone([
+                    'name' => 'pdf_file',
+                    'accept' => '.pdf,.doc,.docx,.xls,.xlsx',
+                    'title' => 'ลากไฟล์ประกาศ PDF / เอกสารมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์',
+                    'hint' => 'รองรับ PDF, Word, Excel สูงสุด 25 MB · รองรับปุ่มเปิดอ่าน PDF บนหน้าแรกทันที',
+                    'current_url' => !empty($item['external_url']) ? $item['external_url'] : ($item['file_path'] ?? ''),
+                ]); ?>
+                <?php if (!empty($item['file_path'])): ?>
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.82rem;"><input type="checkbox" name="remove_file" value="1"> ลบไฟล์แนบบนเซิร์ฟเวอร์เดิม</label>
+                <?php endif; ?>
+            </div>
+            <div class="form-group">
+                <label>หรือ วางลิงก์เอกสารภายนอก (e-GP / Google Drive)</label>
+                <input type="url" name="external_url" class="form-control" value="<?= e($item['external_url'] ?? '') ?>" placeholder="https://process3.gprocurement.go.th/... หรือ Google Drive">
             </div>
 
             <div class="toggle-grid">

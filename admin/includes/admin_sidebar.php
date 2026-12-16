@@ -29,6 +29,7 @@ $navGroups = [
         ['banners', 'แบนเนอร์', 'image', 'ภาพสไลด์ banner'],
         ['cms_media', 'คลังสื่อ', 'gallery-horizontal-end', 'media library รูปภาพ อัปโหลด'],
         ['downloads', 'เอกสารและดาวน์โหลด', 'download', 'ไฟล์ download'],
+        ['gdrive_storage', 'คลังเก็บไฟล์ Google Drive', 'cloud-upload', 'google drive พื้นที่เซิร์ฟเวอร์ สำรองไฟล์ apps script sena_hub'],
         ['reports', 'รายงานผลดำเนินงาน', 'clipboard-list', 'รายงานการเรียนรู้ report', ['page_content', 'report_teachers']],
     ],
     'จัดการเว็บไซต์' => [

@@ -55,10 +55,10 @@ include __DIR__ . '/includes/header.php';
     </form>
     <?php if (!$failed && !empty($categories)): ?>
     <?php
-    $driveFolders = getSenaOfficialDriveFolders();
-    $activeDriveFolder = ($category !== '' && isset($driveFolders['categories'][$category]))
-        ? $driveFolders['categories'][$category]
-        : $driveFolders['root'];
+    require_once __DIR__ . '/includes/gdrive_storage.php';
+    $activeDriveFolder = $category !== ''
+        ? gdriveResolveTargetFolder($db, 'downloads', $category)
+        : gdriveDefaultFolders()['root'];
     ?>
     <nav class="public-catalog-pills" aria-label="เลือกหมวดหมู่เอกสารอย่างรวดเร็ว">
         <a class="public-catalog-pill<?= $category === '' ? ' is-active' : '' ?>" href="<?= e($path . ($query !== '' ? '?' . http_build_query(['q' => $query]) : '')) ?>">ทุกหมวดหมู่</a>
