@@ -12,6 +12,9 @@ ensureAgencyPersonnelTable($db);
 
 $tiers = agencyPersonnelTiers();
 $themes = agencyPersonnelThemes();
+$layouts = agencyPersonnelLayouts();
+$frameStyles = agencyPersonnelFrameStyles();
+$patternLevels = agencyPersonnelPatternLevels();
 $subdistrictSuggestions = agencyPersonnelSubdistrictSuggestions();
 
 $action = (string)($_GET['action'] ?? 'list');
@@ -37,12 +40,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($formAction === 'save_board_config') {
         agencyPersonnelSaveBoardConfig($db, [
-            'title' => $_POST['board_title'] ?? 'ผังโครงสร้างบุคลากร',
+            'title' => $_POST['board_title'] ?? 'ทำเนียบบุคลากร',
             'subtitle' => $_POST['board_subtitle'] ?? '',
-            'theme' => $_POST['board_theme'] ?? 'purple',
+            'theme' => $_POST['board_theme'] ?? 'royal-purple',
             'layout' => $_POST['board_layout'] ?? '4col',
+            'frame_style' => $_POST['board_frame'] ?? 'arch',
+            'pattern_level' => $_POST['board_pattern'] ?? 'rich',
+            'tier3_title' => $_POST['tier3_title'] ?? 'พนักงานราชการ / ครูศูนย์การเรียนรู้',
+            'tier4_title' => $_POST['tier4_title'] ?? 'จ้างเหมาบริการ',
         ]);
-        $_SESSION['message'] = 'บันทึกการตั้งค่าผังโครงสร้างบุคลากรเรียบร้อยแล้ว';
+        $_SESSION['message'] = 'บันทึกการตั้งค่าเทมเพลตผังโครงสร้างบุคลากรเรียบร้อยแล้ว';
         $_SESSION['message_type'] = 'success';
         header('Location: ' . BASE_URL . '/admin/personnel.php' . ($filterTier !== '' ? '?tier=' . urlencode($filterTier) : ''));
         exit;
@@ -174,6 +181,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 
 <style>
 .psn-admin-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.psn-admin-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .psn-admin-theme-groups { display: flex; flex-direction: column; gap: 10px; }
 .psn-admin-theme-group-label { display: block; font-size: 0.76rem; font-weight: 700; color: #64748b; margin-bottom: 5px; }
 .psn-admin-theme-radios { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -192,7 +200,8 @@ include __DIR__ . '/includes/admin_sidebar.php';
 .psn-tier-chip.is-contractor { background: #e2e8f0; color: #334155; }
 .psn-cell-sub { display: block; font-size: 0.78rem; color: #64748b; margin-top: 2px; }
 @media (max-width: 820px) {
-    .psn-admin-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .psn-admin-grid-2,
+    .psn-admin-grid-3 { grid-template-columns: minmax(0, 1fr); }
     .psn-admin-search { margin-left: 0; width: 100%; }
 }
 </style>
@@ -212,10 +221,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <small style="color:#64748b;">กำหนดหัวข้อ โทนสีลายไทยเริ่มต้น และรูปแบบคอลัมน์บนหน้า <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer">ข้อมูลบุคลากร ↗</a></small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel&print=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
-                <i data-lucide="printer" style="width:15px;height:15px"></i> พิมพ์ / PDF ผังโครงสร้าง
+            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel&export_png=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+                <i data-lucide="download" style="width:15px;height:15px"></i> ดาวน์โหลด PNG
             </a>
-            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel&print=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+                <i data-lucide="printer" style="width:15px;height:15px"></i> พิมพ์ / PDF
+            </a>
+            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">
                 <i data-lucide="external-link" style="width:15px;height:15px"></i> ดูผังหน้าเว็บ
             </a>
         </div>
@@ -226,7 +238,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <input type="hidden" name="form_action" value="save_board_config">
             <div class="psn-admin-grid-2">
                 <div class="form-group">
-                    <label>หัวข้อบนผังโครงสร้าง</label>
+                    <label>หัวข้อหลักบนผังโครงสร้าง</label>
                     <input type="text" name="board_title" class="form-control" value="<?= e($boardConfig['title']) ?>" required>
                 </div>
                 <div class="form-group">
@@ -234,11 +246,21 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <input type="text" name="board_subtitle" class="form-control" value="<?= e($boardConfig['subtitle']) ?>">
                 </div>
             </div>
+            <div class="psn-admin-grid-2">
+                <div class="form-group">
+                    <label>หัวข้อแถบระดับที่ 3 (พนักงานราชการ)</label>
+                    <input type="text" name="tier3_title" class="form-control" value="<?= e($boardConfig['tier3_title']) ?>">
+                </div>
+                <div class="form-group">
+                    <label>หัวข้อแถบระดับที่ 4 (จ้างเหมาบริการ)</label>
+                    <input type="text" name="tier4_title" class="form-control" value="<?= e($boardConfig['tier4_title']) ?>">
+                </div>
+            </div>
             <div class="form-group">
-                <label>โทนสีผังบุคลากรเริ่มต้น (เลือกได้ทั้งโทนสะอาดสีอ่อนและสีเข้ม)</label>
+                <label>ธีมสีผังบุคลากร (12 โทน — เลือกได้ทั้งโทนสะอาดพื้นสว่างและลายไทยวิจิตร)</label>
                 <div class="psn-admin-theme-groups">
                     <div>
-                        <span class="psn-admin-theme-group-label">โทนสะอาด — สีอ่อน (สบายตา ทันสมัย)</span>
+                        <span class="psn-admin-theme-group-label">โทนสะอาด / ราชพิธีพื้นสว่าง (4 โทน)</span>
                         <div class="psn-admin-theme-radios">
                             <?php foreach ($themes as $tKey => $tInfo): if (($tInfo['group'] ?? '') !== 'light') continue; ?>
                             <label class="psn-admin-theme-option">
@@ -250,7 +272,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         </div>
                     </div>
                     <div>
-                        <span class="psn-admin-theme-group-label">โทนสะอาดสีเข้ม &amp; ลายไทยภูมิฐาน</span>
+                        <span class="psn-admin-theme-group-label">โทนเข้ม — ลายไทยวิจิตร &amp; มินิมอล (8 โทน)</span>
                         <div class="psn-admin-theme-radios">
                             <?php foreach ($themes as $tKey => $tInfo): if (($tInfo['group'] ?? '') !== 'dark') continue; ?>
                             <label class="psn-admin-theme-option">
@@ -263,16 +285,35 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     </div>
                 </div>
             </div>
-            <div class="form-group" style="margin-bottom:0; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
-                <div style="flex:1 1 260px; max-width:440px;">
-                    <label>คอลัมน์พนักงานราชการเริ่มต้น</label>
+            <div class="psn-admin-grid-3">
+                <div class="form-group">
+                    <label>รูปแบบผังพนักงานราชการ (5 แบบ)</label>
                     <select name="board_layout" class="form-control">
-                        <option value="4col" <?= $boardConfig['layout'] === '4col' ? 'selected' : '' ?>>การ์ดละเอียด (4 คอลัมน์ — อ่านตำบลและกลุ่มเรียนชัด)</option>
-                        <option value="6col" <?= $boardConfig['layout'] === '6col' ? 'selected' : '' ?>>ผังกระชับ (6 คอลัมน์ — แบบผังบอร์ด)</option>
+                        <?php foreach ($layouts as $lKey => $lLabel): ?>
+                        <option value="<?= e($lKey) ?>" <?= $boardConfig['layout'] === $lKey ? 'selected' : '' ?>><?= e($lLabel) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label>ทรงกรอบรูปบุคลากร (4 แบบ)</label>
+                    <select name="board_frame" class="form-control">
+                        <?php foreach ($frameStyles as $fKey => $fLabel): ?>
+                        <option value="<?= e($fKey) ?>" <?= $boardConfig['frame_style'] === $fKey ? 'selected' : '' ?>><?= e($fLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>ความเข้มลายไทยพื้นหลัง (3 ระดับ)</label>
+                    <select name="board_pattern" class="form-control">
+                        <?php foreach ($patternLevels as $pKey => $pLabel): ?>
+                        <option value="<?= e($pKey) ?>" <?= $boardConfig['pattern_level'] === $pKey ? 'selected' : '' ?>><?= e($pLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
                 <button type="submit" class="btn btn-primary btn-sm" style="height:40px;">
-                    <i data-lucide="save" style="width:15px;height:15px"></i> บันทึกการตั้งค่าผัง
+                    <i data-lucide="save" style="width:15px;height:15px"></i> บันทึกการตั้งค่าเทมเพลตผัง
                 </button>
             </div>
         </form>

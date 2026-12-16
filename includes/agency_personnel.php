@@ -36,57 +36,125 @@ function agencyPersonnelTiers(): array {
 
 function agencyPersonnelThemes(): array {
     return [
-        // โทนสะอาด — สีอ่อน
+        // โทนสะอาด / ราชพิธีพื้นสว่าง (4 โทน)
+        'purple-ivory' => [
+            'label' => 'ม่วง–งาช้างราชพิธี',
+            'group' => 'light',
+            'swatch' => 'linear-gradient(135deg,#581c87 0%,#fffdf7 55%,#f3ead8 100%)',
+            'ring' => '#c99a3e',
+        ],
         'clean_white' => [
-            'label' => 'ขาวสะอาด-ม่วง สกร.',
+            'label' => 'ขาวสะอาด–ม่วง สกร.',
             'group' => 'light',
             'swatch' => '#ffffff',
             'ring' => '#7c3aed',
         ],
         'clean_ivory' => [
-            'label' => 'ครีมงาช้าง-ทอง',
+            'label' => 'ครีมงาช้าง–ทอง',
             'group' => 'light',
             'swatch' => '#faf3e0',
             'ring' => '#c89b3c',
         ],
         'clean_lavender' => [
-            'label' => 'ม่วงอ่อน-พาสเทล',
+            'label' => 'ม่วงอ่อน–พาสเทล',
             'group' => 'light',
             'swatch' => '#ede4ff',
             'ring' => '#6d28d9',
         ],
-        // โทนสะอาด — สีเข้ม & ลายไทยภูมิฐาน
+        // โทนเข้ม — ลายไทยวิจิตร & มินิมอล (8 โทน)
+        'royal-purple' => [
+            'label' => 'ม่วงทองหลวง (Royal Amethyst)',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#4a148c 0%,#1e0533 100%)',
+            'ring' => '#fcf6ba',
+        ],
+        'orchid-purple' => [
+            'label' => 'ม่วงกล้วยไม้ทอง',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#9d4edd 0%,#5a189a 100%)',
+            'ring' => '#fff6cc',
+        ],
+        'lotus-purple' => [
+            'label' => 'ม่วงชมพูบัวหลวง',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#9d2687 0%,#4a0e4e 100%)',
+            'ring' => '#fcf6ba',
+        ],
+        'lai-rod-nam' => [
+            'label' => 'ดำลายรดน้ำอยุธยา',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#292214 0%,#050505 100%)',
+            'ring' => '#ebd078',
+        ],
+        'crimson' => [
+            'label' => 'แดงชาดราชสำนัก',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#8c1111 0%,#3b0505 100%)',
+            'ring' => '#fcf6ba',
+        ],
+        'sapphire' => [
+            'label' => 'น้ำเงินไพลินทอง',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#1d4ed8 0%,#0a1c40 100%)',
+            'ring' => '#fcf6ba',
+        ],
+        'emerald' => [
+            'label' => 'เขียวมรกตทอง',
+            'group' => 'dark',
+            'swatch' => 'linear-gradient(135deg,#15803d 0%,#06291c 100%)',
+            'ring' => '#fcf6ba',
+        ],
         'clean_slate' => [
             'label' => 'เทาดำมินิมอล',
             'group' => 'dark',
             'swatch' => '#1e293b',
             'ring' => '#94a3b8',
         ],
-        'purple' => [
-            'label' => 'ม่วงคราม-ทอง (ลายไทย)',
-            'group' => 'dark',
-            'swatch' => '#3b175e',
-            'ring' => '#e6c26b',
-        ],
-        'navy' => [
-            'label' => 'น้ำเงินกรมท่า-ทอง',
-            'group' => 'dark',
-            'swatch' => '#132c54',
-            'ring' => '#e6c26b',
-        ],
-        'green' => [
-            'label' => 'เขียวไพร-ทอง',
-            'group' => 'dark',
-            'swatch' => '#134733',
-            'ring' => '#e6c26b',
-        ],
-        'crimson' => [
-            'label' => 'แดงชาด-ทอง',
-            'group' => 'dark',
-            'swatch' => '#6e0f0f',
-            'ring' => '#e6c26b',
-        ],
     ];
+}
+
+function agencyPersonnelLayouts(): array {
+    return [
+        '4col' => 'การ์ดละเอียด (4 คอลัมน์ — อ่านตำบลและกลุ่มเรียนชัด)',
+        '6x3' => 'มาตรฐานลายไทย (6 คอลัมน์)',
+        '9x2' => 'พาโนรามา (9 คอลัมน์ — สำหรับบอร์ดขนาดใหญ่)',
+        'wings' => 'แบ่งปีกซ้าย–ขวา + เสาดอกบัวทองกลาง',
+        'horizontal' => 'การ์ดแนวนอนทันสมัย (3 คอลัมน์)',
+    ];
+}
+
+function agencyPersonnelFrameStyles(): array {
+    return [
+        'arch' => 'ซุ้มยอดไทย (Thai Arch)',
+        'medallion' => 'วงกลมลายทอง (Medallion)',
+        'oval' => 'วงรีราชพิธี (Imperial Oval)',
+        'square' => 'สี่เหลี่ยมมุขกนก (Kanok Square)',
+    ];
+}
+
+function agencyPersonnelPatternLevels(): array {
+    return [
+        'rich' => 'ลายไทยจัดเต็ม',
+        'medium' => 'ปานกลาง',
+        'minimal' => 'เรียบหรูสำหรับพิมพ์',
+    ];
+}
+
+function agencyPersonnelNormalizeTheme(string $theme): string {
+    $aliases = [
+        'purple' => 'royal-purple',
+        'navy' => 'sapphire',
+        'green' => 'emerald',
+    ];
+    if (isset($aliases[$theme])) $theme = $aliases[$theme];
+    $themes = agencyPersonnelThemes();
+    return isset($themes[$theme]) ? $theme : 'royal-purple';
+}
+
+function agencyPersonnelNormalizeLayout(string $layout): string {
+    if ($layout === '6col') $layout = '6x3';
+    $layouts = agencyPersonnelLayouts();
+    return isset($layouts[$layout]) ? $layout : '4col';
 }
 
 function agencyPersonnelSubdistrictSuggestions(): array {
@@ -472,39 +540,61 @@ function agencyPersonnelGetBoardConfig(PDO $db): array {
         'personnel_board_title',
         'personnel_board_subtitle',
         'personnel_tier3_layout',
+        'personnel_frame_style',
+        'personnel_pattern_level',
+        'personnel_tier3_title',
+        'personnel_tier4_title',
     ]);
-    $themes = agencyPersonnelThemes();
-    $theme = (string)($settings['personnel_board_theme'] ?? 'purple');
-    if (!isset($themes[$theme])) $theme = 'purple';
+    $theme = agencyPersonnelNormalizeTheme((string)($settings['personnel_board_theme'] ?? 'royal-purple'));
+    $layout = agencyPersonnelNormalizeLayout((string)($settings['personnel_tier3_layout'] ?? '4col'));
 
-    $layout = (string)($settings['personnel_tier3_layout'] ?? '4col');
-    if (!in_array($layout, ['4col', '6col'], true)) $layout = '4col';
+    $frames = agencyPersonnelFrameStyles();
+    $frameStyle = (string)($settings['personnel_frame_style'] ?? 'arch');
+    if (!isset($frames[$frameStyle])) $frameStyle = 'arch';
+
+    $patterns = agencyPersonnelPatternLevels();
+    $patternLevel = (string)($settings['personnel_pattern_level'] ?? 'rich');
+    if (!isset($patterns[$patternLevel])) $patternLevel = 'rich';
 
     return [
         'theme' => $theme,
-        'title' => trim((string)($settings['personnel_board_title'] ?? '')) ?: 'ผังโครงสร้างบุคลากร',
+        'title' => trim((string)($settings['personnel_board_title'] ?? '')) ?: 'ทำเนียบบุคลากร',
         'subtitle' => trim((string)($settings['personnel_board_subtitle'] ?? '')) ?: 'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา จังหวัดพระนครศรีอยุธยา',
         'layout' => $layout,
+        'frame_style' => $frameStyle,
+        'pattern_level' => $patternLevel,
+        'tier3_title' => trim((string)($settings['personnel_tier3_title'] ?? '')) ?: 'พนักงานราชการ / ครูศูนย์การเรียนรู้',
+        'tier4_title' => trim((string)($settings['personnel_tier4_title'] ?? '')) ?: 'จ้างเหมาบริการ',
         'site_logo' => trim((string)($settings['site_logo'] ?? '')),
     ];
 }
 
 function agencyPersonnelSaveBoardConfig(PDO $db, array $input): void {
-    $themes = agencyPersonnelThemes();
-    $theme = (string)($input['theme'] ?? 'purple');
-    if (!isset($themes[$theme])) $theme = 'purple';
+    $theme = agencyPersonnelNormalizeTheme((string)($input['theme'] ?? 'royal-purple'));
+    $layout = agencyPersonnelNormalizeLayout((string)($input['layout'] ?? '4col'));
 
-    $layout = (string)($input['layout'] ?? '4col');
-    if (!in_array($layout, ['4col', '6col'], true)) $layout = '4col';
+    $frames = agencyPersonnelFrameStyles();
+    $frameStyle = (string)($input['frame_style'] ?? 'arch');
+    if (!isset($frames[$frameStyle])) $frameStyle = 'arch';
 
-    $title = mb_substr(trim((string)($input['title'] ?? 'ผังโครงสร้างบุคลากร')), 0, 160, 'UTF-8');
+    $patterns = agencyPersonnelPatternLevels();
+    $patternLevel = (string)($input['pattern_level'] ?? 'rich');
+    if (!isset($patterns[$patternLevel])) $patternLevel = 'rich';
+
+    $title = mb_substr(trim((string)($input['title'] ?? 'ทำเนียบบุคลากร')), 0, 160, 'UTF-8');
     $subtitle = mb_substr(trim((string)($input['subtitle'] ?? 'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา จังหวัดพระนครศรีอยุธยา')), 0, 220, 'UTF-8');
+    $tier3Title = mb_substr(trim((string)($input['tier3_title'] ?? 'พนักงานราชการ / ครูศูนย์การเรียนรู้')), 0, 160, 'UTF-8');
+    $tier4Title = mb_substr(trim((string)($input['tier4_title'] ?? 'จ้างเหมาบริการ')), 0, 160, 'UTF-8');
 
     $pairs = [
         'personnel_board_theme' => $theme,
-        'personnel_board_title' => $title !== '' ? $title : 'ผังโครงสร้างบุคลากร',
+        'personnel_board_title' => $title !== '' ? $title : 'ทำเนียบบุคลากร',
         'personnel_board_subtitle' => $subtitle,
         'personnel_tier3_layout' => $layout,
+        'personnel_frame_style' => $frameStyle,
+        'personnel_pattern_level' => $patternLevel,
+        'personnel_tier3_title' => $tier3Title !== '' ? $tier3Title : 'พนักงานราชการ / ครูศูนย์การเรียนรู้',
+        'personnel_tier4_title' => $tier4Title !== '' ? $tier4Title : 'จ้างเหมาบริการ',
     ];
     $stmt = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
     foreach ($pairs as $k => $v) {

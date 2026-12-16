@@ -90,7 +90,7 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
     <?php if (!empty($loadThaiSerifFont)): ?>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Noto+Serif+Thai:wght@500;600;700;800&display=swap" rel="stylesheet">
     <?php endif; ?>
     
     <!-- Lucide Icons (Local pinned bundle) -->

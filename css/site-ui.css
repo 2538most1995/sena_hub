@@ -6083,7 +6083,7 @@ body.mobile-nav-open {
 }
 
 /* =====================================================
-   16. Thai-Gold Personnel Org Chart Showcase (ข้อมูลบุคลากร)
+   16. Ultra-Ornate Thai Personnel Org Chart (12 Themes, 5 Layouts, 4 Frames)
    ===================================================== */
 .personnel-page-head {
     padding: 24px 0 22px;
@@ -6186,16 +6186,6 @@ body.mobile-nav-open {
     color: #5b21b6;
 }
 
-.personnel-top-btn.is-primary {
-    background: #5b21b6;
-    border: 1px solid #5b21b6;
-    color: #ffffff;
-}
-
-.personnel-top-btn.is-primary:hover {
-    background: #4c1d95;
-}
-
 .personnel-controls-card {
     padding: 14px 16px;
     border-radius: 15px;
@@ -6218,7 +6208,7 @@ body.mobile-nav-open {
 .personnel-search-box {
     position: relative;
     flex: 1 1 280px;
-    max-width: 460px;
+    max-width: 560px;
     display: flex;
     align-items: center;
 }
@@ -6248,87 +6238,17 @@ body.mobile-nav-open {
     box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
 }
 
-.personnel-controls-right {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-.personnel-theme-picker {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 11px;
-    border-radius: 10px;
-    background: #f8fafc;
-    border: 1px solid #dbe4f0;
-}
-
-.personnel-picker-label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #475569;
-}
-
-.personnel-theme-dot {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--dot-color, #3b175e);
-    border: 2px solid var(--dot-ring, #e6c26b);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
-    padding: 0;
-    cursor: pointer;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.personnel-theme-sep {
-    width: 1px;
-    height: 18px;
-    background: #cbd5e1;
-    margin: 0 2px;
-}
-
-.personnel-theme-dot:hover {
-    transform: scale(1.12);
-}
-
-.personnel-theme-dot.is-active {
-    transform: scale(1.14);
-    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #5b21b6;
-}
-
 .personnel-ctrl-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 13px;
+    padding: 8px 14px;
     border-radius: 10px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1e293b;
-    font: 600 0.82rem/1.3 var(--font-thai);
-    cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.personnel-ctrl-btn:hover {
-    border-color: #7c3aed;
-    background: #f5f3ff;
-    color: #5b21b6;
-}
-
-.personnel-ctrl-btn.is-gold {
-    border-color: #d97706;
+    border: 1px solid #d97706;
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
     color: #1c1917;
-    font-weight: 700;
-}
-
-.personnel-ctrl-btn.is-gold:hover {
-    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-    color: #1c1917;
+    font: 700 0.83rem/1.3 var(--font-thai);
+    cursor: pointer;
 }
 
 .personnel-tier-pills {
@@ -6373,380 +6293,415 @@ body.mobile-nav-open {
     color: #64748b;
 }
 
-/* ===== Main Thai-Gold Board ===== */
+/* =====================================================
+   Main Ultra-Ornate Thai Org Board & 12 Theme Palettes
+   ===================================================== */
 .personnel-board-section {
-    padding: 26px 0 48px;
+    padding: 24px 0 48px;
     background: #f1f5f9;
 }
 
 .personnel-board-container {
-    max-width: 1380px;
+    max-width: 1460px;
+}
+
+.sena-svg-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
 }
 
 .sena-thai-board {
-    --org-bg-primary: #240d3b;
-    --org-bg-secondary: #3b175e;
-    --org-bg-banner: #30124d;
-    --org-gold: #e6c26b;
-    --org-gold-light: #fae4a3;
-    --org-gold-dark: #9e7422;
-    --org-text: #fff8e7;
-    --org-muted: #e5d1a7;
+    /* Default: 1. ม่วงทองหลวง (Royal Amethyst) */
+    --org-bg-outer: #1e0533;
+    --org-bg-center: #4a148c;
+    --org-bg-edge: #2a0845;
+    --org-card-bg: linear-gradient(180deg, rgba(94, 35, 157, 0.56) 0%, rgba(30, 5, 51, 0.9) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(123, 44, 191, 0.68) 0%, rgba(42, 8, 69, 0.94) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(42, 8, 69, 0.94) 0%, rgba(25, 3, 42, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(42, 8, 69, 0) 0%, rgba(74, 20, 140, 0.92) 20%, rgba(106, 27, 154, 0.98) 50%, rgba(74, 20, 140, 0.92) 80%, rgba(42, 8, 69, 0) 100%);
+    --org-gold-1: #fcf6ba;
+    --org-gold-2: #e6c26b;
+    --org-gold-3: #bf953f;
+    --org-gold-4: #aa771c;
+    --org-text-title: #fcf6ba;
+    --org-text-name: #ffffff;
+    --org-text-pos: #f3e0b5;
+    --org-text-banner: #fcf6ba;
+    --org-aura: rgba(252, 246, 186, 0.24);
+    --org-area-bg: rgba(230, 194, 107, 0.16);
+    --org-area-border: rgba(230, 194, 107, 0.36);
+    --org-area-ink: #fff6d6;
+    --org-group-bg: rgba(0, 0, 0, 0.28);
+    --org-group-border: rgba(255, 255, 255, 0.15);
+    --org-group-ink: #f1e6c9;
+    --org-phone-bg: rgba(0, 0, 0, 0.3);
+    --org-phone-border: rgba(230, 194, 107, 0.44);
+    --org-phone-ink: #fcf6ba;
 
     position: relative;
     overflow: hidden;
     border-radius: 16px;
-    padding: 34px 28px 36px;
-    color: var(--org-text);
-    background-color: var(--org-bg-primary);
-    background-image:
-        radial-gradient(circle at 50% 0%, var(--org-bg-secondary) 0%, var(--org-bg-primary) 72%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23e6c26b' stroke-width='0.7' stroke-opacity='0.14'%3E%3Cpath d='M30 4 L38 22 L56 30 L38 38 L30 56 L22 38 L4 30 L22 22 Z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3Cpath d='M0 0 L12 12 M60 0 L48 12 M0 60 L12 48 M60 60 L48 48'/%3E%3C/g%3E%3C/svg%3E");
-    background-blend-mode: overlay, normal;
-    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.28);
+    background-color: var(--org-bg-edge);
+    background-image: radial-gradient(ellipse at 50% 16%, var(--org-bg-center) 0%, var(--org-bg-edge) 68%, var(--org-bg-outer) 100%);
+    border: 4px solid var(--org-gold-2);
+    box-shadow: 0 26px 64px rgba(15, 23, 42, 0.34);
+    color: var(--org-text-name);
 }
 
+/* 2. ม่วงกล้วยไม้ทอง (Orchid Purple) */
+.sena-thai-board[data-org-theme="orchid-purple"] {
+    --org-bg-outer: #3c096c;
+    --org-bg-center: #7b2cbf;
+    --org-bg-edge: #5a189a;
+    --org-card-bg: linear-gradient(180deg, rgba(157, 78, 221, 0.46) 0%, rgba(60, 9, 108, 0.88) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(199, 125, 255, 0.48) 0%, rgba(90, 24, 154, 0.92) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(243, 232, 255, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(90, 24, 154, 0) 0%, rgba(90, 24, 154, 0.92) 20%, rgba(123, 44, 191, 0.98) 50%, rgba(90, 24, 154, 0.92) 80%, rgba(90, 24, 154, 0) 100%);
+    --org-gold-1: #fff6cc;
+    --org-gold-2: #f0cc75;
+    --org-gold-3: #c99a3e;
+    --org-gold-4: #996b18;
+    --org-text-title: #fff6cc;
+    --org-text-name: #3c096c;
+    --org-text-pos: #5a189a;
+    --org-text-banner: #fff6cc;
+    --org-aura: rgba(255, 246, 204, 0.3);
+}
+
+/* 3. ม่วง–งาช้างราชพิธี (Royal Purple & Ivory) */
+.sena-thai-board[data-org-theme="purple-ivory"] {
+    --org-bg-outer: #eadbc0;
+    --org-bg-center: #fffdf7;
+    --org-bg-edge: #f5ecd9;
+    --org-card-bg: linear-gradient(180deg, #ffffff 0%, #f8f2ff 100%);
+    --org-card-exec-bg: linear-gradient(180deg, #fffdf5 0%, #f3e8ff 100%);
+    --org-nameplate-bg: linear-gradient(180deg, #3b0764 0%, #24043d 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(59, 7, 100, 0) 0%, rgba(59, 7, 100, 0.95) 18%, rgba(88, 28, 135, 1) 50%, rgba(59, 7, 100, 0.95) 82%, rgba(59, 7, 100, 0) 100%);
+    --org-gold-1: #e6c26b;
+    --org-gold-2: #c99a3e;
+    --org-gold-3: #9e701e;
+    --org-gold-4: #78510d;
+    --org-text-title: #3b0764;
+    --org-text-name: #ffffff;
+    --org-text-pos: #f5d78e;
+    --org-text-banner: #fcf6ba;
+    --org-aura: rgba(126, 34, 206, 0.14);
+    --org-area-bg: #f3e8ff;
+    --org-area-border: #d8b4fe;
+    --org-area-ink: #4c1d95;
+    --org-group-bg: #faf8ff;
+    --org-group-border: #e9d5ff;
+    --org-group-ink: #3b0764;
+    --org-phone-bg: #f5f3ff;
+    --org-phone-border: #d8b4fe;
+    --org-phone-ink: #5b21b6;
+    box-shadow: 0 18px 44px rgba(59, 7, 100, 0.14);
+}
+
+/* 4. ม่วงชมพูบัวหลวง (Lotus Magenta-Purple) */
+.sena-thai-board[data-org-theme="lotus-purple"] {
+    --org-bg-outer: #300733;
+    --org-bg-center: #7a1c6b;
+    --org-bg-edge: #4a0e4e;
+    --org-card-bg: linear-gradient(180deg, rgba(138, 35, 118, 0.52) 0%, rgba(48, 7, 51, 0.9) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(168, 45, 142, 0.62) 0%, rgba(65, 10, 68, 0.94) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(56, 8, 59, 0.95) 0%, rgba(36, 4, 38, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(74, 14, 78, 0) 0%, rgba(122, 28, 107, 0.92) 20%, rgba(153, 38, 132, 0.98) 50%, rgba(122, 28, 107, 0.92) 80%, rgba(74, 14, 78, 0) 100%);
+    --org-text-name: #fff5fb;
+    --org-text-pos: #f7d9e8;
+    --org-aura: rgba(252, 210, 235, 0.22);
+}
+
+/* 5. ดำลายรดน้ำอยุธยา (Ayutthaya Lai Rod Nam) */
+.sena-thai-board[data-org-theme="lai-rod-nam"] {
+    --org-bg-outer: #050505;
+    --org-bg-center: #211b12;
+    --org-bg-edge: #0a0907;
+    --org-card-bg: linear-gradient(180deg, rgba(38, 32, 20, 0.86) 0%, rgba(10, 9, 7, 0.96) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(64, 51, 24, 0.9) 0%, rgba(15, 12, 8, 0.97) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(18, 15, 10, 0.98) 0%, rgba(5, 5, 5, 1) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(10, 9, 7, 0) 0%, rgba(45, 36, 18, 0.95) 20%, rgba(74, 58, 25, 0.98) 50%, rgba(45, 36, 18, 0.95) 80%, rgba(10, 9, 7, 0) 100%);
+    --org-gold-1: #fff6c2;
+    --org-gold-2: #ebd078;
+    --org-gold-3: #c79a36;
+    --org-gold-4: #8c6414;
+    --org-text-title: #fff6c2;
+    --org-text-name: #fff6c2;
+    --org-text-pos: #e0c57b;
+    --org-text-banner: #fff6c2;
+    --org-aura: rgba(235, 208, 120, 0.26);
+}
+
+/* 6. แดงชาดราชสำนัก (Imperial Crimson) */
 .sena-thai-board[data-org-theme="crimson"] {
-    --org-bg-primary: #4a0808;
-    --org-bg-secondary: #6e0f0f;
-    --org-bg-banner: #5c0b0b;
-    --org-text: #fff8e7;
-    --org-muted: #e5d1a7;
+    --org-bg-outer: #2e0404;
+    --org-bg-center: #780d0d;
+    --org-bg-edge: #470707;
+    --org-card-bg: linear-gradient(180deg, rgba(120, 15, 15, 0.56) 0%, rgba(46, 4, 4, 0.92) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(150, 20, 20, 0.66) 0%, rgba(56, 5, 5, 0.95) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(56, 5, 5, 0.95) 0%, rgba(34, 3, 3, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(71, 7, 7, 0) 0%, rgba(120, 13, 13, 0.92) 20%, rgba(153, 20, 20, 0.98) 50%, rgba(120, 13, 13, 0.92) 80%, rgba(71, 7, 7, 0) 100%);
+    --org-text-name: #fff8e7;
+    --org-text-pos: #f2d8a7;
 }
 
-.sena-thai-board[data-org-theme="navy"] {
-    --org-bg-primary: #0a1931;
-    --org-bg-secondary: #132c54;
-    --org-bg-banner: #102445;
-    --org-text: #f8fafc;
-    --org-muted: #d6c8a5;
+/* 7. น้ำเงินไพลินทอง (Royal Sapphire) */
+.sena-thai-board[data-org-theme="sapphire"] {
+    --org-bg-outer: #050f24;
+    --org-bg-center: #163a75;
+    --org-bg-edge: #0a1c40;
+    --org-card-bg: linear-gradient(180deg, rgba(26, 65, 128, 0.56) 0%, rgba(7, 20, 46, 0.92) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(35, 84, 163, 0.66) 0%, rgba(10, 28, 64, 0.95) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(10, 26, 59, 0.95) 0%, rgba(5, 15, 36, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(10, 28, 64, 0) 0%, rgba(22, 58, 117, 0.92) 20%, rgba(30, 77, 153, 0.98) 50%, rgba(22, 58, 117, 0.92) 80%, rgba(10, 28, 64, 0) 100%);
+    --org-text-name: #f8fafc;
+    --org-text-pos: #e2d1a7;
 }
 
-.sena-thai-board[data-org-theme="green"] {
-    --org-bg-primary: #0b2e21;
-    --org-bg-secondary: #134733;
-    --org-bg-banner: #103b2a;
-    --org-text: #f5fbf7;
-    --org-muted: #d6d9b8;
+/* 8. เขียวมรกตทอง (Emerald Thai) */
+.sena-thai-board[data-org-theme="emerald"] {
+    --org-bg-outer: #041c13;
+    --org-bg-center: #11523a;
+    --org-bg-edge: #082e20;
+    --org-card-bg: linear-gradient(180deg, rgba(20, 92, 65, 0.56) 0%, rgba(5, 31, 21, 0.92) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(26, 115, 82, 0.66) 0%, rgba(8, 46, 32, 0.95) 100%);
+    --org-nameplate-bg: linear-gradient(180deg, rgba(7, 41, 28, 0.95) 0%, rgba(4, 24, 17, 0.98) 100%);
+    --org-banner-bg: linear-gradient(90deg, rgba(8, 46, 32, 0) 0%, rgba(17, 82, 58, 0.92) 20%, rgba(23, 107, 76, 0.98) 50%, rgba(17, 82, 58, 0.92) 80%, rgba(8, 46, 32, 0) 100%);
+    --org-text-name: #f5fbf7;
+    --org-text-pos: #e0dbb0;
 }
 
-.sena-thai-board[data-org-theme="purple"] {
-    --org-bg-primary: #240d3b;
-    --org-bg-secondary: #3b175e;
-    --org-bg-banner: #30124d;
-    --org-text: #faf5ff;
-    --org-muted: #e2d0f0;
-}
-
-/* ===== Clean Dark Theme: เทาดำมินิมอล ===== */
+/* 9. เทาดำมินิมอล (Clean Dark Slate) */
 .sena-thai-board[data-org-theme="clean_slate"] {
-    --org-bg-primary: #0f172a;
-    --org-bg-secondary: #1e293b;
-    --org-bg-banner: #172033;
-    --org-gold: #94a3b8;
-    --org-gold-light: #e2e8f0;
-    --org-gold-dark: #475569;
-    --org-text: #f8fafc;
-    --org-muted: #cbd5e1;
-    background-image:
-        radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 70%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='0.6' stroke-opacity='0.1'%3E%3Cpath d='M30 4 L38 22 L56 30 L38 38 L30 56 L22 38 L4 30 L22 22 Z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    --org-bg-outer: #020617;
+    --org-bg-center: #1e293b;
+    --org-bg-edge: #0f172a;
+    --org-card-bg: linear-gradient(180deg, rgba(30, 41, 59, 0.84) 0%, rgba(15, 23, 42, 0.95) 100%);
+    --org-card-exec-bg: linear-gradient(180deg, rgba(51, 65, 85, 0.9) 0%, rgba(15, 23, 42, 0.96) 100%);
+    --org-nameplate-bg: rgba(15, 23, 42, 0.92);
+    --org-banner-bg: linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(30, 41, 59, 0.95) 20%, rgba(51, 65, 85, 0.98) 50%, rgba(30, 41, 59, 0.95) 80%, rgba(15, 23, 42, 0) 100%);
+    --org-gold-1: #e2e8f0;
+    --org-gold-2: #94a3b8;
+    --org-gold-3: #64748b;
+    --org-gold-4: #475569;
+    --org-text-title: #f8fafc;
+    --org-text-name: #f8fafc;
+    --org-text-pos: #cbd5e1;
+    --org-text-banner: #f8fafc;
+    --org-aura: rgba(148, 163, 184, 0.22);
+    --org-area-bg: rgba(56, 189, 248, 0.14);
+    --org-area-border: rgba(56, 189, 248, 0.32);
+    --org-area-ink: #e0f2fe;
+    --org-group-bg: rgba(15, 23, 42, 0.56);
+    --org-group-border: rgba(148, 163, 184, 0.22);
+    --org-group-ink: #e2e8f0;
+    --org-phone-bg: rgba(15, 23, 42, 0.55);
+    --org-phone-border: rgba(148, 163, 184, 0.4);
+    --org-phone-ink: #e2e8f0;
 }
 
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-board-title {
-    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 60%, #94a3b8 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-card {
-    background: rgba(30, 41, 59, 0.72);
-    border-color: rgba(148, 163, 184, 0.34);
-    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.36);
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-card.is-exec {
-    background: linear-gradient(180deg, rgba(51, 65, 85, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%);
-    border-color: #cbd5e1;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-assign-pill.is-area {
-    background: rgba(56, 189, 248, 0.14);
-    border-color: rgba(56, 189, 248, 0.3);
-    color: #e0f2fe;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-assign-pill.is-area svg {
-    color: #7dd3fc;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-assign-pill.is-group {
-    background: rgba(15, 23, 42, 0.55);
-    border-color: rgba(148, 163, 184, 0.2);
-    color: #e2e8f0;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-phone-btn {
-    border-color: rgba(148, 163, 184, 0.4);
-    color: #e2e8f0;
-}
-
-.sena-thai-board[data-org-theme="clean_slate"] .sena-org-phone-btn:hover {
-    background: #38bdf8;
-    border-color: #38bdf8;
-    color: #0f172a;
-}
-
-/* ===== Clean Light Themes (ขาวสะอาด-ม่วง สกร. / ครีมงาช้าง-ทอง / ม่วงอ่อน-พาสเทล) ===== */
-.sena-thai-board[data-org-theme="clean_white"],
-.sena-thai-board[data-org-theme="clean_ivory"],
-.sena-thai-board[data-org-theme="clean_lavender"] {
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
-}
-
+/* 10. ขาวสะอาด–ม่วง สกร. (Clean White) */
 .sena-thai-board[data-org-theme="clean_white"] {
-    --org-bg-primary: #ffffff;
-    --org-bg-secondary: #f5f3ff;
-    --org-bg-banner: #f8fafc;
-    --org-gold: #7c3aed;
-    --org-gold-light: #6d28d9;
-    --org-gold-dark: #c4b5fd;
-    --org-text: #0f172a;
-    --org-muted: #475569;
+    --org-bg-outer: #f8fafc;
+    --org-bg-center: #ffffff;
+    --org-bg-edge: #f5f3ff;
     --org-card-bg: #ffffff;
-    --org-card-border: #e2e8f0;
+    --org-card-exec-bg: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+    --org-nameplate-bg: #f8fafc;
+    --org-banner-bg: linear-gradient(90deg, rgba(245, 243, 255, 0) 0%, #f5f3ff 20%, #ede9fe 50%, #f5f3ff 80%, rgba(245, 243, 255, 0) 100%);
+    --org-gold-1: #a78bfa;
+    --org-gold-2: #7c3aed;
+    --org-gold-3: #6d28d9;
+    --org-gold-4: #c4b5fd;
+    --org-text-title: #4c1d95;
+    --org-text-name: #0f172a;
+    --org-text-pos: #475569;
+    --org-text-banner: #4c1d95;
+    --org-aura: rgba(124, 58, 237, 0.14);
     --org-area-bg: #f5f3ff;
     --org-area-border: #ddd6fe;
     --org-area-ink: #5b21b6;
     --org-group-bg: #f8fafc;
     --org-group-border: #e2e8f0;
     --org-group-ink: #334155;
-    background-image:
-        radial-gradient(circle at 50% 0%, #f5f3ff 0%, #ffffff 55%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%237c3aed' stroke-width='0.6' stroke-opacity='0.06'%3E%3Cpath d='M30 4 L38 22 L56 30 L38 38 L30 56 L22 38 L4 30 L22 22 Z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    --org-phone-bg: #f5f3ff;
+    --org-phone-border: #ddd6fe;
+    --org-phone-ink: #5b21b6;
+    border-width: 2px;
+    border-color: #ddd6fe;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
 }
 
+/* 11. ครีมงาช้าง–ทอง (Clean Ivory) */
 .sena-thai-board[data-org-theme="clean_ivory"] {
-    --org-bg-primary: #fffdf7;
-    --org-bg-secondary: #faf1dc;
-    --org-bg-banner: #f8efd8;
-    --org-gold: #c89b3c;
-    --org-gold-light: #926417;
-    --org-gold-dark: #e6d19a;
-    --org-text: #1c1917;
-    --org-muted: #57534e;
+    --org-bg-outer: #f5ebd6;
+    --org-bg-center: #fffdf7;
+    --org-bg-edge: #faf2e1;
     --org-card-bg: #ffffff;
-    --org-card-border: #eadbc0;
+    --org-card-exec-bg: linear-gradient(180deg, #fffdf7 0%, #faf0d7 100%);
+    --org-nameplate-bg: #fffaf0;
+    --org-banner-bg: linear-gradient(90deg, rgba(250, 240, 215, 0) 0%, #f8edd3 20%, #f3e2bc 50%, #f8edd3 80%, rgba(250, 240, 215, 0) 100%);
+    --org-gold-1: #e6c26b;
+    --org-gold-2: #c89b3c;
+    --org-gold-3: #9e701e;
+    --org-gold-4: #d9b86c;
+    --org-text-title: #78350f;
+    --org-text-name: #1c1917;
+    --org-text-pos: #57534e;
+    --org-text-banner: #78350f;
+    --org-aura: rgba(200, 155, 60, 0.18);
     --org-area-bg: #fef9e7;
     --org-area-border: #f2d99b;
     --org-area-ink: #854d0e;
     --org-group-bg: #fafaf9;
     --org-group-border: #e7e5e4;
     --org-group-ink: #44403c;
-    background-image:
-        radial-gradient(circle at 50% 0%, #faf1dc 0%, #fffdf7 58%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23b88628' stroke-width='0.6' stroke-opacity='0.09'%3E%3Cpath d='M30 4 L38 22 L56 30 L38 38 L30 56 L22 38 L4 30 L22 22 Z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    --org-phone-bg: #fef9e7;
+    --org-phone-border: #f2d99b;
+    --org-phone-ink: #854d0e;
+    border-width: 3px;
+    border-color: #d4b062;
+    box-shadow: 0 14px 36px rgba(120, 53, 15, 0.1);
 }
 
+/* 12. ม่วงอ่อน–พาสเทล (Clean Lavender) */
 .sena-thai-board[data-org-theme="clean_lavender"] {
-    --org-bg-primary: #f6f2ff;
-    --org-bg-secondary: #ebe1ff;
-    --org-bg-banner: #efe8ff;
-    --org-gold: #6d28d9;
-    --org-gold-light: #5b21b6;
-    --org-gold-dark: #c4b5fd;
-    --org-text: #1e1b4b;
-    --org-muted: #4c1d95;
-    --org-card-bg: rgba(255, 255, 255, 0.94);
-    --org-card-border: #ddd6fe;
+    --org-bg-outer: #e9dcff;
+    --org-bg-center: #faf7ff;
+    --org-bg-edge: #f3ebff;
+    --org-card-bg: rgba(255, 255, 255, 0.96);
+    --org-card-exec-bg: linear-gradient(180deg, #ffffff 0%, #efe6ff 100%);
+    --org-nameplate-bg: #f6f0ff;
+    --org-banner-bg: linear-gradient(90deg, rgba(235, 225, 255, 0) 0%, #ebe0ff 20%, #dfd0ff 50%, #ebe0ff 80%, rgba(235, 225, 255, 0) 100%);
+    --org-gold-1: #a78bfa;
+    --org-gold-2: #7c3aed;
+    --org-gold-3: #5b21b6;
+    --org-gold-4: #c4b5fd;
+    --org-text-title: #3b0764;
+    --org-text-name: #1e1b4b;
+    --org-text-pos: #4c1d95;
+    --org-text-banner: #3b0764;
+    --org-aura: rgba(109, 40, 217, 0.14);
     --org-area-bg: #f3e8ff;
     --org-area-border: #d8b4fe;
     --org-area-ink: #5b21b6;
     --org-group-bg: #faf8ff;
     --org-group-border: #e9d5ff;
     --org-group-ink: #3b0764;
-    background-image:
-        radial-gradient(circle at 50% 0%, #e9dcff 0%, #f6f2ff 60%),
-        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%236d28d9' stroke-width='0.6' stroke-opacity='0.08'%3E%3Cpath d='M30 4 L38 22 L56 30 L38 38 L30 56 L22 38 L4 30 L22 22 Z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    --org-phone-bg: #f3e8ff;
+    --org-phone-border: #d8b4fe;
+    --org-phone-ink: #5b21b6;
+    border-width: 2px;
+    border-color: #c4b5fd;
+    box-shadow: 0 14px 36px rgba(91, 33, 182, 0.1);
 }
 
-.sena-thai-board[data-org-theme="clean_white"].sena-gold-outer-frame,
-.sena-thai-board[data-org-theme="clean_ivory"].sena-gold-outer-frame,
-.sena-thai-board[data-org-theme="clean_lavender"].sena-gold-outer-frame {
-    border: 2px solid var(--org-gold-dark);
-    box-shadow:
-        0 14px 36px rgba(15, 23, 42, 0.07),
-        inset 0 0 0 4px var(--org-bg-primary),
-        inset 0 0 0 5px var(--org-card-border);
+/* =====================================================
+   Thai Damask Watermark, 4-Sided Prajamyam & Kanok Corners
+   ===================================================== */
+.sena-thai-damask {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23e6c26b' stroke-width='0.9'%3E%3Cpath d='M48 6 C54 22 64 32 90 48 C64 64 54 74 48 90 C42 74 32 64 6 48 C32 32 42 22 48 6 Z'/%3E%3Cpath d='M48 18 C52 30 60 38 78 48 C60 58 52 66 48 78 C44 66 36 58 18 48 C36 38 44 30 48 18 Z'/%3E%3Cpath d='M48 34 L54 42 L62 48 L54 54 L48 62 L42 54 L34 48 L42 42 Z' fill='%23e6c26b' fill-opacity='0.18'/%3E%3Ccircle cx='48' cy='48' r='4' fill='%23fcf6ba' fill-opacity='0.3'/%3E%3Cpath d='M0 0 C14 6 22 14 28 28 M96 0 C82 6 74 14 68 28 M0 96 C14 90 22 82 28 68 M96 96 C82 90 74 82 68 68'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-.sena-thai-board[data-org-theme="clean_white"] .sena-kanok-corner,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-kanok-corner,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-kanok-corner {
-    opacity: 0.42;
+.sena-thai-damask.is-pattern-rich { opacity: 0.22; }
+.sena-thai-damask.is-pattern-medium { opacity: 0.12; }
+.sena-thai-damask.is-pattern-minimal { opacity: 0.04; }
+
+.sena-thai-board[data-org-theme="purple-ivory"] .sena-thai-damask,
+.sena-thai-board[data-org-theme="clean_white"] .sena-thai-damask,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-thai-damask {
+    background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23581c87' stroke-width='0.9'%3E%3Cpath d='M48 6 C54 22 64 32 90 48 C64 64 54 74 48 90 C42 74 32 64 6 48 C32 32 42 22 48 6 Z'/%3E%3Cpath d='M48 18 C52 30 60 38 78 48 C60 58 52 66 48 78 C44 66 36 58 18 48 C36 38 44 30 48 18 Z'/%3E%3Cpath d='M48 34 L54 42 L62 48 L54 54 L48 62 L42 54 L34 48 L42 42 Z' fill='%23581c87' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-board-title,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-board-title,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-board-title {
-    background: none;
-    -webkit-text-fill-color: currentColor;
-    color: var(--org-text);
-    filter: none;
+.sena-thai-board[data-org-theme="clean_white"] .sena-thai-damask.is-pattern-rich,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-thai-damask.is-pattern-rich,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-thai-damask.is-pattern-rich {
+    opacity: 0.1;
 }
 
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-board-subtitle,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-board-subtitle,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-board-subtitle {
-    color: var(--org-gold-light);
+.sena-prajamyam-h {
+    position: absolute;
+    left: 26px;
+    right: 26px;
+    height: 18px;
+    z-index: 2;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='36' height='18' viewBox='0 0 36 18' xmlns='http://www.w3.org/2000/svg'%3E%3Cline x1='0' y1='1.5' x2='36' y2='1.5' stroke='%23fcf6ba' stroke-width='1.5'/%3E%3Cline x1='0' y1='16.5' x2='36' y2='16.5' stroke='%23bf953f' stroke-width='1.5'/%3E%3Cpath d='M18 3 L23 9 L18 15 L13 9 Z' fill='%23e6c26b' stroke='%23fcf6ba' stroke-width='0.8'/%3E%3Ccircle cx='18' cy='9' r='1.8' fill='%232a0845'/%3E%3Cpath d='M0 9 L6 6 L11 9 L6 12 Z M36 9 L30 6 L25 9 L30 12 Z' fill='%23bf953f'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+}
+.sena-prajamyam-h.is-top { top: 8px; }
+.sena-prajamyam-h.is-bottom { bottom: 8px; }
+
+.sena-prajamyam-v {
+    position: absolute;
+    top: 26px;
+    bottom: 26px;
+    width: 18px;
+    z-index: 2;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='18' height='36' viewBox='0 0 18 36' xmlns='http://www.w3.org/2000/svg'%3E%3Cline x1='1.5' y1='0' x2='1.5' y2='36' stroke='%23fcf6ba' stroke-width='1.5'/%3E%3Cline x1='16.5' y1='0' x2='16.5' y2='36' stroke='%23bf953f' stroke-width='1.5'/%3E%3Cpath d='M9 13 L15 18 L9 23 L3 18 Z' fill='%23e6c26b' stroke='%23fcf6ba' stroke-width='0.8'/%3E%3Ccircle cx='9' cy='18' r='1.8' fill='%232a0845'/%3E%3Cpath d='M9 0 L12 6 L9 11 L6 6 Z M9 36 L12 30 L9 25 L6 30 Z' fill='%23bf953f'/%3E%3C/svg%3E");
+    background-repeat: repeat-y;
+}
+.sena-prajamyam-v.is-left { left: 8px; }
+.sena-prajamyam-v.is-right { right: 8px; }
+
+.sena-thai-board[data-org-theme="clean_white"] .sena-prajamyam-h,
+.sena-thai-board[data-org-theme="clean_white"] .sena-prajamyam-v,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-prajamyam-h,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-prajamyam-v,
+.sena-thai-board[data-org-theme="clean_slate"] .sena-prajamyam-h,
+.sena-thai-board[data-org-theme="clean_slate"] .sena-prajamyam-v {
+    opacity: 0.35;
 }
 
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-emblem,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-emblem,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-emblem {
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-thai-banner,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-thai-banner,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-thai-banner {
-    background: linear-gradient(90deg, transparent 0%, var(--org-bg-banner) 18%, var(--org-bg-secondary) 50%, var(--org-bg-banner) 82%, transparent 100%);
-    border-top-color: var(--org-gold-dark);
-    border-bottom-color: var(--org-gold-dark);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-thai-banner h3,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-thai-banner h3,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-thai-banner h3 {
-    color: var(--org-text);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-card,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-card,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-card {
-    background: var(--org-card-bg);
-    border: 1px solid var(--org-card-border);
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-card:hover,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-card:hover,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-card:hover {
-    border-color: var(--org-gold);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-card.is-exec,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-card.is-exec,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-card.is-exec {
-    background: linear-gradient(180deg, #ffffff 0%, var(--org-bg-secondary) 100%);
-    border: 2px solid var(--org-gold);
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-card.is-exec .sena-org-name,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-card.is-exec .sena-org-name,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-card.is-exec .sena-org-name {
-    color: var(--org-text);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-photo-frame,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-photo-frame,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-photo-frame {
-    background: #eef2f7;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-avatar-fallback,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-avatar-fallback,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-avatar-fallback {
-    color: #94a3b8;
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-assignments,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-assignments,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-assignments {
-    border-top-color: var(--org-card-border);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-assign-pill.is-area,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-assign-pill.is-area,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-assign-pill.is-area {
-    background: var(--org-area-bg);
-    border-color: var(--org-area-border);
-    color: var(--org-area-ink);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-assign-pill.is-area svg,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-assign-pill.is-area svg,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-assign-pill.is-area svg {
-    color: var(--org-area-ink);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-assign-pill.is-group,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-assign-pill.is-group,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-assign-pill.is-group {
-    background: var(--org-group-bg);
-    border-color: var(--org-group-border);
-    color: var(--org-group-ink);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-assign-pill.is-group svg,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-assign-pill.is-group svg,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-assign-pill.is-group svg {
-    color: var(--org-gold);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-phone-btn,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-phone-btn,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-phone-btn {
-    background: var(--org-area-bg);
-    border-color: var(--org-area-border);
-    color: var(--org-area-ink);
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-phone-btn:hover,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-phone-btn:hover,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-phone-btn:hover {
-    background: var(--org-gold);
-    border-color: var(--org-gold);
-    color: #ffffff;
-}
-
-.sena-thai-board[data-org-theme="clean_white"] .sena-org-empty,
-.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-empty,
-.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-empty {
-    color: var(--org-muted);
-}
-
-.sena-gold-outer-frame {
-    border: 4px solid var(--org-gold);
-    box-shadow:
-        0 22px 54px rgba(15, 23, 42, 0.28),
-        inset 0 0 0 3px var(--org-bg-primary),
-        inset 0 0 0 5px var(--org-gold-dark);
-}
-
-/* 4 Thai Kanok Corners */
 .sena-kanok-corner {
     position: absolute;
-    width: 72px;
-    height: 72px;
-    color: var(--org-gold);
+    width: 92px;
+    height: 92px;
+    z-index: 4;
     pointer-events: none;
-    z-index: 1;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
+}
+.sena-kanok-corner.is-tl { top: 6px; left: 6px; }
+.sena-kanok-corner.is-tr { top: 6px; right: 6px; transform: scaleX(-1); }
+.sena-kanok-corner.is-bl { bottom: 6px; left: 6px; transform: scaleY(-1); }
+.sena-kanok-corner.is-br { bottom: 6px; right: 6px; transform: scale(-1); }
+
+.sena-thai-board[data-org-theme="clean_white"] .sena-kanok-corner,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-kanok-corner,
+.sena-thai-board[data-org-theme="clean_slate"] .sena-kanok-corner {
+    opacity: 0.45;
 }
 
-.sena-kanok-corner.is-tl { top: 10px; left: 10px; }
-.sena-kanok-corner.is-tr { top: 10px; right: 10px; transform: scaleX(-1); }
-.sena-kanok-corner.is-bl { bottom: 10px; left: 10px; transform: scaleY(-1); }
-.sena-kanok-corner.is-br { bottom: 10px; right: 10px; transform: scale(-1); }
-
-/* Board Header */
-.sena-org-board-header {
+.sena-kruai-choeng-strip {
     position: relative;
-    z-index: 2;
+    z-index: 3;
+    height: 22px;
+    width: 100%;
+    opacity: 0.9;
+    background-image: url("data:image/svg+xml,%3Csvg width='44' height='22' viewBox='0 0 44 22' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 22 L22 3 L44 22 Z' fill='%23bf953f' fill-opacity='0.34' stroke='%23e6c26b' stroke-width='1.2'/%3E%3Cpath d='M10 22 L22 9 L34 22 Z' fill='%23fcf6ba' fill-opacity='0.26'/%3E%3Ccircle cx='22' cy='16' r='2.2' fill='%23fcf6ba'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+}
+
+.sena-thai-board[data-org-theme="clean_white"] .sena-kruai-choeng-strip,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-kruai-choeng-strip,
+.sena-thai-board[data-org-theme="clean_slate"] .sena-kruai-choeng-strip {
+    opacity: 0.25;
+}
+
+/* Inner Padding & Header */
+.sena-org-inner {
+    position: relative;
+    z-index: 3;
+    padding: 36px 40px 32px;
+}
+
+.sena-org-board-header {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6754,13 +6709,20 @@ body.mobile-nav-open {
     margin-bottom: 24px;
 }
 
+.sena-top-crest {
+    width: min(248px, 68%);
+    height: auto;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.24));
+}
+
 .sena-org-emblem {
-    width: 76px;
-    height: 76px;
+    width: 78px;
+    height: 78px;
     border-radius: 999px;
-    border: 2.5px solid var(--org-gold);
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+    border: 2.5px solid var(--org-gold-2);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 0 0 2px var(--org-bg-edge), 0 0 0 4px var(--org-gold-2), 0 6px 18px rgba(0, 0, 0, 0.35);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -6784,24 +6746,49 @@ body.mobile-nav-open {
 
 .sena-org-board-title {
     margin: 0;
-    font-family: 'Noto Serif Thai', var(--font-thai), serif;
-    font-size: clamp(1.55rem, 3vw, 2.35rem);
-    font-weight: 800;
-    line-height: 1.3;
+    font-family: 'Charm', 'Noto Serif Thai', var(--font-thai), serif;
+    font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+    font-weight: 700;
+    line-height: 1.28;
     letter-spacing: 0.02em;
-    background: linear-gradient(180deg, #fff6cf 0%, #e6c26b 54%, #b88628 100%);
+    background: linear-gradient(180deg, var(--org-gold-1) 0%, var(--org-gold-2) 45%, var(--org-gold-3) 76%, var(--org-gold-4) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+}
+
+.sena-thai-board[data-org-theme="purple-ivory"] .sena-org-board-title,
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-board-title,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-board-title {
+    background: linear-gradient(180deg, #581c87 0%, #3b0764 60%, #1e0338 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: none;
+}
+
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-board-title {
+    background: linear-gradient(180deg, #92400e 0%, #78350f 65%, #451a03 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: none;
+}
+
+.sena-thai-board[data-org-theme="clean_slate"] .sena-org-board-title {
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 60%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
 }
 
 .sena-org-board-subtitle {
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     font-family: 'Noto Serif Thai', var(--font-thai), serif;
-    font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-    font-weight: 600;
-    color: var(--org-gold-light);
+    font-size: clamp(0.98rem, 1.6vw, 1.2rem);
+    font-weight: 700;
+    color: var(--org-text-title);
 }
 
 .sena-org-divider {
@@ -6809,31 +6796,31 @@ body.mobile-nav-open {
     align-items: center;
     justify-content: center;
     gap: 12px;
-    width: min(360px, 80%);
-    margin-top: 12px;
+    width: min(400px, 84%);
+    margin-top: 10px;
 }
 
 .sena-org-divider span {
     flex: 1;
-    height: 1.5px;
-    background: linear-gradient(90deg, transparent, var(--org-gold));
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--org-gold-2), var(--org-gold-1));
 }
 
 .sena-org-divider span:last-child {
-    background: linear-gradient(270deg, transparent, var(--org-gold));
+    background: linear-gradient(270deg, transparent, var(--org-gold-2), var(--org-gold-1));
 }
 
 .sena-org-divider svg {
-    width: 18px;
-    height: 18px;
-    color: var(--org-gold);
+    width: 20px;
+    height: 20px;
+    color: var(--org-gold-1);
     flex-shrink: 0;
 }
 
-/* Tiers & Golden Connectors */
+/* =====================================================
+   Tiers, Flanking Executive Wings, Diamond Connectors & Banners
+   ===================================================== */
 .sena-org-tier {
-    position: relative;
-    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6847,62 +6834,121 @@ body.mobile-nav-open {
     display: none !important;
 }
 
+.sena-org-exec-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: 100%;
+}
+
+.sena-org-exec-stage .sena-org-tier-exec {
+    width: auto;
+    max-width: 100%;
+}
+
+.sena-exec-wing {
+    width: 78px;
+    height: 108px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+}
+
+.sena-exec-wing.is-right {
+    transform: scaleX(-1);
+}
+
 .sena-org-connector {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 0;
+    width: 100%;
+    padding: 4px 0 8px;
 }
 
 .sena-gold-line-v {
-    width: 2px;
-    height: 28px;
-    background: linear-gradient(180deg, var(--org-gold-dark), var(--org-gold-light), var(--org-gold-dark));
-    border-radius: 2px;
+    width: 3px;
+    height: 24px;
+    background: linear-gradient(180deg, var(--org-gold-4), var(--org-gold-1), var(--org-gold-4));
+    box-shadow: 0 0 6px rgba(252, 246, 186, 0.3);
 }
 
+.sena-diamond-joint {
+    width: 13px;
+    height: 13px;
+    transform: rotate(45deg);
+    background: var(--org-gold-1);
+    border: 2px solid var(--org-gold-4);
+    margin-top: -3px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.sena-gold-branch-h {
+    position: relative;
+    width: min(360px, 68%);
+    height: 3px;
+    margin-top: -7px;
+    margin-bottom: 18px;
+    background: linear-gradient(90deg, var(--org-gold-4), var(--org-gold-1), var(--org-gold-4));
+}
+
+.sena-branch-drop {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 20px;
+    background: linear-gradient(180deg, var(--org-gold-1), var(--org-gold-4));
+}
+.sena-branch-drop.is-left { left: 0; }
+.sena-branch-drop.is-right { right: 0; }
+
 .sena-thai-banner {
-    width: min(560px, 100%);
-    padding: 7px 22px;
+    width: min(640px, 100%);
+    padding: 8px 26px;
     margin-bottom: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    background: linear-gradient(90deg, transparent 0%, var(--org-bg-banner) 16%, var(--org-bg-secondary) 50%, var(--org-bg-banner) 84%, transparent 100%);
-    border-top: 1.5px solid var(--org-gold);
-    border-bottom: 1.5px solid var(--org-gold);
+    background: var(--org-banner-bg);
+    border-top: 2px solid var(--org-gold-2);
+    border-bottom: 2px solid var(--org-gold-3);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26);
 }
 
 .sena-thai-banner.is-compact {
-    width: min(400px, 100%);
+    width: min(440px, 100%);
 }
 
 .sena-thai-banner h3 {
     margin: 0;
     font-family: 'Noto Serif Thai', var(--font-thai), serif;
-    font-size: 1.04rem;
+    font-size: 1.08rem;
     font-weight: 700;
-    color: var(--org-gold-light);
+    color: var(--org-text-banner);
     letter-spacing: 0.03em;
     text-align: center;
 }
 
-.sena-banner-diamond {
-    color: var(--org-gold);
-    font-size: 0.78rem;
+.sena-banner-star {
+    width: 15px;
+    height: 15px;
+    color: var(--org-gold-1);
+    flex-shrink: 0;
 }
 
-/* Tier Grids */
-.sena-org-tier-exec {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 20px;
-    width: 100%;
+.sena-thai-board[data-org-theme="clean_white"] .sena-banner-star,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-banner-star,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-banner-star {
+    color: var(--org-gold-2);
 }
 
-.sena-org-tier-civil {
+/* =====================================================
+   5 Tier-3 Layout Presets + Tier 1/2/4 Containers
+   ===================================================== */
+.sena-org-tier-exec,
+.sena-org-tier-civil,
+.sena-org-tier-contractors {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -6910,6 +6956,7 @@ body.mobile-nav-open {
     width: 100%;
 }
 
+/* Default 4col */
 .sena-org-tier-employees {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -6917,26 +6964,72 @@ body.mobile-nav-open {
     width: 100%;
 }
 
-.sena-thai-board.is-compact-grid .sena-org-tier-employees {
+/* 6x3 Standard */
+.sena-thai-board.is-layout-6x3 .sena-org-tier-employees {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 11px;
 }
 
-.sena-org-tier-contractors {
+/* 9x2 Panorama */
+.sena-thai-board.is-layout-9x2 .sena-org-tier-employees {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 8px;
+}
+
+/* Wings (Left 3-col + Golden Center Lotus Pillar + Right 3-col) */
+.sena-org-wings-layout {
     display: flex;
-    flex-wrap: wrap;
+    align-items: stretch;
     justify-content: center;
-    gap: 16px;
+    gap: 14px;
     width: 100%;
 }
 
-/* Personnel Card */
+.sena-org-wing-grid {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 11px;
+}
+
+.sena-org-center-pillar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+}
+
+.sena-pillar-line {
+    width: 3px;
+    flex: 1 1 auto;
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--org-gold-4), var(--org-gold-1), var(--org-gold-4));
+}
+
+.sena-pillar-lotus {
+    width: 30px;
+    height: 60px;
+    margin: 8px 0;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+}
+
+/* Horizontal Modern 3-Col Grid */
+.sena-org-tier-employees.is-horizontal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+/* =====================================================
+   Ornate Personnel Card, Nameplate & 4 Portrait Frame Styles
+   ===================================================== */
 .sena-org-card {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.36) 100%);
-    border: 1.5px solid var(--org-gold);
+    background: var(--org-card-bg);
+    border: 1.5px solid var(--org-gold-2);
     border-radius: 14px;
-    padding: 15px 12px 13px;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(250, 228, 163, 0.14);
+    padding: 14px 12px 12px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(252, 246, 186, 0.16);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6946,50 +7039,86 @@ body.mobile-nav-open {
 
 .sena-org-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 14px rgba(230, 194, 107, 0.26);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.44), 0 0 16px var(--org-aura);
+}
+
+.sena-thai-board[data-org-theme="purple-ivory"] .sena-org-card,
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-card,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-card,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-card {
+    box-shadow: 0 5px 15px rgba(15, 23, 42, 0.07);
 }
 
 .sena-org-card.is-exec {
-    width: min(330px, 100%);
-    padding: 20px 18px 18px;
-    border-width: 2.5px;
-    border-color: var(--org-gold-light);
-    background: linear-gradient(180deg, rgba(230, 194, 107, 0.18) 0%, rgba(0, 0, 0, 0.44) 100%);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgba(230, 194, 107, 0.22);
+    width: min(350px, 100%);
+    padding: 20px 18px 14px;
+    background: var(--org-card-exec-bg);
+    border: 2.5px solid var(--org-gold-1);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48), 0 0 28px var(--org-aura);
 }
 
 .sena-org-card.is-civil,
 .sena-org-card.is-contractor {
-    width: min(285px, 100%);
-    padding: 16px 14px 14px;
+    width: min(295px, 100%);
+    padding: 16px 14px 13px;
+}
+
+/* Horizontal Card Layout */
+.sena-org-card.is-horizontal {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+    gap: 12px;
+    padding: 13px 13px 12px;
+}
+
+.sena-org-card.is-horizontal .sena-org-photo-wrap {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+.sena-org-card.is-horizontal .sena-org-card-body {
+    align-items: stretch;
+    min-width: 0;
+}
+
+.sena-org-card.is-horizontal .sena-org-nameplate {
+    text-align: left;
+}
+
+.sena-org-card.is-horizontal .sena-org-contact-row {
+    justify-content: flex-start;
 }
 
 .sena-org-photo-wrap {
     margin-bottom: 10px;
 }
 
+/* 1:1 Portrait Frame synchronized with admin/personnel.php preview */
 .sena-org-photo-frame.portrait-frame {
     width: 90px;
     height: 90px;
     aspect-ratio: 1;
-    border-radius: 14px;
-    border: 2px solid var(--org-gold);
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.52));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42), inset 0 0 10px rgba(0, 0, 0, 0.45);
+    border: 2.5px solid var(--org-gold-2);
+    background: linear-gradient(135deg, #271c33 0%, #140e1c 100%);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42), inset 0 0 0 1px var(--org-gold-1);
     overflow: hidden;
     display: grid;
     place-items: center;
 }
 
-.sena-org-card.is-exec .sena-org-photo-frame.portrait-frame {
-    width: 128px;
-    height: 128px;
-    border-width: 3px;
-    border-color: var(--org-gold-light);
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-photo-frame.portrait-frame,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-photo-frame.portrait-frame,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-photo-frame.portrait-frame {
+    background: #edf2f7;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
 }
 
-.sena-org-photo-frame.portrait-frame.is-arched {
-    border-radius: 50% 50% 14px 14px / 44% 44% 14px 14px;
+.sena-org-card.is-exec .sena-org-photo-frame.portrait-frame {
+    width: 130px;
+    height: 130px;
+    border-width: 3px;
+    border-color: var(--org-gold-1);
 }
 
 .sena-org-card.is-civil .sena-org-photo-frame.portrait-frame {
@@ -6997,13 +7126,38 @@ body.mobile-nav-open {
     height: 102px;
 }
 
-.sena-thai-board.is-compact-grid .sena-org-tier-employees .sena-org-card {
-    padding: 11px 8px 10px;
+.sena-org-card.is-horizontal .sena-org-photo-frame.portrait-frame {
+    width: 78px;
+    height: 78px;
 }
 
-.sena-thai-board.is-compact-grid .sena-org-tier-employees .sena-org-photo-frame.portrait-frame {
-    width: 72px;
-    height: 72px;
+.sena-thai-board.is-layout-6x3 .sena-org-tier-employees .sena-org-photo-frame.portrait-frame,
+.sena-thai-board.is-layout-wings .sena-org-wing-grid .sena-org-photo-frame.portrait-frame {
+    width: 74px;
+    height: 74px;
+}
+
+.sena-thai-board.is-layout-9x2 .sena-org-tier-employees .sena-org-photo-frame.portrait-frame {
+    width: 60px;
+    height: 60px;
+}
+
+/* 4 Distinct Portrait Frame Styles */
+.sena-org-photo-frame.portrait-frame.is-frame-arch {
+    border-radius: 50% 50% 10px 10px / 36% 36% 10px 10px;
+}
+
+.sena-org-photo-frame.portrait-frame.is-frame-medallion {
+    border-radius: 9999px;
+    box-shadow: 0 0 0 2px var(--org-bg-edge), 0 0 0 4px var(--org-gold-2), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.sena-org-photo-frame.portrait-frame.is-frame-oval {
+    border-radius: 50% / 44%;
+}
+
+.sena-org-photo-frame.portrait-frame.is-frame-square {
+    border-radius: 8px;
 }
 
 .sena-org-photo-frame.portrait-frame > img {
@@ -7011,12 +7165,18 @@ body.mobile-nav-open {
 }
 
 .sena-org-avatar-fallback {
-    width: 68%;
-    height: 68%;
-    color: rgba(250, 228, 163, 0.4);
+    width: 66%;
+    height: 66%;
+    color: rgba(252, 246, 186, 0.4);
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-avatar-fallback,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-avatar-fallback,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-avatar-fallback {
+    color: #94a3b8;
 }
 
 .sena-org-avatar-fallback svg {
@@ -7024,6 +7184,7 @@ body.mobile-nav-open {
     height: 100%;
 }
 
+/* Ornate Nameplate inside Card */
 .sena-org-card-body {
     width: 100%;
     display: flex;
@@ -7032,50 +7193,74 @@ body.mobile-nav-open {
     flex: 1 1 auto;
 }
 
+.sena-org-nameplate {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--org-nameplate-bg);
+    border-top: 1.5px solid var(--org-gold-2);
+    border-bottom: 1.5px solid var(--org-gold-3);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-nameplate,
+.sena-thai-board[data-org-theme="clean_ivory"] .sena-org-nameplate,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-nameplate {
+    box-shadow: none;
+    border-top-color: var(--org-gold-4);
+    border-bottom-color: var(--org-gold-4);
+}
+
 .sena-org-name {
     margin: 0;
     font-family: 'Noto Serif Thai', var(--font-thai), serif;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     font-weight: 700;
-    line-height: 1.38;
-    color: var(--org-text);
+    line-height: 1.36;
+    color: var(--org-text-name);
 }
 
 .sena-org-card.is-exec .sena-org-name {
-    font-size: 1.08rem;
-    color: var(--org-gold-light);
+    font-size: 1.06rem;
 }
 
 .sena-org-card.is-civil .sena-org-name {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
 }
 
-.sena-thai-board.is-compact-grid .sena-org-tier-employees .sena-org-name {
-    font-size: 0.8rem;
+.sena-thai-board.is-layout-6x3 .sena-org-tier-employees .sena-org-name,
+.sena-thai-board.is-layout-wings .sena-org-wing-grid .sena-org-name {
+    font-size: 0.78rem;
+}
+
+.sena-thai-board.is-layout-9x2 .sena-org-tier-employees .sena-org-name {
+    font-size: 0.71rem;
 }
 
 .sena-org-position {
     margin: 3px 0 0;
-    font-size: 0.78rem;
-    line-height: 1.4;
-    color: var(--org-muted);
+    font-size: 0.76rem;
+    line-height: 1.38;
+    color: var(--org-text-pos);
 }
 
 .sena-org-card.is-exec .sena-org-position {
-    font-size: 0.84rem;
-    font-weight: 500;
+    font-size: 0.83rem;
 }
 
-.sena-thai-board.is-compact-grid .sena-org-tier-employees .sena-org-position {
-    font-size: 0.71rem;
+.sena-thai-board.is-layout-6x3 .sena-org-tier-employees .sena-org-position,
+.sena-thai-board.is-layout-wings .sena-org-wing-grid .sena-org-position {
+    font-size: 0.69rem;
 }
 
-/* Subdistrict & Study Group Badges inside Thai-Gold Card */
+.sena-thai-board.is-layout-9x2 .sena-org-tier-employees .sena-org-position {
+    font-size: 0.64rem;
+}
+
+/* Subdistrict & Study Group Pills */
 .sena-org-assignments {
     width: 100%;
-    margin-top: 9px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(230, 194, 107, 0.24);
+    margin-top: 8px;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -7087,8 +7272,8 @@ body.mobile-nav-open {
     align-items: flex-start;
     gap: 5px;
     padding: 4px 8px;
-    border-radius: 8px;
-    font-size: 0.73rem;
+    border-radius: 7px;
+    font-size: 0.72rem;
     line-height: 1.38;
 }
 
@@ -7098,34 +7283,32 @@ body.mobile-nav-open {
 }
 
 .sena-org-assign-pill.is-area {
-    background: rgba(230, 194, 107, 0.16);
-    border: 1px solid rgba(230, 194, 107, 0.34);
-    color: #fff6d6;
+    background: var(--org-area-bg);
+    border: 1px solid var(--org-area-border);
+    color: var(--org-area-ink);
     font-weight: 600;
 }
 
-.sena-org-assign-pill.is-area svg {
-    color: var(--org-gold-light);
-}
-
 .sena-org-assign-pill.is-group {
-    background: rgba(0, 0, 0, 0.26);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #f1e6c9;
+    background: var(--org-group-bg);
+    border: 1px solid var(--org-group-border);
+    color: var(--org-group-ink);
 }
 
-.sena-org-assign-pill.is-group svg {
-    color: var(--org-gold);
-}
-
-.sena-thai-board.is-compact-grid .sena-org-tier-employees .sena-org-assign-pill {
+.sena-thai-board.is-layout-6x3 .sena-org-tier-employees .sena-org-assign-pill,
+.sena-thai-board.is-layout-wings .sena-org-wing-grid .sena-org-assign-pill {
     padding: 3px 6px;
-    font-size: 0.67rem;
+    font-size: 0.66rem;
+}
+
+.sena-thai-board.is-layout-9x2 .sena-org-tier-employees .sena-org-assign-pill {
+    padding: 2px 5px;
+    font-size: 0.61rem;
 }
 
 .sena-org-contact-row {
     margin-top: auto;
-    padding-top: 9px;
+    padding-top: 8px;
     width: 100%;
     display: flex;
     justify-content: center;
@@ -7137,10 +7320,10 @@ body.mobile-nav-open {
     gap: 5px;
     padding: 4px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(230, 194, 107, 0.42);
-    background: rgba(0, 0, 0, 0.28);
-    color: var(--org-gold-light);
-    font-size: 0.74rem;
+    border: 1px solid var(--org-phone-border);
+    background: var(--org-phone-bg);
+    color: var(--org-phone-ink);
+    font-size: 0.73rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-decoration: none;
@@ -7148,17 +7331,30 @@ body.mobile-nav-open {
 }
 
 .sena-org-phone-btn:hover {
-    background: var(--org-gold);
-    border-color: var(--org-gold-light);
+    background: var(--org-gold-2);
+    border-color: var(--org-gold-1);
     color: #1c1917;
 }
 
+.sena-thai-board[data-org-theme="clean_white"] .sena-org-phone-btn:hover,
+.sena-thai-board[data-org-theme="clean_lavender"] .sena-org-phone-btn:hover,
+.sena-thai-board[data-org-theme="purple-ivory"] .sena-org-phone-btn:hover {
+    background: #5b21b6;
+    border-color: #5b21b6;
+    color: #ffffff;
+}
+
+.sena-lotus-pedestal {
+    width: 112px;
+    height: 16px;
+    margin-top: 10px;
+    opacity: 0.92;
+}
+
 .sena-org-empty {
-    position: relative;
-    z-index: 2;
     padding: 36px 20px;
     text-align: center;
-    color: var(--org-gold-light);
+    color: var(--org-text-title);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -7170,28 +7366,63 @@ body.mobile-nav-open {
     font-size: 0.95rem;
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 1140px) {
+/* =====================================================
+   Responsive Breakpoints
+   ===================================================== */
+@media (max-width: 1240px) {
+    .sena-thai-board.is-layout-9x2 .sena-org-tier-employees {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .sena-thai-board.is-layout-6x3 .sena-org-tier-employees {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .sena-org-wings-layout {
+        flex-direction: column;
+    }
+
+    .sena-org-center-pillar {
+        display: none;
+    }
+
+    .sena-org-tier-employees.is-horizontal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 960px) {
+    .sena-org-inner {
+        padding: 30px 26px 26px;
+    }
+
+    .sena-kanok-corner {
+        width: 64px;
+        height: 64px;
+    }
+
     .sena-org-tier-employees,
-    .sena-thai-board.is-compact-grid .sena-org-tier-employees {
+    .sena-thai-board.is-layout-6x3 .sena-org-tier-employees,
+    .sena-thai-board.is-layout-9x2 .sena-org-tier-employees {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 820px) {
-    .sena-thai-board {
-        padding: 26px 16px 28px;
-    }
-
-    .sena-kanok-corner {
-        width: 48px;
-        height: 48px;
+@media (max-width: 720px) {
+    .sena-exec-wing {
+        display: none;
     }
 
     .sena-org-tier-employees,
-    .sena-thai-board.is-compact-grid .sena-org-tier-employees {
+    .sena-thai-board.is-layout-6x3 .sena-org-tier-employees,
+    .sena-thai-board.is-layout-9x2 .sena-org-tier-employees,
+    .sena-org-wing-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+    }
+
+    .sena-org-tier-employees.is-horizontal-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .personnel-match-count {
@@ -7206,21 +7437,28 @@ body.mobile-nav-open {
     }
 
     .personnel-board-section {
-        padding: 16px 0 36px;
+        padding: 14px 0 34px;
     }
 
-    .sena-thai-board {
-        padding: 22px 12px 24px;
-        border-width: 3px;
+    .sena-org-inner {
+        padding: 24px 16px 20px;
+    }
+
+    .sena-prajamyam-h,
+    .sena-prajamyam-v {
+        opacity: 0.55;
     }
 
     .sena-kanok-corner {
-        width: 38px;
-        height: 38px;
+        width: 44px;
+        height: 44px;
     }
 
     .sena-org-tier-employees,
-    .sena-thai-board.is-compact-grid .sena-org-tier-employees {
+    .sena-thai-board.is-layout-6x3 .sena-org-tier-employees,
+    .sena-thai-board.is-layout-9x2 .sena-org-tier-employees,
+    .sena-org-wing-grid,
+    .sena-org-tier-employees.is-horizontal-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 10px;
     }
@@ -7234,17 +7472,13 @@ body.mobile-nav-open {
     .personnel-controls-card {
         padding: 12px;
     }
-
-    .personnel-picker-label {
-        display: none;
-    }
 }
 
-/* Print Styling: Output Pure Thai-Gold Org Chart in Landscape */
+/* Print Styling: Output Pure Ornate Thai Org Chart in Landscape */
 @media print {
     @page {
         size: landscape;
-        margin: 6mm;
+        margin: 5mm;
     }
 
     body {
@@ -7278,23 +7512,18 @@ body.mobile-nav-open {
     .sena-thai-board {
         box-shadow: none !important;
         border-radius: 0 !important;
-        padding: 18px 16px !important;
     }
 
-    .sena-org-tier-employees {
-        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-        gap: 8px !important;
+    .sena-org-inner {
+        padding: 20px 24px 16px !important;
     }
 
     .sena-org-card {
         break-inside: avoid;
         page-break-inside: avoid;
-        padding: 10px 8px !important;
     }
 
     .sena-org-contact-row {
         display: none !important;
     }
 }
-
-
