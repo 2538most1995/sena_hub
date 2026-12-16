@@ -93,6 +93,19 @@
     color: #fff;
 }
 
+.public-catalog-pill.is-drive {
+    gap: .35rem;
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #047857;
+}
+
+.public-catalog-pill.is-drive:hover {
+    background: #047857;
+    border-color: #047857;
+    color: #fff;
+}
+
 .public-catalog-actions {
     display: flex;
     align-items: center;

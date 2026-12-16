@@ -54,6 +54,12 @@ include __DIR__ . '/includes/header.php';
         <button type="submit" class="public-catalog-button">ค้นหา</button>
     </form>
     <?php if (!$failed && !empty($categories)): ?>
+    <?php
+    $driveFolders = getSenaOfficialDriveFolders();
+    $activeDriveFolder = ($category !== '' && isset($driveFolders['categories'][$category]))
+        ? $driveFolders['categories'][$category]
+        : $driveFolders['root'];
+    ?>
     <nav class="public-catalog-pills" aria-label="เลือกหมวดหมู่เอกสารอย่างรวดเร็ว">
         <a class="public-catalog-pill<?= $category === '' ? ' is-active' : '' ?>" href="<?= e($path . ($query !== '' ? '?' . http_build_query(['q' => $query]) : '')) ?>">ทุกหมวดหมู่</a>
         <?php foreach ($categories as $name): ?>
@@ -63,6 +69,12 @@ include __DIR__ . '/includes/header.php';
             ?>
             <a class="public-catalog-pill<?= $category === $name ? ' is-active' : '' ?>" href="<?= e($path . '?' . http_build_query($pillParams)) ?>"><?= e($name) ?></a>
         <?php endforeach; ?>
+        <?php if (!empty($activeDriveFolder['url'])): ?>
+            <a class="public-catalog-pill is-drive" href="<?= e($activeDriveFolder['url']) ?>" target="_blank" rel="noopener noreferrer" title="เปิดโฟลเดอร์ Google Drive <?= e($activeDriveFolder['name']) ?>">
+                <i data-lucide="folder-open" style="width:14px;height:14px" aria-hidden="true"></i>
+                <span>เปิดโฟลเดอร์ Google Drive<?= $category !== '' ? ' หมวดนี้' : ' ทั้งหมด' ?> ↗</span>
+            </a>
+        <?php endif; ?>
     </nav>
     <?php endif; ?>
     <?php if ($failed): ?>
