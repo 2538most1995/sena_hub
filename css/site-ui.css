@@ -10,6 +10,26 @@ body {
     --site-feature-title: clamp(1.08rem, 1rem + .18vw, 1.2rem);
 }
 
+html.site-theme-bw {
+    filter: grayscale(100%) contrast(1.04) !important;
+    -webkit-filter: grayscale(100%) contrast(1.04) !important;
+}
+
+/* Prevent double-filtering media when root <html> already applies full-page grayscale */
+html.site-theme-bw img,
+html.site-theme-bw video,
+html.site-theme-bw .hero-slide-bg {
+    filter: none !important;
+}
+
+/* Ensure Top-Layer Popovers and Dialogs stay monochrome across all browser engines */
+html.site-theme-bw :popover-open,
+html.site-theme-bw dialog[open],
+html.site-theme-bw .sena-cal-popover,
+html.site-theme-bw .sena-cal-modal {
+    filter: grayscale(100%);
+}
+
 body.site-theme-bw {
     --site-panel: #efefef;
     --site-line: #a9a9a9;

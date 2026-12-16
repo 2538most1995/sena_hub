@@ -101,8 +101,10 @@ function initSiteTools() {
 
     const applyTheme = (mode) => {
         const normalized = ['normal', 'bw', 'yellow'].includes(mode) ? mode : 'normal';
+        root.classList.remove('site-theme-bw', 'site-theme-yellow');
         document.body.classList.remove('site-theme-bw', 'site-theme-yellow');
         if (normalized !== 'normal') {
+            root.classList.add(`site-theme-${normalized}`);
             document.body.classList.add(`site-theme-${normalized}`);
         }
 
