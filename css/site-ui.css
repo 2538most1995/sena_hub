@@ -6746,16 +6746,17 @@ body.mobile-nav-open {
 
 .sena-org-board-title {
     margin: 0;
-    font-family: 'Charm', 'Noto Serif Thai', var(--font-thai), serif;
-    font-size: clamp(1.9rem, 3.6vw, 2.9rem);
-    font-weight: 700;
-    line-height: 1.28;
-    letter-spacing: 0.02em;
-    background: linear-gradient(180deg, var(--org-gold-1) 0%, var(--org-gold-2) 45%, var(--org-gold-3) 76%, var(--org-gold-4) 100%);
+    padding: 6px 12px 8px;
+    font-family: 'Noto Serif Thai', var(--font-thai), serif;
+    font-size: clamp(1.75rem, 3.1vw, 2.45rem);
+    font-weight: 800;
+    line-height: 1.48;
+    letter-spacing: 0.01em;
+    background: linear-gradient(180deg, var(--org-gold-1) 0%, var(--org-gold-2) 48%, var(--org-gold-3) 82%, var(--org-gold-4) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.36));
 }
 
 .sena-thai-board[data-org-theme="purple-ivory"] .sena-org-board-title,
