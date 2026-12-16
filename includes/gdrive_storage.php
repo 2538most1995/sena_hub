@@ -237,6 +237,35 @@ function gdrivePreviewUrl(string $url): string {
 }
 
 /**
+ * อ่าน/สร้างตั้งค่า AI Auto-Publisher API (สำหรับให้ AI Skill อัปโหลดขึ้นเว็บตรงโดยไม่ต้องเข้าหลังบ้าน)
+ */
+function gdriveGetAiPublisherConfig(PDO $db, bool $refresh = false): array {
+    static $cache = null;
+    if ($cache !== null && !$refresh) {
+        return $cache;
+    }
+    $enabled = gdriveSettingRead($db, 'ai_publish_enabled', '1') === '1';
+    $token = trim(gdriveSettingRead($db, 'ai_publish_api_token', ''));
+    if ($token === '') {
+        try {
+            $token = bin2hex(random_bytes(32));
+            gdriveSettingWrite($db, 'ai_publish_api_token', $token);
+        } catch (Throwable $e) {
+            $token = hash('sha256', __DIR__ . '|sena_ai_publish_token');
+        }
+    }
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'krumost.com');
+    $endpointUrl = $scheme . '://' . $host . rtrim((string)(defined('BASE_URL') ? BASE_URL : ''), '/') . '/api/ai_publish.php';
+    $cache = [
+        'enabled' => $enabled,
+        'token' => $token,
+        'endpoint_url' => $endpointUrl,
+    ];
+    return $cache;
+}
+
+/**
  * ดึง Google Drive File ID ทั้งหมดที่ฝังอยู่ในเนื้อหา HTML (เช่น รูปในข่าว / อัลบั้มกริด)
  */
 function gdriveExtractAllFileIdsFromHtml(string $html): array {

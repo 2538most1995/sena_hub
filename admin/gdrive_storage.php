@@ -139,9 +139,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#migration');
         exit;
     }
+
+    if ($formAction === 'save_ai_publisher') {
+        gdriveSettingWrite($db, 'ai_publish_enabled', isset($_POST['ai_publish_enabled']) ? '1' : '0');
+        $tok = trim((string)($_POST['ai_pub_token'] ?? ''));
+        if ($tok !== '') {
+            if (!preg_match('/^[A-Za-z0-9_-]{16,128}$/', $tok)) {
+                $_SESSION['message'] = 'AI API Token ต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลข 16–128 ตัวอักษร';
+                $_SESSION['message_type'] = 'danger';
+                header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#ai-publisher');
+                exit;
+            }
+            gdriveSettingWrite($db, 'ai_publish_api_token', $tok);
+        }
+        $_SESSION['message'] = 'บันทึกการตั้งค่า AI Auto-Publisher API เรียบร้อยแล้ว';
+        $_SESSION['message_type'] = 'success';
+        header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#ai-publisher');
+        exit;
+    }
+
+    if ($formAction === 'regen_ai_token') {
+        gdriveSettingWrite($db, 'ai_publish_api_token', bin2hex(random_bytes(32)));
+        $_SESSION['message'] = 'สร้าง AI API Token ใหม่เรียบร้อยแล้ว (อย่าลืมอัปเดตในเครื่อง Mac ที่ ~/.config/sena-hub/config.env)';
+        $_SESSION['message_type'] = 'success';
+        header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#ai-publisher');
+        exit;
+    }
 }
 
 $cfg = gdriveGetConfig($db, true);
+$aiPubCfg = gdriveGetAiPublisherConfig($db, true);
 $defaults = gdriveDefaultFolders();
 $serverUsage = gdriveScanServerUploads();
 $migratable = gdriveCountMigratableLocalRecords($db);
@@ -541,6 +568,83 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <?php else: ?>
                     <p style="color:var(--admin-text-muted);">ยังไม่พบไฟล์ในโฟลเดอร์ uploads/</p>
                 <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Auto-Publisher API (สำหรับสกิล sena-web-publisher) -->
+<div class="card" id="ai-publisher" style="margin-top:20px;">
+    <div class="card-header">
+        <h2><i data-lucide="bot" style="width:18px;height:18px;vertical-align:middle;margin-right:6px"></i>AI Auto-Publisher API (อัปโหลดเอกสารและข่าวผ่านแชท AI)</h2>
+        <span class="gd-pill <?= $aiPubCfg['enabled'] ? 'is-ok' : 'is-warn' ?>">
+            <?= $aiPubCfg['enabled'] ? 'เปิดใช้งานพร้อมรับคำสั่ง AI' : 'ปิดใช้งานอยู่' ?>
+        </span>
+    </div>
+    <div class="card-body">
+        <div class="gd-two-col" style="gap:20px;">
+            <form method="POST" data-no-font-size-controls>
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                <input type="hidden" name="form_action" value="save_ai_publisher">
+
+                <div class="toggle-grid" style="margin-bottom:14px;">
+                    <div class="toggle-field">
+                        <div class="toggle-copy">
+                            <strong>เปิดใช้งาน AI Auto-Publisher API</strong>
+                            <span>ให้สกิล <code>sena-web-publisher</code> อัปโหลดไฟล์เข้า Drive และโพสต์ลงเว็บได้ทันทีโดยไม่ต้องล็อกอินหลังบ้าน</span>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" name="ai_publish_enabled" value="1" <?= $aiPubCfg['enabled'] ? 'checked' : '' ?>>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Endpoint URL</label>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" class="form-control" value="<?= e($aiPubCfg['endpoint_url']) ?>" readonly style="font-family:monospace;font-size:.82rem;">
+                        <button type="button" class="btn btn-sm btn-outline" data-copy-text="<?= e($aiPubCfg['endpoint_url']) ?>">
+                            <i data-lucide="copy" style="width:14px;height:14px"></i> คัดลอก
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="aiPubTokenInput">AI API Token (Header: <code>X-Sena-Api-Key</code>)</label>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" id="aiPubTokenInput" name="ai_pub_token" class="form-control" value="<?= e($aiPubCfg['token']) ?>" required style="font-family:monospace;font-size:.8rem;">
+                        <button type="button" class="btn btn-sm btn-outline" data-copy-target="#aiPubTokenInput">
+                            <i data-lucide="copy" style="width:14px;height:14px"></i> คัดลอก
+                        </button>
+                    </div>
+                    <small style="color:var(--admin-text-muted);display:block;margin-top:4px;">สามารถวาง Token เดียวกันทั้งบน MAMP และโฮสต์จริงได้ เก็บเป็นความลับห้ามเปิดเผยต่อสาธารณะ</small>
+                </div>
+
+                <div class="form-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="save" style="width:15px;height:15px"></i> บันทึกการตั้งค่า API</button>
+                    <button type="submit" formnovalidate name="form_action" value="regen_ai_token" class="btn btn-outline btn-sm" onclick="return confirm('สร้าง AI API Token ใหม่? Token เดิมจะใช้ไม่ได้ทันที');">สร้าง Token ใหม่</button>
+                </div>
+            </form>
+
+            <div>
+                <h3 style="margin:0 0 8px;font-size:.94rem;">วิธีเชื่อมกับสกิล <code>sena-web-publisher</code> บนเครื่อง Mac</h3>
+                <p style="margin:0 0 10px;font-size:.82rem;color:#475569;line-height:1.55;">
+                    รองรับคำสั่งแชท AI ครบทั้ง <strong>เอกสาร/คู่มือ, ประกาศจัดซื้อจัดจ้าง, ข่าวประชาสัมพันธ์ (+อัลบั้มรูป), จดหมายข่าว, บทความ, รายงานผลประจำเดือน และปฏิทินงาน</strong>
+                </p>
+                <?php
+                $envSnippet = "SENA_API_URL=\"" . $aiPubCfg['endpoint_url'] . "\"\nSENA_API_TOKEN=\"" . $aiPubCfg['token'] . "\"";
+                ?>
+                <div class="gd-code-toolbar">
+                    <span>บันทึกไว้ที่ <code>~/.config/sena-hub/config.env</code></span>
+                    <button type="button" class="btn btn-sm btn-outline" data-copy-target="#aiEnvSnippet">
+                        <i data-lucide="copy" style="width:14px;height:14px"></i> คัดลอก config.env
+                    </button>
+                </div>
+                <textarea id="aiEnvSnippet" class="gd-code-box" readonly rows="3"><?= e($envSnippet) ?></textarea>
+                <small style="display:block;margin-top:8px;color:#64748b;">
+                    ตัวอย่างคำสั่งในแชท AI: <em>“ช่วยลงประกาศจัดซื้อจัดจ้างจากไฟล์ PDF นี้ให้หน่อย”</em> หรือ <em>“เอารูปกิจกรรม 4 รูปนี้ลงข่าวประชาสัมพันธ์ขึ้นเว็บจริงเลย”</em>
+                </small>
             </div>
         </div>
     </div>

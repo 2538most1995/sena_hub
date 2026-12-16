@@ -1,0 +1,508 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * SENA Digital Hub — AI Auto-Publisher REST API
+ *
+ * เปิดให้ AI Skill (เช่น sena-web-publisher) อัปโหลดเอกสาร ประกาศจัดซื้อจัดจ้าง
+ * ข่าวประชาสัมพันธ์ จดหมายข่าว บทความ รายงานผลประจำเดือน และกิจกรรมปฏิทินขึ้นเว็บได้โดยตรง
+ * ยืนยันตัวตนด้วย API Token (X-Sena-Api-Key / Authorization: Bearer) และรองรับ Google Drive File ID
+ */
+
+header('Content-Type: application/json; charset=UTF-8');
+header('X-Robots-Tag: noindex, nofollow');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/gdrive_storage.php';
+require_once __DIR__ . '/../includes/home_agency_blocks.php';
+require_once __DIR__ . '/../includes/agency_calendar.php';
+
+function aiPubJson(array $payload, int $status = 200): never {
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    aiPubJson(['ok' => false, 'error' => 'Method not allowed (POST required)'], 405);
+}
+
+$rawBody = (string)file_get_contents('php://input');
+$data = json_decode($rawBody, true);
+if (!is_array($data)) {
+    aiPubJson(['ok' => false, 'error' => 'Invalid JSON request body'], 400);
+}
+
+$db = getDB();
+$aiCfg = gdriveGetAiPublisherConfig($db, true);
+
+if (!$aiCfg['enabled']) {
+    aiPubJson(['ok' => false, 'error' => 'AI Publisher API ถูกปิดใช้งานอยู่ (เปิดได้ที่หน้า คลังเก็บไฟล์ Google Drive)'], 503);
+}
+
+// Extract API token from X-Sena-Api-Key, Authorization: Bearer, or JSON fallback
+$providedToken = '';
+if (!empty($_SERVER['HTTP_X_SENA_API_KEY'])) {
+    $providedToken = trim((string)$_SERVER['HTTP_X_SENA_API_KEY']);
+} elseif (!empty($_SERVER['HTTP_AUTHORIZATION']) && preg_match('/^Bearer\s+(.+)$/i', (string)$_SERVER['HTTP_AUTHORIZATION'], $m)) {
+    $providedToken = trim($m[1]);
+} elseif (!empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION']) && preg_match('/^Bearer\s+(.+)$/i', (string)$_SERVER['REDIRECT_HTTP_AUTHORIZATION'], $m)) {
+    $providedToken = trim($m[1]);
+} elseif (isset($data['api_key']) && is_string($data['api_key'])) {
+    $providedToken = trim($data['api_key']);
+}
+
+if ($providedToken === '' || !hash_equals($aiCfg['token'], $providedToken)) {
+    aiPubJson(['ok' => false, 'error' => 'API Token ไม่ถูกต้องหรือไม่ได้ระบุ (X-Sena-Api-Key)'], 401);
+}
+
+$action = trim((string)($data['action'] ?? 'ping'));
+
+// Helper: clean Google Drive ID validator & URL builder
+$resolveDriveViewUrl = static function (array $input, string $idKey = 'drive_file_id', string $urlKey = 'file_url'): string {
+    $id = trim((string)($input[$idKey] ?? ''));
+    if ($id !== '' && preg_match('/^[A-Za-z0-9_-]{15,100}$/', $id)) {
+        return 'https://drive.google.com/file/d/' . $id . '/view?usp=sharing';
+    }
+    $folderId = trim((string)($input['drive_folder_id'] ?? ''));
+    if ($folderId !== '' && preg_match('/^[A-Za-z0-9_-]{15,100}$/', $folderId)) {
+        return 'https://drive.google.com/drive/folders/' . $folderId . '?usp=sharing';
+    }
+    $rawUrl = trim((string)($input[$urlKey] ?? ''));
+    if ($rawUrl !== '' && preg_match('#^https?://#i', $rawUrl)) {
+        return monthlyReportSafeUrl($rawUrl);
+    }
+    return '';
+};
+
+$resolveDriveImageUrl = static function (array $input, string $idKey = 'drive_image_id', string $urlKey = 'image_url'): string {
+    $id = trim((string)($input[$idKey] ?? ''));
+    if ($id !== '' && preg_match('/^[A-Za-z0-9_-]{15,100}$/', $id)) {
+        return gdriveImageUrl($id, 1600);
+    }
+    $rawUrl = trim((string)($input[$urlKey] ?? ''));
+    if ($rawUrl !== '') {
+        if (gdriveIsUrl($rawUrl)) {
+            return gdriveImageUrl($rawUrl, 1600);
+        }
+        if (preg_match('#^https?://#i', $rawUrl)) {
+            return monthlyReportSafeUrl($rawUrl);
+        }
+    }
+    return '';
+};
+
+$buildGalleryHtml = static function (array $galleryIds, string $altPrefix = 'ภาพกิจกรรม'): string {
+    $cleanIds = [];
+    foreach ($galleryIds as $val) {
+        $s = trim((string)$val);
+        $fid = preg_match('/^[A-Za-z0-9_-]{15,100}$/', $s) ? $s : gdriveExtractFileId($s);
+        if ($fid !== '') {
+            $cleanIds[] = $fid;
+        }
+    }
+    $cleanIds = array_values(array_unique($cleanIds));
+    if (empty($cleanIds)) return '';
+
+    $count = count($cleanIds);
+    $cols = $count <= 4 ? 2 : ($count <= 9 ? 3 : 4);
+    $itemsHtml = '';
+    foreach ($cleanIds as $i => $fid) {
+        $src = e(gdriveImageUrl($fid, 1600));
+        $alt = e($altPrefix . ' (' . ($i + 1) . ')');
+        $itemsHtml .= '<figure class="album-grid-item"><img src="' . $src . '" alt="' . $alt . '" loading="lazy"></figure>';
+    }
+    return '<div class="image-album-grid cols-' . $cols . '">' . $itemsHtml . '</div>';
+};
+
+$defaultAuthorId = static function (PDO $db): int {
+    try {
+        $uid = (int)$db->query("SELECT id FROM users ORDER BY id ASC LIMIT 1")->fetchColumn();
+        if ($uid > 0) return $uid;
+    } catch (Throwable $e) {
+    }
+    return 1;
+};
+
+$siteBaseUrl = (function (): string {
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'krumost.com');
+    return $scheme . '://' . $host . rtrim((string)(defined('BASE_URL') ? BASE_URL : ''), '/');
+})();
+
+try {
+    // ─── 1. PING / METADATA DISCOVERY ───
+    if ($action === 'ping') {
+        $gdCfg = gdriveGetConfig($db, true);
+        $defaults = gdriveDefaultFolders();
+        $newsCats = getCategoriesByType('news');
+        $nlCats = getCategoriesByType('newsletter');
+        $artCats = getCategoriesByType('article');
+        aiPubJson([
+            'ok' => true,
+            'service' => 'SENA Digital Hub AI Auto-Publisher API',
+            'site_url' => $siteBaseUrl . '/',
+            'drive_root_folder_id' => $gdCfg['root_folder_id'],
+            'drive_folders' => [
+                'categories' => array_merge($defaults['categories'], $gdCfg['folder_map']),
+                'modules' => $defaults['modules'],
+            ],
+            'doc_categories' => getDocCategories(),
+            'procurement_types' => procurementNoticeTypes(),
+            'news_categories' => array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => (string)$c['name']], $newsCats),
+            'newsletter_categories' => array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => (string)$c['name']], $nlCats),
+            'article_categories' => array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => (string)$c['name']], $artCats),
+            'calendar_categories' => array_keys(agencyCalendarCategories()),
+        ]);
+    }
+
+    // ─── 2. PUBLISH DOCUMENT (downloads) ───
+    if ($action === 'publish_document') {
+        $title = trim((string)($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 500) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อเอกสาร (title)'], 422);
+        }
+        $description = trim((string)($data['description'] ?? ''));
+        $docCategory = trim((string)($data['doc_category'] ?? 'คู่มือ/แนวทาง สกร.'));
+        if ($docCategory === '') $docCategory = 'ทั่วไป';
+        if (!in_array($docCategory, getDocCategories(), true)) {
+            gdriveAddCustomDocCategory($db, $docCategory);
+        }
+        $fileUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'file_url');
+        if ($fileUrl === '') {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุ drive_file_id หรือ file_url'], 422);
+        }
+        $fileType = strtoupper(trim((string)($data['file_type'] ?? 'PDF')));
+        if (!in_array($fileType, ['PDF', 'DOC', 'XLS', 'PPT', 'WEB'], true)) {
+            $fileType = 'PDF';
+        }
+        $fileSize = trim((string)($data['file_size'] ?? ''));
+        $sortOrder = (int)($data['sort_order'] ?? 0);
+        $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
+
+        $stmt = $db->prepare(
+            "INSERT INTO downloads (title, description, file_path, file_url, file_type, file_size, doc_category, sort_order, is_active)
+             VALUES (?, ?, '', ?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([$title, $description, $fileUrl, $fileType, $fileSize, $docCategory, $sortOrder, $isActive]);
+        $newId = (int)$db->lastInsertId();
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'downloads',
+            'id' => $newId,
+            'title' => $title,
+            'doc_category' => $docCategory,
+            'drive_url' => $fileUrl,
+            'preview_url' => gdrivePreviewUrl($fileUrl),
+            'web_url' => $siteBaseUrl . '/downloads.php?' . http_build_query(['category' => $docCategory]),
+            'home_url' => $siteBaseUrl . '/#procurement',
+            'message' => 'เผยแพร่เอกสารเรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 3. PUBLISH PROCUREMENT NOTICE (procurement_notices) ───
+    if ($action === 'publish_procurement') {
+        ensureProcurementNoticesTable($db);
+        $title = trim((string)($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อเรื่องประกาศจัดซื้อจัดจ้าง (title)'], 422);
+        }
+        $types = procurementNoticeTypes();
+        $noticeType = trim((string)($data['notice_type'] ?? 'invitation'));
+        $newTypeLabel = trim((string)($data['new_notice_type_label'] ?? ''));
+        if ($newTypeLabel !== '') {
+            $res = gdriveAddCustomProcurementType($db, $newTypeLabel, (string)($data['new_notice_type_tone'] ?? 'teal'));
+            if (!empty($res['slug'])) {
+                $types = procurementNoticeTypes();
+                $noticeType = (string)$res['slug'];
+            }
+        } elseif (!isset($types[$noticeType])) {
+            // Match by Thai label if caller passed label directly
+            $matched = '';
+            foreach ($types as $k => $info) {
+                if ($info['label'] === $noticeType) {
+                    $matched = $k;
+                    break;
+                }
+            }
+            $noticeType = $matched !== '' ? $matched : 'invitation';
+        }
+        $referenceNo = trim((string)($data['reference_no'] ?? ''));
+        $fiscalYear = trim((string)($data['fiscal_year'] ?? ''));
+        if ($fiscalYear === '' || !preg_match('/^\d{4}$/', $fiscalYear)) {
+            $fiscalYear = (string)((int)date('Y') + 543 + ((int)date('n') >= 10 ? 1 : 0));
+        }
+        $budgetRaw = str_replace(',', '', trim((string)($data['budget_amount'] ?? '')));
+        $budgetAmount = ($budgetRaw !== '' && is_numeric($budgetRaw) && (float)$budgetRaw >= 0) ? round((float)$budgetRaw, 2) : null;
+        $publishedDate = trim((string)($data['published_date'] ?? date('Y-m-d')));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $publishedDate)) {
+            $publishedDate = date('Y-m-d');
+        }
+        $externalUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'external_url');
+        $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
+
+        $stmt = $db->prepare(
+            "INSERT INTO procurement_notices (title, notice_type, reference_no, fiscal_year, budget_amount, published_date, file_path, external_url, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, '', ?, ?)"
+        );
+        $stmt->execute([$title, $noticeType, $referenceNo, $fiscalYear, $budgetAmount, $publishedDate, $externalUrl, $isActive]);
+        $newId = (int)$db->lastInsertId();
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'procurement_notices',
+            'id' => $newId,
+            'title' => $title,
+            'notice_type' => $noticeType,
+            'drive_url' => $externalUrl,
+            'web_url' => $siteBaseUrl . '/procurement.php',
+            'home_url' => $siteBaseUrl . '/#procurement',
+            'message' => 'เผยแพร่ประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 4. PUBLISH NEWS / NEWSLETTER / ARTICLE ───
+    if (in_array($action, ['publish_news', 'publish_newsletter', 'publish_article'], true)) {
+        $map = [
+            'publish_news' => ['table' => 'news', 'cat_type' => 'news', 'has_pin' => true, 'detail' => '/news_detail.php?id='],
+            'publish_newsletter' => ['table' => 'newsletters', 'cat_type' => 'newsletter', 'has_pin' => false, 'detail' => '/news_detail.php?type=newsletter&id='],
+            'publish_article' => ['table' => 'articles', 'cat_type' => 'article', 'has_pin' => false, 'detail' => '/news_detail.php?type=article&id='],
+        ];
+        $meta = $map[$action];
+        $title = trim((string)($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 500) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุหัวข้อ (title) ไม่เกิน 500 ตัวอักษร'], 422);
+        }
+        $excerpt = mb_substr(trim((string)($data['excerpt'] ?? '')), 0, 500);
+        $rawContent = (string)($data['content'] ?? '');
+        if ($rawContent !== '' && !str_contains($rawContent, '<')) {
+            // Convert plain paragraphs into clean HTML paragraphs
+            $paras = preg_split('/\R{2,}/u', trim($rawContent)) ?: [];
+            $rawContent = implode("\n", array_map(static fn($p) => '<p>' . nl2br(e(trim($p))) . '</p>', $paras));
+        }
+        $galleryIds = is_array($data['gallery_drive_ids'] ?? null) ? $data['gallery_drive_ids'] : [];
+        if (!empty($galleryIds)) {
+            $rawContent .= "\n" . $buildGalleryHtml($galleryIds, $title);
+        }
+        $content = sanitizeRichContent($rawContent);
+        $image = $resolveDriveImageUrl($data, 'drive_image_id', 'image_url');
+
+        // Resolve category by ID or name (auto-creating if category_name is new)
+        $categoryId = (int)($data['category_id'] ?? 0) ?: null;
+        $categoryName = trim((string)($data['category_name'] ?? ''));
+        if ($categoryId === null && $categoryName !== '') {
+            $stCat = $db->prepare('SELECT id FROM categories WHERE name = ? AND type = ? LIMIT 1');
+            $stCat->execute([$categoryName, $meta['cat_type']]);
+            $foundId = (int)$stCat->fetchColumn();
+            if ($foundId > 0) {
+                $categoryId = $foundId;
+            } else {
+                $slug = $meta['cat_type'] . '-' . substr(md5($categoryName), 0, 8);
+                $db->prepare('INSERT INTO categories (name, slug, type) VALUES (?, ?, ?)')->execute([$categoryName, $slug, $meta['cat_type']]);
+                $categoryId = (int)$db->lastInsertId();
+            }
+        }
+        $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
+        $isPinned = !empty($data['is_pinned']) ? 1 : 0;
+        $authorId = $defaultAuthorId($db);
+
+        if ($meta['has_pin']) {
+            $stmt = $db->prepare("INSERT INTO {$meta['table']} (title, content, excerpt, image, category_id, is_pinned, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$title, $content, $excerpt, $image, $categoryId, $isPinned, $isActive, $authorId]);
+        } else {
+            $stmt = $db->prepare("INSERT INTO {$meta['table']} (title, content, excerpt, image, category_id, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$title, $content, $excerpt, $image, $categoryId, $isActive, $authorId]);
+        }
+        $newId = (int)$db->lastInsertId();
+
+        aiPubJson([
+            'ok' => true,
+            'module' => $meta['table'],
+            'id' => $newId,
+            'title' => $title,
+            'image_url' => $image,
+            'web_url' => $siteBaseUrl . $meta['detail'] . $newId,
+            'message' => 'เผยแพร่เรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 5. PUBLISH MONTHLY REPORT (monthly_reports) ───
+    if ($action === 'publish_monthly_report') {
+        ensureMonthlyReportsTable($db);
+        $title = trim((string)($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อรายงานผลประจำเดือน (title)'], 422);
+        }
+        $summary = mb_substr(trim((string)($data['summary'] ?? '')), 0, 500);
+        $reportMonth = mb_substr(trim((string)($data['report_month'] ?? '')), 0, 60);
+        $mediaType = trim((string)($data['media_type'] ?? 'pdf'));
+        if (!isset(monthlyReportMediaTypes()[$mediaType])) {
+            $mediaType = 'pdf';
+        }
+        $mediaUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'media_url');
+        $coverImage = $resolveDriveImageUrl($data, 'drive_cover_id', 'cover_image');
+        $sortOrder = (int)($data['sort_order'] ?? 0);
+        $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
+
+        $stmt = $db->prepare(
+            "INSERT INTO monthly_reports (title, summary, report_month, media_type, media_url, file_path, cover_image, sort_order, is_active)
+             VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)"
+        );
+        $stmt->execute([$title, $summary, $reportMonth, $mediaType, $mediaUrl, $coverImage, $sortOrder, $isActive]);
+        $newId = (int)$db->lastInsertId();
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'monthly_reports',
+            'id' => $newId,
+            'title' => $title,
+            'media_url' => $mediaUrl,
+            'cover_image' => $coverImage,
+            'web_url' => $siteBaseUrl . '/monthly_reports.php',
+            'home_url' => $siteBaseUrl . '/#monthly-reports',
+            'message' => 'เผยแพร่รายงานผลประจำเดือนเรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 6. PUBLISH CALENDAR EVENT (agency_calendar_events) ───
+    if ($action === 'publish_calendar') {
+        ensureAgencyCalendarTable($db);
+        $title = trim((string)($data['title'] ?? ''));
+        $startDate = trim((string)($data['start_date'] ?? ''));
+        $endDate = trim((string)($data['end_date'] ?? $startDate));
+        if ($title === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อกิจกรรม (title) และวันที่เริ่มต้น (start_date รูปแบบ YYYY-MM-DD)'], 422);
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate) || $endDate < $startDate) {
+            $endDate = $startDate;
+        }
+        $category = trim((string)($data['category'] ?? 'other'));
+        if ($category === 'self_dev') $category = 'self_development';
+        if (!isset(agencyCalendarCategories()[$category])) {
+            $category = 'other';
+        }
+        $startTime = mb_substr(trim((string)($data['start_time'] ?? '')), 0, 10);
+        $endTime = mb_substr(trim((string)($data['end_time'] ?? '')), 0, 10);
+        $location = mb_substr(trim((string)($data['location'] ?? '')), 0, 255);
+        $description = trim((string)($data['description'] ?? ''));
+        $url = $resolveDriveViewUrl($data, 'drive_file_id', 'url');
+
+        $stmt = $db->prepare(
+            "INSERT INTO agency_calendar_events (title, category, start_date, end_date, start_time, end_time, location, description, url, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+        );
+        $stmt->execute([$title, $category, $startDate, $endDate, $startTime, $endTime, $location, $description, $url]);
+        $newId = (int)$db->lastInsertId();
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'calendar',
+            'id' => $newId,
+            'title' => $title,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'web_url' => $siteBaseUrl . '/calendar.php',
+            'message' => 'เพิ่มกิจกรรมลงปฏิทินเรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 7. LIST RECENT ITEMS ───
+    if ($action === 'list_recent') {
+        $module = trim((string)($data['module'] ?? 'downloads'));
+        $limit = max(1, min(30, (int)($data['limit'] ?? 10)));
+        $sqlMap = [
+            'downloads' => "SELECT id, title, doc_category, file_type, file_url, is_active, created_at FROM downloads ORDER BY id DESC LIMIT {$limit}",
+            'procurement' => "SELECT id, title, notice_type, reference_no, budget_amount, published_date, external_url, is_active FROM procurement_notices ORDER BY id DESC LIMIT {$limit}",
+            'news' => "SELECT id, title, image, is_pinned, is_active, created_at FROM news ORDER BY id DESC LIMIT {$limit}",
+            'newsletters' => "SELECT id, title, image, is_active, created_at FROM newsletters ORDER BY id DESC LIMIT {$limit}",
+            'articles' => "SELECT id, title, image, is_active, created_at FROM articles ORDER BY id DESC LIMIT {$limit}",
+            'monthly_reports' => "SELECT id, title, report_month, media_type, media_url, cover_image, is_active FROM monthly_reports ORDER BY id DESC LIMIT {$limit}",
+            'calendar' => "SELECT id, title, category, start_date, end_date, location, is_active FROM agency_calendar_events ORDER BY id DESC LIMIT {$limit}",
+        ];
+        if (!isset($sqlMap[$module])) {
+            aiPubJson(['ok' => false, 'error' => 'ไม่รองรับ module: ' . $module], 422);
+        }
+        $rows = $db->query($sqlMap[$module])->fetchAll(PDO::FETCH_ASSOC);
+        aiPubJson(['ok' => true, 'module' => $module, 'count' => count($rows), 'items' => $rows]);
+    }
+
+    // ─── 8. DELETE ITEM (+ SAFE DRIVE TRASH SYNC) ───
+    if ($action === 'delete_item') {
+        $module = trim((string)($data['module'] ?? ''));
+        $id = (int)($data['id'] ?? 0);
+        if ($id <= 0) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุ id ที่ต้องการลบ'], 422);
+        }
+        $trashed = 0;
+        $deleted = false;
+        if ($module === 'downloads') {
+            $row = $db->prepare('SELECT file_path, file_url FROM downloads WHERE id = ?');
+            $row->execute([$id]);
+            $old = $row->fetch(PDO::FETCH_ASSOC);
+            if ($old) {
+                if (!empty($old['file_path'])) deleteStoredUploadFile((string)$old['file_path']);
+                $db->prepare('DELETE FROM downloads WHERE id = ?')->execute([$id]);
+                $deleted = true;
+                if (!empty($old['file_url'])) $trashed = gdriveTrashUrlsIfUnused($db, [(string)$old['file_url']]);
+            }
+        } elseif ($module === 'procurement' || $module === 'procurement_notices') {
+            $row = $db->prepare('SELECT file_path, external_url FROM procurement_notices WHERE id = ?');
+            $row->execute([$id]);
+            $old = $row->fetch(PDO::FETCH_ASSOC);
+            if ($old) {
+                if (!empty($old['file_path'])) deleteStoredUploadFile((string)$old['file_path']);
+                $db->prepare('DELETE FROM procurement_notices WHERE id = ?')->execute([$id]);
+                $deleted = true;
+                if (!empty($old['external_url'])) $trashed = gdriveTrashUrlsIfUnused($db, [(string)$old['external_url']]);
+            }
+        } elseif (in_array($module, ['news', 'newsletters', 'articles'], true)) {
+            $row = $db->prepare("SELECT image, content FROM {$module} WHERE id = ?");
+            $row->execute([$id]);
+            $old = $row->fetch(PDO::FETCH_ASSOC);
+            if ($old) {
+                if (!empty($old['image']) && !gdriveIsUrl((string)$old['image'])) deleteStoredUploadFile((string)$old['image']);
+                $db->prepare("DELETE FROM {$module} WHERE id = ?")->execute([$id]);
+                $deleted = true;
+                $trashed = gdriveTrashUrlsIfUnused($db, array_merge(
+                    [(string)($old['image'] ?? '')],
+                    gdriveExtractAllFileIdsFromHtml((string)($old['content'] ?? ''))
+                ));
+            }
+        } elseif ($module === 'monthly_reports') {
+            $row = $db->prepare('SELECT file_path, media_url, cover_image FROM monthly_reports WHERE id = ?');
+            $row->execute([$id]);
+            $old = $row->fetch(PDO::FETCH_ASSOC);
+            if ($old) {
+                if (!empty($old['file_path'])) deleteStoredUploadFile((string)$old['file_path']);
+                if (!empty($old['cover_image']) && !gdriveIsUrl((string)$old['cover_image'])) deleteStoredUploadFile((string)$old['cover_image']);
+                $db->prepare('DELETE FROM monthly_reports WHERE id = ?')->execute([$id]);
+                $deleted = true;
+                $trashed = gdriveTrashUrlsIfUnused($db, [(string)($old['media_url'] ?? ''), (string)($old['cover_image'] ?? '')]);
+            }
+        } elseif ($module === 'calendar') {
+            $st = $db->prepare('DELETE FROM agency_calendar_events WHERE id = ?');
+            $st->execute([$id]);
+            $deleted = $st->rowCount() > 0;
+        } else {
+            aiPubJson(['ok' => false, 'error' => 'ไม่รองรับ module: ' . $module], 422);
+        }
+
+        if (!$deleted) {
+            aiPubJson(['ok' => false, 'error' => 'ไม่พบรายการที่ต้องการลบ'], 404);
+        }
+        aiPubJson([
+            'ok' => true,
+            'module' => $module,
+            'id' => $id,
+            'trashed_drive_files' => $trashed,
+            'message' => 'ลบรายการเรียบร้อยแล้ว' . ($trashed > 0 ? " (ย้ายไฟล์ใน Drive ลงถังขยะ {$trashed} ไฟล์)" : ''),
+        ]);
+    }
+
+    aiPubJson(['ok' => false, 'error' => 'ไม่รองรับ action: ' . $action], 400);
+} catch (Throwable $e) {
+    error_log('ai_publish.php error: ' . $e->getMessage());
+    aiPubJson(['ok' => false, 'error' => 'เกิดข้อผิดพลาดในระบบ: ' . $e->getMessage()], 500);
+}
