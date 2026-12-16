@@ -1197,7 +1197,7 @@ function renderAdminDriveDropzone(array $opts): void {
         </div>
         <?php if ($currentUrl !== ''): ?>
             <div class="gdrive-current-pill <?= $currentIsDrive ? 'is-drive' : 'is-local' ?>">
-                <i data-lucide="<?= $currentIsDrive ? 'cloud-check' : 'hard-drive' ?>" style="width:14px;height:14px"></i>
+                <i data-lucide="<?= $currentIsDrive ? 'cloud' : 'hard-drive' ?>" style="width:14px;height:14px"></i>
                 <span>ไฟล์ปัจจุบันเก็บอยู่ที่: <strong><?= $currentIsDrive ? 'Google Drive (sena_hub)' : 'เซิร์ฟเวอร์เว็บไซต์' ?></strong></span>
                 <a href="<?= e($currentIsDrive ? $currentUrl : normalizeRichContentUrl($currentUrl)) ?>" target="_blank" rel="noopener noreferrer">เปิดดู ↗</a>
             </div>

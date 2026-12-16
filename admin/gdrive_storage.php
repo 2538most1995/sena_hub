@@ -53,6 +53,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         gdriveSettingWrite($db, 'gdrive_root_folder_id', $rootId);
         gdriveSettingWrite($db, 'gdrive_apps_script_url', $scriptUrl);
+        $postedSecret = trim((string)($_POST['bridge_token'] ?? ''));
+        if ($postedSecret !== '') {
+            if (!preg_match('/^[A-Za-z0-9_-]{12,128}$/', $postedSecret)) {
+                $_SESSION['message'] = 'รหัสความปลอดภัย (API Secret) ต้องเป็นตัวอักษรภาษาอังกฤษ/ตัวเลข 12–128 ตัวอักษร';
+                $_SESSION['message_type'] = 'danger';
+                header('Location: ' . BASE_URL . '/admin/gdrive_storage.php');
+                exit;
+            }
+            gdriveSettingWrite($db, 'gdrive_api_secret', $postedSecret);
+        }
         gdriveSettingWrite($db, 'gdrive_enable_downloads', isset($_POST['enable_downloads']) ? '1' : '0');
         gdriveSettingWrite($db, 'gdrive_enable_procurement', isset($_POST['enable_procurement']) ? '1' : '0');
         gdriveSettingWrite($db, 'gdrive_enable_news', isset($_POST['enable_news']) ? '1' : '0');
@@ -181,7 +191,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <section class="gd-hero-grid">
     <div class="gd-kpi-card <?= $cfg['is_connected'] ? 'is-connected' : 'is-pending' ?>">
         <div class="gd-kpi-head">
-            <span class="gd-kpi-icon"><i data-lucide="<?= $cfg['is_connected'] ? 'cloud-check' : 'cloud-off' ?>"></i></span>
+            <span class="gd-kpi-icon"><i data-lucide="<?= $cfg['is_connected'] ? 'cloud' : 'cloud-off' ?>"></i></span>
             <span class="gd-pill <?= $cfg['is_connected'] ? 'is-ok' : 'is-warn' ?>">
                 <?= $cfg['is_connected'] ? 'เชื่อมต่อ Google Drive แล้ว' : 'รอวาง Web App URL (1 นาที)' ?>
             </span>
@@ -257,7 +267,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <h2><i data-lucide="sliders-horizontal" style="width:18px;height:18px;vertical-align:middle;margin-right:6px"></i>ตั้งค่าการเชื่อมต่อและโมดูลเก็บไฟล์</h2>
         </div>
         <div class="card-body">
-            <form method="POST" data-gdrive-config-form>
+            <form method="POST" data-gdrive-config-form data-no-font-size-controls>
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                 <input type="hidden" name="form_action" value="save_and_test">
                 <input type="hidden" name="bridge_deployment_id" id="gdriveDeploymentId" value="<?= e($currentDeploymentId) ?>">
@@ -281,13 +291,14 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 </div>
 
                 <div class="form-group">
-                    <label>รหัสความปลอดภัย (API Secret)</label>
+                    <label for="gdriveBridgeToken">รหัสความปลอดภัย (API Secret) * — ต้องตรงกับ <code>API_SECRET</code> ใน Apps Script</label>
                     <div style="display:flex;gap:8px;align-items:center;">
-                        <input type="text" class="form-control" value="<?= e($cfg['api_secret']) ?>" readonly style="font-family:monospace;font-size:.82rem;">
-                        <button type="button" class="btn btn-sm btn-outline" data-copy-text="<?= e($cfg['api_secret']) ?>" title="คัดลอกรหัส">
+                        <input type="text" id="gdriveBridgeToken" name="bridge_token" class="form-control" value="<?= e($cfg['api_secret']) ?>" required style="font-family:monospace;font-size:.82rem;">
+                        <button type="button" class="btn btn-sm btn-outline" data-copy-target="#gdriveBridgeToken" title="คัดลอกรหัส">
                             <i data-lucide="copy" style="width:14px;height:14px"></i> คัดลอก
                         </button>
                     </div>
+                    <small style="color:var(--admin-text-muted);display:block;margin-top:4px;">หาก Deploy Apps Script ไว้แล้ว ให้วางค่า <code>API_SECRET</code> จากไฟล์ <code>Code.gs</code> ลงในช่องนี้แล้วกดบันทึก (ใช้ร่วมกันได้ทั้ง MAMP และโฮสต์จริง)</small>
                 </div>
 
                 <div class="toggle-grid" style="margin-top:16px;">
