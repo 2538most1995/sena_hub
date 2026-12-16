@@ -15,6 +15,8 @@ Credentials are loaded in priority order:
   3. Bundled skill config.env (next to SKILL.md)
   4. User global config (~/.config/sena-hub/config.env)
 """
+from __future__ import annotations
+
 import argparse
 import json
 import mimetypes
@@ -26,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
@@ -289,12 +292,178 @@ def extract_drive_id(text: str) -> str:
     return ""
 
 
-def resolve_existing_file(raw_path: str) -> Path:
-    p = Path(raw_path).expanduser().resolve()
-    if not p.is_file():
-        print(json.dumps({"ok": False, "error": f"ไม่พบไฟล์: {p}"}, ensure_ascii=False))
-        sys.exit(1)
-    return p
+def _norm_name(name: str) -> str:
+    return unicodedata.normalize("NFC", name).strip().lower()
+
+
+def _is_excluded_path(p: Path) -> bool:
+    s = str(p)
+    excluded = (
+        "/.Trash/",
+        "/Library/Caches/",
+        "/Library/Application Support/",
+        "/.gemini/antigravity/brain/",
+        "/node_modules/",
+        "/.git/",
+        "/private/var/folders/",
+    )
+    return any(part in s for part in excluded)
+
+
+def _rank_candidate(p: Path, home: Path) -> tuple[int, float]:
+    s = str(p)
+    hot0 = (str(home / "Downloads"), str(home / "Desktop"), str(Path.cwd()))
+    hot1 = (
+        str(home / "Documents"),
+        str(home / "Pictures"),
+        str(home / "Library" / "Mobile Documents"),
+    )
+    if any(s.startswith(prefix) for prefix in hot0):
+        tier = 0
+    elif any(s.startswith(prefix) for prefix in hot1):
+        tier = 1
+    elif s.startswith(str(home)):
+        tier = 2
+    else:
+        tier = 3
+    try:
+        mtime = p.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    # Lower tier first, newer mtime first
+    return (tier, -mtime)
+
+
+def auto_find_local_file(raw_path: str, search_dir: str | None = None) -> Path | None:
+    """Auto-locate a file on macOS/Linux by filename when an AI passes a bare filename or placeholder like /path/to/IMG_7177.JPG."""
+    basename = Path(raw_path.strip()).name
+    if not basename:
+        return None
+
+    target_norm = _norm_name(basename)
+    target_stem = _norm_name(Path(basename).stem)
+    home = Path.home()
+
+    candidates: dict[str, Path] = {}
+    stem_candidates: dict[str, Path] = {}
+
+    def consider(p: Path):
+        if not p.is_file() or _is_excluded_path(p):
+            return
+        pname = _norm_name(p.name)
+        if pname == target_norm:
+            candidates[str(p)] = p
+        elif target_stem and len(target_stem) >= 4 and _norm_name(p.stem) == target_stem:
+            stem_candidates[str(p)] = p
+
+    # Pass 1: Fast shallow scan of preferred directory + common user folders (depth <= 3)
+    roots: list[Path] = []
+    if search_dir:
+        roots.append(Path(search_dir).expanduser())
+    roots.extend([
+        Path.cwd(),
+        home / "Downloads",
+        home / "Desktop",
+        home / "Documents",
+        home / "Pictures",
+        home / "Library" / "Mobile Documents" / "com~apple~CloudDocs",
+    ])
+    seen_roots: set[str] = set()
+    for root in roots:
+        try:
+            r = root.resolve()
+        except OSError:
+            continue
+        if str(r) in seen_roots or not r.is_dir():
+            continue
+        seen_roots.add(str(r))
+        base_depth = len(r.parts)
+        for dirpath, dirnames, filenames in os.walk(r):
+            cur = Path(dirpath)
+            if len(cur.parts) - base_depth >= 3:
+                dirnames[:] = []
+            else:
+                dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in ("node_modules", "vendor", "__pycache__")]
+            for fn in filenames:
+                fn_norm = _norm_name(fn)
+                if fn_norm == target_norm or (target_stem and len(target_stem) >= 4 and _norm_name(Path(fn).stem) == target_stem):
+                    consider(cur / fn)
+
+    # Pass 2: macOS Spotlight mdfind (instant whole-disk lookup including LINE / iCloud / nested folders)
+    if not candidates and sys.platform == "darwin":
+        escaped = basename.replace("\\", "\\\\").replace('"', '\\"')
+        queries = [
+            ["mdfind", f'kMDItemFSName == "{escaped}"c'],
+            ["mdfind", "-name", unicodedata.normalize("NFC", basename)],
+        ]
+        for q in queries:
+            try:
+                proc = subprocess.run(q, capture_output=True, text=True, timeout=6)
+                if proc.returncode == 0 and proc.stdout:
+                    for line in proc.stdout.splitlines():
+                        line = line.strip()
+                        if line:
+                            consider(Path(line))
+                if candidates:
+                    break
+            except Exception:
+                continue
+
+    if candidates:
+        ranked = sorted(candidates.values(), key=lambda p: _rank_candidate(p, home))
+        return ranked[0]
+    if stem_candidates:
+        ranked = sorted(stem_candidates.values(), key=lambda p: _rank_candidate(p, home))
+        return ranked[0]
+    return None
+
+
+def pick_files_macos(prompt: str = "เลือกไฟล์ที่ต้องการอัปโหลด", multiple: bool = False) -> list[Path]:
+    if sys.platform != "darwin":
+        return []
+    multi_clause = " with multiple selections allowed" if multiple else ""
+    safe_prompt = prompt.replace('"', '\\"')
+    script = (
+        f'set picked to choose file with prompt "{safe_prompt}"{multi_clause}\n'
+        'if class of picked is list then\n'
+        '  set out to ""\n'
+        '  repeat with f in picked\n'
+        '    set out to out & (POSIX path of f) & linefeed\n'
+        '  end repeat\n'
+        '  return out\n'
+        'else\n'
+        '  return POSIX path of picked\n'
+        'end if'
+    )
+    try:
+        proc = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=180)
+        if proc.returncode != 0:
+            return []
+        return [Path(line.strip()) for line in proc.stdout.splitlines() if line.strip() and Path(line.strip()).is_file()]
+    except Exception:
+        return []
+
+
+def resolve_existing_file(raw_path: str, search_dir: str | None = None) -> Path:
+    direct = Path(raw_path).expanduser()
+    if direct.is_file():
+        return direct.resolve()
+
+    found = auto_find_local_file(raw_path, search_dir=search_dir)
+    if found is not None:
+        print(f"🔍 พบไฟล์อัตโนมัติ: {Path(raw_path).name} -> {found}", file=sys.stderr)
+        return found.resolve()
+
+    print(
+        json.dumps(
+            {
+                "ok": False,
+                "error": f"ไม่พบไฟล์ '{raw_path}' ในเครื่อง (ค้นหาใน Downloads/Desktop/Documents/Pictures/Spotlight แล้ว) — ลองระบุ --dir <โฟลเดอร์> หรือใช้ --pick เพื่อเลือกไฟล์จาก Finder",
+            },
+            ensure_ascii=False,
+        )
+    )
+    sys.exit(1)
 
 
 def load_json_payload(args) -> dict:
@@ -384,8 +553,13 @@ def main():
 
     sub.add_parser("ping", help="Verify API connectivity, multipart support, Drive status, and categories")
 
+    p_find = sub.add_parser("find", help="Test auto-locating one or more filenames on this Mac")
+    p_find.add_argument("files", nargs="+", help="Filenames or placeholder paths to resolve")
+    p_find.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+
     p_uf = sub.add_parser("upload-file", help="Upload 1 local file directly via SENA API into Google Drive (no gdrive CLI needed)")
-    p_uf.add_argument("file", help="Path to local file")
+    p_uf.add_argument("file", help="Path or filename to upload (auto-found on Mac if only filename given)")
+    p_uf.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
     p_uf.add_argument("--module", default="downloads", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "editor"])
     p_uf.add_argument("--doc-category", default="", help="Document category name (for downloads)")
     p_uf.add_argument("--title", default="", help="Optional clean filename prefix")
@@ -403,12 +577,14 @@ def main():
 
     p_upub = sub.add_parser(
         "upload-publish",
-        help="1-step direct file upload to Google Drive + publish to SENA website (recommended, no gdrive CLI needed)",
+        help="1-step direct file upload to Google Drive + publish to SENA website (auto-finds files by filename on Mac)",
     )
     p_upub.add_argument("action", choices=publish_actions)
-    p_upub.add_argument("--file", help="Primary file (PDF/DOCX/XLSX for document/procurement/report, or cover image for news)")
-    p_upub.add_argument("--cover", help="Cover image file (for news/newsletter/article/monthly_report)")
-    p_upub.add_argument("--gallery", nargs="+", help="One or more extra activity photos for news/newsletter/article album grid")
+    p_upub.add_argument("--file", help="Primary file path or bare filename (auto-found on Mac)")
+    p_upub.add_argument("--cover", help="Cover image path or bare filename (auto-found on Mac)")
+    p_upub.add_argument("--gallery", nargs="+", help="One or more activity photo paths or bare filenames (auto-found on Mac)")
+    p_upub.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+    p_upub.add_argument("--pick", action="store_true", help="Open macOS Finder picker to select file(s) interactively")
     p_upub.add_argument("--data", help="JSON string metadata payload")
     p_upub.add_argument("--data-file", help="Path to JSON metadata payload file")
 
@@ -442,6 +618,20 @@ def main():
     if args.command == "setup":
         cmd_setup(args)
         return
+    if args.command == "find":
+        results = {}
+        all_ok = True
+        for raw in args.files:
+            p_found = auto_find_local_file(raw, search_dir=args.search_dir)
+            if p_found is None and Path(raw).expanduser().is_file():
+                p_found = Path(raw).expanduser().resolve()
+            results[raw] = str(p_found) if p_found else None
+            if p_found is None:
+                all_ok = False
+        print(json.dumps({"ok": all_ok, "matches": results}, ensure_ascii=False, indent=2))
+        if not all_ok:
+            sys.exit(1)
+        return
     if args.command == "upload-drive":
         cmd_upload_drive(args)
         return
@@ -454,7 +644,7 @@ def main():
     elif args.command == "delete":
         res = call_api(url, token, {"action": "delete_item", "module": args.module, "id": args.id})
     elif args.command == "upload-file":
-        fpath = resolve_existing_file(args.file)
+        fpath = resolve_existing_file(args.file, search_dir=args.search_dir)
         payload = {
             "action": "upload_file",
             "module": args.module,
@@ -466,15 +656,32 @@ def main():
     elif args.command == "upload-publish":
         payload = load_json_payload(args)
         payload["action"] = args.action
+        search_dir = getattr(args, "search_dir", None)
         files: list[tuple[str, Path]] = []
-        if args.file:
-            files.append(("file", resolve_existing_file(args.file)))
-        if args.cover:
-            cover_field = "image" if args.action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
-            files.append((cover_field, resolve_existing_file(args.cover)))
-        if args.gallery:
-            for g in args.gallery:
-                files.append(("gallery[]", resolve_existing_file(g)))
+        if getattr(args, "pick", False) and not (args.file or args.cover or args.gallery):
+            is_news_type = args.action in ("publish_news", "publish_newsletter", "publish_article")
+            picked = pick_files_macos(
+                "เลือกรูปภาพทั้งหมด (รูปแรกจะเป็นรูปปก)" if is_news_type else "เลือกไฟล์เอกสารที่ต้องการอัปโหลด",
+                multiple=is_news_type,
+            )
+            if not picked:
+                print(json.dumps({"ok": False, "error": "ยกเลิกการเลือกไฟล์"}, ensure_ascii=False))
+                sys.exit(1)
+            if is_news_type:
+                files.append(("image", picked[0]))
+                for extra in picked[1:]:
+                    files.append(("gallery[]", extra))
+            else:
+                files.append(("file", picked[0]))
+        else:
+            if args.file:
+                files.append(("file", resolve_existing_file(args.file, search_dir=search_dir)))
+            if args.cover:
+                cover_field = "image" if args.action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
+                files.append((cover_field, resolve_existing_file(args.cover, search_dir=search_dir)))
+            if args.gallery:
+                for g in args.gallery:
+                    files.append(("gallery[]", resolve_existing_file(g, search_dir=search_dir)))
         if files:
             res = call_api_multipart(url, token, payload, files)
         else:

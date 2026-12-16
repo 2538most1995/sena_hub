@@ -50,12 +50,13 @@ Before calling the API, inspect attached PDFs, Word/Excel files, or activity pho
 
 ### Step B: Upload & Publish in 1 Command (`upload-publish`)
 
-The server automatically uploads attached files straight into the matching Google Drive subfolder in `sena_hub` and inserts the live website record:
+The server automatically uploads attached files straight into the matching Google Drive subfolder in `sena_hub` and inserts the live website record.
+> **Auto-Find on Mac:** You can pass bare filenames (e.g., `--cover "IMG_7177.JPG"`) without needing the full folder path — `sena_publish.py` automatically locates matching files across `Downloads`, `Desktop`, `Documents`, `Pictures`, iCloud, and macOS Spotlight (NFC/NFD Thai-safe & case-insensitive). You can also pass `--pick` to choose files interactively via macOS Finder.
 
 1. **Document / Manual / Official Order (`publish_document`)**:
    ```bash
    python3 <path/to/this/skill>/scripts/sena_publish.py upload-publish publish_document \
-     --file "/path/to/order.pdf" \
+     --file "order.pdf" \
      --data '{
        "title": "คำสั่งแต่งตั้งคณะกรรมการ...",
        "description": "คำสั่ง สกร.ระดับอำเภอเสนา ประจำปี 2569",
@@ -89,11 +90,11 @@ The server automatically uploads attached files straight into the matching Googl
    ```
 
 3. **Non-Facebook PR News / Newsletter / Article (`publish_news` / `publish_newsletter` / `publish_article`)**:
-   - Pass the main cover photo via `--cover` and all additional activity photos via `--gallery` (automatically rendered as a clean responsive 2×2 / 3×3 / 4×4 `.image-album-grid`).
+   - Pass the main cover photo via `--cover` and all additional activity photos via `--gallery` (automatically rendered as a clean responsive 2×2 / 3×3 / 4×4 `.image-album-grid`). Just pass the exact filenames; `sena_publish.py` locates them on Mac automatically.
    ```bash
    python3 <path/to/this/skill>/scripts/sena_publish.py upload-publish publish_news \
-     --cover "/path/to/cover.jpg" \
-     --gallery "/path/to/photo2.jpg" "/path/to/photo3.jpg" "/path/to/photo4.jpg" \
+     --cover "IMG_7177.JPG" \
+     --gallery "photo2.jpg" "photo3.jpg" "photo4.jpg" \
      --data '{
        "title": "สกร.ระดับอำเภอเสนา จัดโครงการส่งเสริมการอ่าน...",
        "excerpt": "สรุปสาระสำคัญ 1–2 บรรทัด",
