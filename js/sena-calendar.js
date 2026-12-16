@@ -217,8 +217,22 @@
 
         let activeAnchorEl = null;
         let lastPointerPoint = null;
-        let lastDismissed = { anchor: null, at: 0 };
+        let lastDismissed = { anchor: null, at: 0, wasPinned: false };
+        let popoverPinned = false;
+        let hoverOpenTimer = 0;
+        let hoverCloseTimer = 0;
         let repositionRaf = 0;
+
+        const cancelHoverTimers = () => {
+            if (hoverOpenTimer) {
+                window.clearTimeout(hoverOpenTimer);
+                hoverOpenTimer = 0;
+            }
+            if (hoverCloseTimer) {
+                window.clearTimeout(hoverCloseTimer);
+                hoverCloseTimer = 0;
+            }
+        };
 
         const currentYm = () => `${state.year}-${pad2(state.month)}`;
 
@@ -294,6 +308,8 @@
         };
 
         const clearActiveAnchor = () => {
+            cancelHoverTimers();
+            popoverPinned = false;
             if (activeAnchorEl) {
                 activeAnchorEl.classList.remove('is-popover-active');
                 activeAnchorEl = null;
@@ -302,6 +318,7 @@
         };
 
         const closePopover = () => {
+            cancelHoverTimers();
             if (!detailPopover) return;
             if (hasNativePopover) {
                 if (detailPopover.matches(':popover-open')) {
@@ -312,6 +329,42 @@
                 detailPopover.hidden = true;
             }
             clearActiveAnchor();
+        };
+
+        const scheduleHoverClose = () => {
+            if (popoverPinned) return;
+            cancelHoverTimers();
+            hoverCloseTimer = window.setTimeout(() => {
+                hoverCloseTimer = 0;
+                if (!popoverPinned) closePopover();
+            }, 220);
+        };
+
+        const bindHoverPreview = (el, ev) => {
+            el.addEventListener('pointerenter', (e) => {
+                if (e.pointerType && e.pointerType !== 'mouse') return;
+                if (popoverPinned && isPopoverOpen()) return;
+                cancelHoverTimers();
+                if (isPopoverOpen() && activeAnchorEl === el && state.activeDetailEvent?.id === ev.id) {
+                    return;
+                }
+                const delay = isPopoverOpen() ? 0 : 150;
+                hoverOpenTimer = window.setTimeout(() => {
+                    hoverOpenTimer = 0;
+                    if (popoverPinned && isPopoverOpen()) return;
+                    openDetailPopover(ev, el, e, { pinned: false });
+                }, delay);
+            });
+            el.addEventListener('pointerleave', (e) => {
+                if (e.pointerType && e.pointerType !== 'mouse') return;
+                if (hoverOpenTimer) {
+                    window.clearTimeout(hoverOpenTimer);
+                    hoverOpenTimer = 0;
+                }
+                if (!popoverPinned && isPopoverOpen()) {
+                    scheduleHoverClose();
+                }
+            });
         };
 
         const closeModals = () => {
@@ -473,23 +526,34 @@
             setTimeout(() => editorForm.querySelector('[data-cal-field="title"]')?.focus(), 40);
         };
 
-        const openDetailPopover = (ev, anchorEl = null, clickEvent = null) => {
+        const openDetailPopover = (ev, anchorEl = null, triggerEvent = null, opts = {}) => {
             if (!detailPopover || !ev) return;
+            const pinned = opts.pinned !== false;
+            cancelHoverTimers();
 
-            // Prevent immediate re-open if native light-dismiss just closed this exact trigger on pointerdown
-            if (anchorEl && lastDismissed.anchor === anchorEl && (performance.now() - lastDismissed.at) < 280) {
-                lastDismissed = { anchor: null, at: 0 };
+            // Prevent immediate re-open ONLY when native light-dismiss just closed a pinned click on this exact trigger
+            if (pinned && anchorEl && lastDismissed.anchor === anchorEl && lastDismissed.wasPinned && (performance.now() - lastDismissed.at) < 280) {
+                lastDismissed = { anchor: null, at: 0, wasPinned: false };
                 return;
             }
-            lastDismissed = { anchor: null, at: 0 };
+            lastDismissed = { anchor: null, at: 0, wasPinned: false };
 
-            // Clicking the exact same trigger toggles the popover closed cleanly
+            // Same trigger already open: click pins a hover preview, or toggles closed if already pinned
             if (isPopoverOpen() && anchorEl && activeAnchorEl === anchorEl && state.activeDetailEvent?.id === ev.id) {
-                closePopover();
+                if (pinned && !popoverPinned) {
+                    popoverPinned = true;
+                    return;
+                }
+                if (pinned) {
+                    closePopover();
+                }
                 return;
             }
 
-            // Close any open auth/editor modal first
+            // Close any open auth/editor modal first (only when user explicitly clicks, never hijack open modals on hover)
+            if (!pinned && ((authModal && !authModal.hidden) || (editorModal && !editorModal.hidden))) {
+                return;
+            }
             [authModal, editorModal].forEach((m) => {
                 if (!m) return;
                 m.hidden = true;
@@ -497,11 +561,12 @@
             });
 
             clearActiveAnchor();
+            popoverPinned = pinned;
             state.activeDetailEvent = ev;
             activeAnchorEl = anchorEl || root;
             if (anchorEl) anchorEl.classList.add('is-popover-active');
-            lastPointerPoint = (clickEvent && typeof clickEvent.clientX === 'number' && clickEvent.clientX > 0)
-                ? { x: clickEvent.clientX, y: clickEvent.clientY }
+            lastPointerPoint = (triggerEvent && typeof triggerEvent.clientX === 'number' && triggerEvent.clientX > 0)
+                ? { x: triggerEvent.clientX, y: triggerEvent.clientY }
                 : null;
 
             const cat = getCategoryStyle(ev);
@@ -704,8 +769,9 @@
                 `;
                 card.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    openDetailPopover(ev, card, e);
+                    openDetailPopover(ev, card, e, { pinned: true });
                 });
+                bindHoverPreview(card, ev);
                 frag.appendChild(card);
             });
 
@@ -968,18 +1034,19 @@
 
                     if (seg.milestone === 'start') {
                         bar.innerHTML = `<span class="sena-cal-ms-tag is-start">เริ่ม</span><span class="sena-cal-bar-text">${escapeHtml(seg.ev.title)}</span>`;
-                        bar.title = `[เริ่ม] ${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                        bar.setAttribute('aria-label', `เริ่ม ${seg.ev.title} (${cat.label}) ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`);
                     } else if (seg.milestone === 'end') {
                         bar.innerHTML = `<span class="sena-cal-ms-tag is-end">สิ้นสุด</span><span class="sena-cal-bar-text">${escapeHtml(seg.ev.title)}</span>`;
-                        bar.title = `[สิ้นสุด] ${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                        bar.setAttribute('aria-label', `สิ้นสุด ${seg.ev.title} (${cat.label}) ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`);
                     } else {
                         bar.textContent = seg.ev.title;
-                        bar.title = `${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                        bar.setAttribute('aria-label', `${seg.ev.title} (${cat.label}) ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`);
                     }
                     bar.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        openDetailPopover(seg.ev, bar, e);
+                        openDetailPopover(seg.ev, bar, e, { pinned: true });
                     });
+                    bindHoverPreview(bar, seg.ev);
                     lanesEl.appendChild(bar);
                 });
 
@@ -1288,12 +1355,21 @@
             }
         });
 
-        // Close Popover & Portaled Modals
+        // Close Popover, Hover Bridge, & Portaled Modals
         detailPopover?.querySelector('[data-cal-close-popover]')?.addEventListener('click', closePopover);
+        detailPopover?.addEventListener('pointerenter', () => {
+            cancelHoverTimers();
+        });
+        detailPopover?.addEventListener('pointerleave', (e) => {
+            if (e.pointerType && e.pointerType !== 'mouse') return;
+            if (!popoverPinned && isPopoverOpen()) {
+                scheduleHoverClose();
+            }
+        });
         if (hasNativePopover && detailPopover) {
             detailPopover.addEventListener('toggle', (e) => {
                 if (e.newState === 'closed') {
-                    lastDismissed = { anchor: activeAnchorEl, at: performance.now() };
+                    lastDismissed = { anchor: activeAnchorEl, at: performance.now(), wasPinned: popoverPinned };
                     clearActiveAnchor();
                 }
             });
