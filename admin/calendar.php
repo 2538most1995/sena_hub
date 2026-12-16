@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin - จัดการปฏิทินงาน (4 หมวดหมู่ + นำเข้า/ส่งออก JSON)
+ * Admin - จัดการปฏิทินงาน (4 หมวดหมู่ + นำเข้า/ส่งออก JSON + ตั้งค่ารหัสสถานศึกษา + วันหยุดราชการอัตโนมัติ)
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/agency_calendar.php';
@@ -31,6 +31,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $formAction = (string)($_POST['form_action'] ?? '');
+
+    if ($formAction === 'save_school_code') {
+        $newCode = trim((string)($_POST['school_code'] ?? ''));
+        if ($newCode !== '' && mb_strlen($newCode, 'UTF-8') < 4) {
+            $_SESSION['message'] = 'รหัสสถานศึกษาควรมีความยาวอย่างน้อย 4 ตัวอักษร (หรือเว้นว่างเพื่อปิดการแก้ไขหน้าเว็บ)';
+            $_SESSION['message_type'] = 'danger';
+        } else {
+            agencyCalendarSaveSchoolCode($db, $newCode);
+            $_SESSION['message'] = $newCode !== ''
+                ? 'บันทึกรหัสสถานศึกษาสำหรับครูแก้ไขปฏิทินหน้าเว็บเรียบร้อยแล้ว'
+                : 'ปิดสิทธิ์การเพิ่ม/แก้ไขปฏิทินหน้าเว็บสำหรับครูเรียบร้อยแล้ว';
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/calendar.php');
+        exit;
+    }
+
+    if ($formAction === 'refresh_holidays') {
+        $holMap = agencyCalendarFetchThaiHolidayMap(true);
+        $_SESSION['message'] = 'อัปเดตข้อมูลวันหยุดราชการไทยอัตโนมัติเรียบร้อยแล้ว (พบข้อมูลรวม ' . count($holMap) . ' วัน)';
+        $_SESSION['message_type'] = 'success';
+        header('Location: ' . BASE_URL . '/admin/calendar.php');
+        exit;
+    }
 
     if ($formAction === 'import_json') {
         $mode = ($_POST['import_mode'] ?? 'merge') === 'replace' ? 'replace' : 'merge';
@@ -126,6 +150,12 @@ $items = $action === 'list'
     ? agencyCalendarGetEvents($db, $filterMonth !== '' ? $filterMonth : null, $filterCategory, false)
     : [];
 
+$schoolCode = agencyCalendarGetSchoolCode($db);
+$currentYearHolCount = count(array_filter(
+    agencyCalendarFetchThaiHolidayMap(),
+    static fn(string $title, string $dt): bool => str_starts_with($dt, date('Y') . '-'),
+    ARRAY_FILTER_USE_BOTH
+));
 $csrf = getCsrfToken();
 
 include __DIR__ . '/includes/admin_header.php';
@@ -140,11 +170,43 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <?php endif; ?>
 
 <?php if ($action === 'list'): ?>
-<!-- JSON Import & Export Card -->
+<!-- School Code & Auto Thai Public Holidays Settings Card -->
 <div class="card" style="margin-bottom:20px;">
     <div class="card-header">
         <div>
-            <h2 style="margin:0;">นำเข้า / ส่งออกปฏิทินด้วยไฟล์ JSON</h2>
+            <h2 style="margin:0;">สิทธิ์ครูแก้ไขหน้าเว็บ (รหัสสถานศึกษา) และวันหยุดราชการอัตโนมัติ</h2>
+            <p style="margin:4px 0 0;font-size:.82rem;color:#64748b;">
+                ครูสามารถเพิ่ม/แก้ไข/ลบกิจกรรมหน้าปฏิทินได้เมื่อยืนยันรหัสสถานศึกษา · วันหยุดราชการไทยปี <?= (int)date('Y') + 543 ?> โหลดอัตโนมัติแล้ว <?= $currentYearHolCount ?> วัน
+            </p>
+        </div>
+        <form method="POST" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <input type="hidden" name="form_action" value="refresh_holidays">
+            <button type="submit" class="btn btn-outline btn-sm">
+                <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> อัปเดตวันหยุดราชการตอนนี้
+            </button>
+        </form>
+    </div>
+    <div class="card-body">
+        <form method="POST" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <input type="hidden" name="form_action" value="save_school_code">
+            <div class="form-group" style="margin:0;flex:1 1 260px;max-width:380px;">
+                <label>รหัสสถานศึกษา (สำหรับยืนยันตัวตนครูหน้าเว็บไซต์)</label>
+                <input type="text" name="school_code" class="form-control" value="<?= e($schoolCode) ?>" placeholder="เช่น 1214120000 (เว้นว่างเพื่อปิดการแก้ไขหน้าเว็บ)" maxlength="40">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="height:38px;">
+                <i data-lucide="key-round" style="width:14px;height:14px"></i> บันทึกรหัสสถานศึกษา
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Backend-Only JSON Import & Export Card -->
+<div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+        <div>
+            <h2 style="margin:0;">นำเข้า / ส่งออกปฏิทินด้วยไฟล์ JSON <span class="badge badge-info" style="font-size:.72rem;vertical-align:middle;margin-left:6px;">เฉพาะหลังบ้าน</span></h2>
             <p style="margin:4px 0 0;font-size:.82rem;color:#64748b;">รองรับ 4 หมวดหมู่: การเรียนรู้เพื่อคุณวุฒิ · การเรียนรู้เพื่อการพัฒนาตนเอง · การเรียนรู้ตลอดชีวิต · อื่นๆ</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -319,7 +381,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <input type="date" name="start_date" class="form-control" value="<?= e($item['start_date'] ?? date('Y-m-d')) ?>" required>
                 </div>
                 <div class="form-group">
-                    <label>วันที่สิ้นสุด (เว้นว่างได้หากจัดวันเดียว)</label>
+                    <label>วันที่สิ้นสุด (กรณีจัดหลายวัน ปฏิทินจะขีดแถบยาวต่อเนื่องอัตโนมัติ)</label>
                     <input type="date" name="end_date" class="form-control" value="<?= e($item['end_date'] ?? '') ?>">
                 </div>
             </div>

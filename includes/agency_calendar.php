@@ -2,9 +2,16 @@
 declare(strict_types=1);
 
 /**
- * Custom Self-Hosted Agency Calendar (4 Learning Categories + JSON Import/Export)
- * ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา (สกร.ระดับอำเภอเสนา)
+ * Custom Self-Hosted Agency Calendar
+ * - 4 Learning Categories
+ * - Automatic Thai Government Public Holidays (ICS + 7-day cache + fallback)
+ * - Continuous Multi-Day Spanning Event Bars
+ * - Frontend Teacher Add/Edit/Delete unlocked by School Code (รหัสสถานศึกษา)
+ * - Backend-only JSON Import/Export (admin/calendar.php)
  */
+
+const AGENCY_CALENDAR_DEFAULT_SCHOOL_CODE = '1214120000';
+const AGENCY_CALENDAR_THAI_HOLIDAY_ICS = 'https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics';
 
 function agencyCalendarCategories(): array {
     return [
@@ -76,6 +83,13 @@ function ensureAgencyCalendarTable(PDO $db): void {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     try {
+        // Initialize default school code once if missing
+        $hasCode = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'calendar_school_code'")->fetchColumn();
+        if ($hasCode === false) {
+            $insCode = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('calendar_school_code', ?)");
+            $insCode->execute([AGENCY_CALENDAR_DEFAULT_SCHOOL_CODE]);
+        }
+
         $seeded = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'agency_calendar_seeded'")->fetchColumn();
         if ($seeded !== '1') {
             $count = (int)$db->query('SELECT COUNT(*) FROM agency_calendar_events')->fetchColumn();
@@ -146,6 +160,387 @@ function ensureAgencyCalendarTable(PDO $db): void {
     $ready = true;
 }
 
+/* ==========================================================================
+   School Code Authentication for Frontend Teacher Editing
+   ========================================================================== */
+
+function agencyCalendarGetSchoolCode(PDO $db): string {
+    ensureAgencyCalendarTable($db);
+    try {
+        $val = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'calendar_school_code'")->fetchColumn();
+        if (is_string($val)) {
+            return trim($val);
+        }
+    } catch (Throwable $e) {
+        // Fallback below
+    }
+    return AGENCY_CALENDAR_DEFAULT_SCHOOL_CODE;
+}
+
+function agencyCalendarSaveSchoolCode(PDO $db, string $code): void {
+    ensureAgencyCalendarTable($db);
+    $clean = trim($code);
+    $stmt = $db->prepare(
+        "INSERT INTO settings (setting_key, setting_value) VALUES ('calendar_school_code', ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
+    );
+    $stmt->execute([$clean]);
+}
+
+function agencyCalendarTeacherUnlocked(): bool {
+    if (function_exists('isLoggedIn') && isLoggedIn()) {
+        return true;
+    }
+    return !empty($_SESSION['sena_cal_teacher_unlocked']);
+}
+
+function agencyCalendarVerifySchoolCode(PDO $db, string $input): array {
+    $expected = agencyCalendarGetSchoolCode($db);
+    if ($expected === '') {
+        return ['ok' => false, 'message' => 'ผู้ดูแลระบบยังไม่ได้เปิดใช้งานการแก้ไขด้วยรหัสสถานศึกษา'];
+    }
+
+    $now = time();
+    $lockUntil = (int)($_SESSION['sena_cal_code_lock_until'] ?? 0);
+    if ($lockUntil > $now) {
+        $waitMin = max(1, (int)ceil(($lockUntil - $now) / 60));
+        return ['ok' => false, 'message' => "กรอกรหัสสถานศึกษาผิดเกินกำหนด กรุณารออีกประมาณ {$waitMin} นาที"];
+    }
+
+    $entered = trim($input);
+    if ($entered === '') {
+        return ['ok' => false, 'message' => 'กรุณากรอกรหัสสถานศึกษา'];
+    }
+
+    if (hash_equals($expected, $entered)) {
+        $_SESSION['sena_cal_teacher_unlocked'] = true;
+        $_SESSION['sena_cal_code_fails'] = 0;
+        $_SESSION['sena_cal_code_lock_until'] = 0;
+        return ['ok' => true, 'unlocked' => true, 'message' => 'ยืนยันรหัสสถานศึกษาเรียบร้อย พร้อมเพิ่มและแก้ไขกิจกรรมได้ทันที'];
+    }
+
+    $fails = (int)($_SESSION['sena_cal_code_fails'] ?? 0) + 1;
+    $_SESSION['sena_cal_code_fails'] = $fails;
+    if ($fails >= 5) {
+        $_SESSION['sena_cal_code_lock_until'] = $now + 300;
+        $_SESSION['sena_cal_code_fails'] = 0;
+        return ['ok' => false, 'message' => 'รหัสสถานศึกษาไม่ถูกต้องหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง'];
+    }
+
+    return ['ok' => false, 'message' => 'รหัสสถานศึกษาไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'];
+}
+
+function agencyCalendarLockTeacher(): void {
+    unset($_SESSION['sena_cal_teacher_unlocked']);
+}
+
+/* ==========================================================================
+   Automatic Thai Government Public Holidays (ICS + Local Cache + Fallback)
+   ========================================================================== */
+
+function agencyCalendarFallbackThaiHolidays(): array {
+    // Built-in official Thai government holidays fallback (2025–2027) in case outbound network is blocked
+    return [
+        // 2025 (พ.ศ. 2568)
+        '2025-01-01' => 'วันขึ้นปีใหม่',
+        '2025-02-12' => 'วันมาฆบูชา',
+        '2025-04-06' => 'วันพระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช และวันที่ระลึกมหาจักรีบรมราชวงศ์',
+        '2025-04-07' => 'วันหยุดชดเชยวันจักรี',
+        '2025-04-13' => 'วันสงกรานต์',
+        '2025-04-14' => 'วันสงกรานต์',
+        '2025-04-15' => 'วันสงกรานต์',
+        '2025-04-16' => 'วันหยุดชดเชยวันสงกรานต์',
+        '2025-05-04' => 'วันฉัตรมงคล',
+        '2025-05-05' => 'วันหยุดชดเชยวันฉัตรมงคล',
+        '2025-05-09' => 'วันพระราชพิธีพืชมงคลจรดพระนังคัลแรกนาขวัญ',
+        '2025-05-11' => 'วันวิสาขบูชา',
+        '2025-05-12' => 'วันหยุดชดเชยวันวิสาขบูชา',
+        '2025-06-02' => 'วันหยุดราชการกรณีพิเศษ',
+        '2025-06-03' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี',
+        '2025-07-10' => 'วันอาสาฬหบูชา',
+        '2025-07-11' => 'วันเข้าพรรษา',
+        '2025-07-28' => 'วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว',
+        '2025-08-11' => 'วันหยุดราชการกรณีพิเศษ',
+        '2025-08-12' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระบรมราชชนนีพันปีหลวง และวันแม่แห่งชาติ',
+        '2025-10-13' => 'วันนวมินทรมหาราช',
+        '2025-10-23' => 'วันปิยมหาราช',
+        '2025-12-05' => 'วันคล้ายวันพระบรมราชสมภพ ร.9 วันชาติ และวันพ่อแห่งชาติ',
+        '2025-12-10' => 'วันรัฐธรรมนูญ',
+        '2025-12-31' => 'วันสิ้นปี',
+
+        // 2026 (พ.ศ. 2569)
+        '2026-01-01' => 'วันขึ้นปีใหม่',
+        '2026-01-02' => 'วันหยุดราชการกรณีพิเศษ',
+        '2026-03-03' => 'วันมาฆบูชา',
+        '2026-04-06' => 'วันจักรี',
+        '2026-04-13' => 'วันสงกรานต์',
+        '2026-04-14' => 'วันสงกรานต์',
+        '2026-04-15' => 'วันสงกรานต์',
+        '2026-05-04' => 'วันฉัตรมงคล',
+        '2026-05-13' => 'วันพืชมงคล',
+        '2026-05-31' => 'วันวิสาขบูชา',
+        '2026-06-01' => 'วันหยุดชดเชยวันวิสาขบูชา',
+        '2026-06-03' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี',
+        '2026-07-28' => 'วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว',
+        '2026-07-29' => 'วันอาสาฬหบูชา',
+        '2026-07-30' => 'วันเข้าพรรษา',
+        '2026-08-12' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระบรมราชชนนีพันปีหลวง และวันแม่แห่งชาติ',
+        '2026-10-13' => 'วันนวมินทรมหาราช',
+        '2026-10-23' => 'วันปิยมหาราช',
+        '2026-12-05' => 'วันคล้ายวันพระบรมราชสมภพ ร.9 วันชาติ และวันพ่อแห่งชาติ',
+        '2026-12-07' => 'วันหยุดชดเชยวันพ่อแห่งชาติ',
+        '2026-12-10' => 'วันรัฐธรรมนูญ',
+        '2026-12-31' => 'วันสิ้นปี',
+
+        // 2027 (พ.ศ. 2570)
+        '2027-01-01' => 'วันขึ้นปีใหม่',
+        '2027-02-21' => 'วันมาฆบูชา',
+        '2027-02-22' => 'วันหยุดชดเชยวันมาฆบูชา',
+        '2027-04-06' => 'วันจักรี',
+        '2027-04-13' => 'วันสงกรานต์',
+        '2027-04-14' => 'วันสงกรานต์',
+        '2027-04-15' => 'วันสงกรานต์',
+        '2027-05-04' => 'วันฉัตรมงคล',
+        '2027-05-20' => 'วันวิสาขบูชา',
+        '2027-06-03' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี',
+        '2027-07-18' => 'วันอาสาฬหบูชา',
+        '2027-07-19' => 'วันเข้าพรรษา',
+        '2027-07-20' => 'วันหยุดชดเชยวันอาสาฬหบูชา',
+        '2027-07-28' => 'วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว',
+        '2027-08-12' => 'วันเฉลิมพระชนมพรรษาสมเด็จพระบรมราชชนนีพันปีหลวง และวันแม่แห่งชาติ',
+        '2027-10-13' => 'วันนวมินทรมหาราช',
+        '2027-10-23' => 'วันปิยมหาราช',
+        '2027-10-25' => 'วันหยุดชดเชยวันปิยมหาราช',
+        '2027-12-05' => 'วันคล้ายวันพระบรมราชสมภพ ร.9 วันชาติ และวันพ่อแห่งชาติ',
+        '2027-12-06' => 'วันหยุดชดเชยวันพ่อแห่งชาติ',
+        '2027-12-10' => 'วันรัฐธรรมนูญ',
+        '2027-12-31' => 'วันสิ้นปี',
+    ];
+}
+
+function agencyCalendarCleanHolidayName(string $raw): string {
+    $name = str_replace(['\\,', '\\;', '\\n', '\\N'], [',', ';', ' ', ' '], trim($raw));
+    $name = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $name) ?? $name;
+    $name = preg_replace('/\s+/u', ' ', trim($name)) ?? trim($name);
+
+    $fixes = [
+        'วันขื้นปีใหม่' => 'วันขึ้นปีใหม่',
+        'พระบรมศพพระบรมศพ' => 'พระบรมศพ',
+        'วันหยุดราชการธันวาคม' => 'วันหยุดราชการกรณีพิเศษ',
+    ];
+    $name = strtr($name, $fixes);
+    if ($name === 'นักขัตฤกษ์') {
+        $name = 'วันหยุดราชการกรณีพิเศษ';
+    }
+    return $name;
+}
+
+function agencyCalendarFetchThaiHolidayMap(bool $forceRefresh = false): array {
+    static $memo = null;
+    if ($memo !== null && !$forceRefresh) {
+        return $memo;
+    }
+
+    $cacheDir = dirname(__DIR__) . '/cache';
+    $cacheFile = $cacheDir . '/thai_holidays_ics.json';
+    $ttl = 7 * 86400; // Refresh automatically every 7 days
+
+    if (!$forceRefresh && is_file($cacheFile) && (time() - (int)filemtime($cacheFile)) < $ttl) {
+        $cached = json_decode((string)@file_get_contents($cacheFile), true);
+        if (is_array($cached) && !empty($cached['holidays']) && is_array($cached['holidays'])) {
+            $memo = $cached['holidays'];
+            return $memo;
+        }
+    }
+
+    $ics = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init(AGENCY_CALENDAR_THAI_HOLIDAY_ICS);
+        if ($ch !== false) {
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_USERAGENT      => 'SenaCalendar/1.0',
+            ]);
+            $body = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if (is_string($body) && $code >= 200 && $code < 300) {
+                $ics = $body;
+            }
+        }
+    }
+    if ($ics === '') {
+        $ctx = stream_context_create(['http' => ['timeout' => 4, 'user_agent' => 'SenaCalendar/1.0']]);
+        $body = @file_get_contents(AGENCY_CALENDAR_THAI_HOLIDAY_ICS, false, $ctx);
+        if (is_string($body)) {
+            $ics = $body;
+        }
+    }
+
+    $holidays = [];
+    if ($ics !== '' && str_contains($ics, 'BEGIN:VEVENT')) {
+        $unfolded = preg_replace("/\r?\n[ \t]/", '', $ics) ?? $ics;
+        preg_match_all('/BEGIN:VEVENT(.*?)END:VEVENT/s', $unfolded, $matches);
+        $asanhaDates = [];
+
+        foreach ($matches[1] as $block) {
+            if (!preg_match('/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/', $block, $d)) {
+                continue;
+            }
+            if (!preg_match('/SUMMARY(?:;[^:]*)?:(.+)/', $block, $s)) {
+                continue;
+            }
+            $desc = preg_match('/DESCRIPTION(?:;[^:]*)?:(.+)/', $block, $ds) ? trim($ds[1]) : '';
+            if (
+                stripos($desc, 'Public holiday') === false
+                && !str_contains($desc, 'วันหยุดนักขัตฤกษ์')
+                && !str_contains($desc, 'วันหยุดราชการ')
+            ) {
+                continue;
+            }
+
+            $date = "{$d[1]}-{$d[2]}-{$d[3]}";
+            $name = agencyCalendarCleanHolidayName($s[1]);
+            if ($name === '') {
+                continue;
+            }
+            // Exclude Labor Day (private sector / banks only; not a government civil service holiday)
+            if (str_contains($name, 'วันแรงงาน')) {
+                continue;
+            }
+
+            $holidays[$date] = $name;
+            if (str_contains($name, 'อาสาฬหบูชา') && !str_contains($name, 'ชดเชย')) {
+                $asanhaDates[] = $date;
+            }
+        }
+
+        // Automatically derive วันเข้าพรรษา (Buddhist Lent = Asanha Bucha + 1 day, official Thai government holiday)
+        foreach ($asanhaDates as $asanhaIso) {
+            $ts = strtotime($asanhaIso . ' +1 day');
+            if ($ts === false) {
+                continue;
+            }
+            $khaoIso = date('Y-m-d', $ts);
+            if (!isset($holidays[$khaoIso])) {
+                $holidays[$khaoIso] = 'วันเข้าพรรษา';
+            }
+            // If วันเข้าพรรษา falls on Sat/Sun, ensure the next weekday has a substitution holiday
+            $dow = (int)date('N', $ts); // 6=Sat, 7=Sun
+            if ($dow >= 6) {
+                $subTs = strtotime($khaoIso . ' +' . (8 - $dow) . ' days');
+                while ($subTs !== false && isset($holidays[date('Y-m-d', $subTs)])) {
+                    $subTs = strtotime('+1 day', $subTs);
+                }
+                if ($subTs !== false) {
+                    $subIso = date('Y-m-d', $subTs);
+                    if ((int)date('N', $subTs) <= 5 && !isset($holidays[$subIso])) {
+                        $holidays[$subIso] = 'วันหยุดชดเชยวันเข้าพรรษา';
+                    }
+                }
+            }
+        }
+
+        if (!empty($holidays)) {
+            ksort($holidays);
+            if (!is_dir($cacheDir)) {
+                @mkdir($cacheDir, 0755, true);
+            }
+            @file_put_contents(
+                $cacheFile,
+                json_encode(['updated_at' => date('c'), 'holidays' => $holidays], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            );
+        }
+    }
+
+    if (empty($holidays)) {
+        // Fallback to stale cache first, then built-in fallback table
+        if (is_file($cacheFile)) {
+            $stale = json_decode((string)@file_get_contents($cacheFile), true);
+            if (is_array($stale) && !empty($stale['holidays'])) {
+                $holidays = $stale['holidays'];
+            }
+        }
+        if (empty($holidays)) {
+            $holidays = agencyCalendarFallbackThaiHolidays();
+        }
+    }
+
+    $memo = $holidays;
+    return $memo;
+}
+
+function agencyCalendarGetMonthHolidays(string $monthYm): array {
+    if (!preg_match('/^(\d{4})-(\d{2})$/', $monthYm, $m)) {
+        return [];
+    }
+    $year  = (int)$m[1];
+    $month = (int)$m[2];
+    if ($month < 1 || $month > 12) {
+        return [];
+    }
+
+    $firstDay = sprintf('%04d-%02d-01', $year, $month);
+    $lastDay  = date('Y-m-t', strtotime($firstDay));
+    // Include padding days from prev/next week visible on the calendar grid (+/- 7 days)
+    $rangeStart = date('Y-m-d', strtotime($firstDay . ' -7 days'));
+    $rangeEnd   = date('Y-m-d', strtotime($lastDay . ' +7 days'));
+
+    $map = agencyCalendarFetchThaiHolidayMap();
+    $filtered = [];
+    foreach ($map as $date => $title) {
+        if ($date >= $rangeStart && $date <= $rangeEnd) {
+            $filtered[$date] = $title;
+        }
+    }
+    ksort($filtered);
+
+    // Group consecutive days with identical holiday titles (e.g. วันสงกรานต์ 13–15 เม.ย.) into continuous spans
+    $spans = [];
+    $current = null;
+    foreach ($filtered as $date => $title) {
+        if (
+            $current !== null
+            && $current['title'] === $title
+            && date('Y-m-d', strtotime($current['end_date'] . ' +1 day')) === $date
+        ) {
+            $current['end_date'] = $date;
+            $current['dates'][] = $date;
+            continue;
+        }
+        if ($current !== null) {
+            $spans[] = $current;
+        }
+        $current = [
+            'id'             => 'holiday-' . $date,
+            'title'          => $title,
+            'category'       => 'holiday',
+            'category_label' => 'วันหยุดราชการ',
+            'start_date'     => $date,
+            'end_date'       => $date,
+            'dates'          => [$date],
+            'start_time'     => '',
+            'end_time'       => '',
+            'location'       => 'วันหยุดราชการประจำปี (อัปเดตอัตโนมัติ)',
+            'description'    => $title,
+            'url'            => '',
+            'is_holiday'     => true,
+        ];
+    }
+    if ($current !== null) {
+        $spans[] = $current;
+    }
+
+    return $spans;
+}
+
+/* ==========================================================================
+   Normalization, Querying, and JSON Import/Export Helpers
+   ========================================================================== */
+
 function agencyCalendarNormalizeCategory(string $raw): string {
     $clean = trim($raw);
     if ($clean === '') {
@@ -157,7 +552,6 @@ function agencyCalendarNormalizeCategory(string $raw): string {
         return $lower;
     }
 
-    // Exact / normalized alias matching (supports English keys, numeric indices 1-4, and Thai category names)
     $map = [
         '1' => 'qualification',
         'education' => 'qualification',
@@ -219,7 +613,6 @@ function agencyCalendarNormalizeDate(string $raw): string {
         return '';
     }
 
-    // Strip ISO time suffix if present (e.g. 2026-12-21T08:30:00+07:00 or 2026-12-21 08:30:00)
     if (preg_match('/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s].*)?$/', $value, $m)) {
         $year  = (int)$m[1];
         $month = (int)$m[2];
@@ -232,7 +625,6 @@ function agencyCalendarNormalizeDate(string $raw): string {
         return '';
     }
 
-    // Auto-convert Thai Buddhist Era years (e.g. 2569 -> 2026)
     if ($year >= 2400 && $year <= 2700) {
         $year -= 543;
     }
@@ -249,7 +641,6 @@ function agencyCalendarNormalizeTime(string $raw): string {
     if ($value === '') {
         return '';
     }
-    // Accept HH:MM, H:MM, HH:MM:SS, or Thai HH.MM (and optional น.)
     $value = preg_replace('/\s*น\.?$/u', '', $value) ?? $value;
     if (preg_match('/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/', trim($value), $m)) {
         $h = (int)$m[1];
@@ -293,6 +684,7 @@ function agencyCalendarFormatEvent(array $row): array {
         'description'    => (string)($row['description'] ?? ''),
         'url'            => agencyCalendarSafeUrl((string)($row['url'] ?? '')),
         'is_active'      => isset($row['is_active']) ? (int)$row['is_active'] : 1,
+        'is_holiday'     => false,
     ];
 }
 
@@ -312,9 +704,12 @@ function agencyCalendarGetEvents(PDO $db, ?string $monthYm = null, string $categ
         if ($month >= 1 && $month <= 12 && $year >= 1970 && $year <= 2150) {
             $firstDay = sprintf('%04d-%02d-01', $year, $month);
             $lastDay  = date('Y-m-t', strtotime($firstDay));
+            // Include visible padding days from adjacent weeks so multi-day bars crossing month edges render seamlessly
+            $rangeStart = date('Y-m-d', strtotime($firstDay . ' -7 days'));
+            $rangeEnd   = date('Y-m-d', strtotime($lastDay . ' +7 days'));
             $where[] = 'start_date <= ? AND end_date >= ?';
-            $params[] = $lastDay;
-            $params[] = $firstDay;
+            $params[] = $rangeEnd;
+            $params[] = $rangeStart;
         }
     }
 
@@ -329,13 +724,68 @@ function agencyCalendarGetEvents(PDO $db, ?string $monthYm = null, string $categ
     if (!empty($where)) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
     }
-    $sql .= ' ORDER BY start_date ASC, start_time ASC, id ASC';
+    $sql .= ' ORDER BY start_date ASC, end_date DESC, start_time ASC, id ASC';
 
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     return array_map('agencyCalendarFormatEvent', $rows);
+}
+
+function agencyCalendarSaveSingleEvent(PDO $db, array $input): array {
+    ensureAgencyCalendarTable($db);
+
+    $id = (int)($input['id'] ?? 0);
+    $title = mb_substr(trim((string)($input['title'] ?? '')), 0, 255, 'UTF-8');
+    $category = agencyCalendarNormalizeCategory((string)($input['category'] ?? 'other'));
+    $startDate = agencyCalendarNormalizeDate((string)($input['start_date'] ?? ''));
+    $endRaw = trim((string)($input['end_date'] ?? ''));
+    $endDate = $endRaw !== '' ? agencyCalendarNormalizeDate($endRaw) : $startDate;
+    if ($endDate === '' || ($startDate !== '' && $endDate < $startDate)) {
+        $endDate = $startDate;
+    }
+    $startTime = agencyCalendarNormalizeTime((string)($input['start_time'] ?? ''));
+    $endTime = agencyCalendarNormalizeTime((string)($input['end_time'] ?? ''));
+    $location = mb_substr(trim((string)($input['location'] ?? '')), 0, 255, 'UTF-8');
+    $description = trim((string)($input['description'] ?? ''));
+    $url = agencyCalendarSafeUrl((string)($input['url'] ?? ''));
+
+    if ($title === '') {
+        return ['ok' => false, 'message' => 'กรุณากรอกชื่อกิจกรรม'];
+    }
+    if ($startDate === '') {
+        return ['ok' => false, 'message' => 'กรุณาระบุวันที่เริ่มต้นให้ถูกต้อง'];
+    }
+
+    if ($id > 0) {
+        $stmt = $db->prepare(
+            'UPDATE agency_calendar_events
+             SET title=?, category=?, start_date=?, end_date=?, start_time=?, end_time=?, location=?, description=?, url=?
+             WHERE id=?'
+        );
+        $stmt->execute([$title, $category, $startDate, $endDate, $startTime, $endTime, $location, $description, $url, $id]);
+        $savedId = $id;
+        $msg = 'แก้ไขกิจกรรมเรียบร้อยแล้ว';
+    } else {
+        $stmt = $db->prepare(
+            'INSERT INTO agency_calendar_events (title, category, start_date, end_date, start_time, end_time, location, description, url, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
+        );
+        $stmt->execute([$title, $category, $startDate, $endDate, $startTime, $endTime, $location, $description, $url]);
+        $savedId = (int)$db->lastInsertId();
+        $msg = 'เพิ่มกิจกรรมลงปฏิทินเรียบร้อยแล้ว';
+    }
+
+    $rowStmt = $db->prepare('SELECT * FROM agency_calendar_events WHERE id = ?');
+    $rowStmt->execute([$savedId]);
+    $row = $rowStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    return [
+        'ok'      => true,
+        'message' => $msg,
+        'event'   => agencyCalendarFormatEvent($row),
+    ];
 }
 
 function agencyCalendarExportPayload(PDO $db, ?string $monthYm = null, string $category = ''): array {
@@ -394,13 +844,13 @@ function agencyCalendarSamplePayload(): array {
                 'url'         => '',
             ],
             [
-                'title'       => 'โครงการฝึกอบรมอาชีพระยะสั้นพัฒนาทักษะดิจิทัล',
+                'title'       => 'โครงการศึกษาดูงานราชบุรี',
                 'category'    => 'self_development',
                 'start_date'  => $ym . '-22',
                 'end_date'    => $ym . '-23',
-                'start_time'  => '09:00',
-                'end_time'    => '16:00',
-                'location'    => 'ศกร.ระดับตำบลบ้านแพน',
+                'start_time'  => '07:00',
+                'end_time'    => '17:00',
+                'location'    => 'จังหวัดราชบุรี',
                 'description' => 'ส่งเสริมทักษะอาชีพและการพัฒนาตนเองของประชาชนในพื้นที่อำเภอเสนา',
                 'url'         => '',
             ],
@@ -446,8 +896,6 @@ function agencyCalendarImportJson(PDO $db, string $jsonRaw, string $mode = 'merg
     ensureAgencyCalendarTable($db);
 
     $mode = ($mode === 'replace') ? 'replace' : 'merge';
-
-    // Strip UTF-8 BOM if present
     $cleanRaw = preg_replace('/^\xEF\xBB\xBF/', '', $jsonRaw) ?? $jsonRaw;
     $cleanRaw = trim($cleanRaw);
     if ($cleanRaw === '') {
@@ -462,7 +910,6 @@ function agencyCalendarImportJson(PDO $db, string $jsonRaw, string $mode = 'merg
         return ['ok' => false, 'message' => 'รูปแบบ JSON ไม่ถูกต้อง: ' . json_last_error_msg(), 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => []];
     }
 
-    // Accept either root array [...] or object {"events": [...]} / {"items": [...]}
     $items = null;
     if (array_is_list($decoded)) {
         $items = $decoded;
@@ -638,6 +1085,10 @@ function agencyCalendarImportJson(PDO $db, string $jsonRaw, string $mode = 'merg
     ];
 }
 
+/* ==========================================================================
+   Public Frontend Calendar Widget (No JSON Import Button; School-Code Teacher Edit)
+   ========================================================================== */
+
 function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $initialMonth = null): string {
     ensureAgencyCalendarTable($db);
 
@@ -647,26 +1098,29 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
     $todayIso = date('Y-m-d');
     $categories = agencyCalendarCategories();
     $events = agencyCalendarGetEvents($db, $monthYm, '', true);
+    $holidays = agencyCalendarGetMonthHolidays($monthYm);
 
-    $canSave = function_exists('isLoggedIn') && isLoggedIn();
-    $csrfToken = $canSave && function_exists('getCsrfToken') ? getCsrfToken() : '';
+    $isAdmin = function_exists('isLoggedIn') && isLoggedIn();
+    $teacherUnlocked = agencyCalendarTeacherUnlocked();
+    $hasSchoolCode = agencyCalendarGetSchoolCode($db) !== '';
+    $csrfToken = function_exists('getCsrfToken') ? getCsrfToken() : '';
 
     $seedPayload = [
-        'month'      => $monthYm,
-        'today'      => $todayIso,
-        'categories' => $categories,
-        'events'     => $events,
+        'month'            => $monthYm,
+        'today'            => $todayIso,
+        'categories'       => $categories,
+        'events'           => $events,
+        'holidays'         => $holidays,
+        'teacher_unlocked' => $teacherUnlocked,
+        'is_admin'         => $isAdmin,
     ];
     $seedJson = json_encode(
         $seedPayload,
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
     );
 
-    $apiUrl    = BASE_URL . '/calendar_api.php';
-    $exportUrl = BASE_URL . '/calendar_api.php?action=export';
-    $sampleUrl = BASE_URL . '/calendar_api.php?action=sample';
-    $fullUrl   = BASE_URL . '/calendar.php';
-    $adminUrl  = BASE_URL . '/admin/calendar.php';
+    $apiUrl  = BASE_URL . '/calendar_api.php';
+    $fullUrl = BASE_URL . '/calendar.php';
     $layoutClass = $fullPage ? ' is-fullpage' : ' is-embedded';
 
     ob_start();
@@ -675,13 +1129,12 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
         class="sena-cal<?= $layoutClass ?>"
         data-sena-calendar
         data-api="<?= e($apiUrl) ?>"
-        data-export-url="<?= e($exportUrl) ?>"
-        data-sample-url="<?= e($sampleUrl) ?>"
-        data-admin-url="<?= e($adminUrl) ?>"
-        data-can-save="<?= $canSave ? '1' : '0' ?>"
-        <?php if ($csrfToken !== ''): ?>data-csrf="<?= e($csrfToken) ?>"<?php endif; ?>
+        data-csrf="<?= e($csrfToken) ?>"
+        data-teacher-unlocked="<?= $teacherUnlocked ? '1' : '0' ?>"
+        data-is-admin="<?= $isAdmin ? '1' : '0' ?>"
+        data-has-school-code="<?= $hasSchoolCode ? '1' : '0' ?>"
     >
-        <!-- Top Navigation & Utility Bar -->
+        <!-- Top Navigation & Action Bar -->
         <div class="sena-cal-toolbar">
             <div class="sena-cal-nav">
                 <button type="button" class="sena-cal-icon-btn" data-cal-prev aria-label="เดือนก่อนหน้า" title="เดือนก่อนหน้า">
@@ -701,14 +1154,18 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
                     <button type="button" class="sena-cal-view-btn is-active" role="tab" aria-selected="true" data-cal-view="month">เดือน</button>
                     <button type="button" class="sena-cal-view-btn" role="tab" aria-selected="false" data-cal-view="list">รายการ</button>
                 </div>
-                <button type="button" class="sena-cal-util-btn" data-cal-open-import title="นำเข้าปฏิทินจากไฟล์ JSON">
-                    <i data-lucide="upload" aria-hidden="true"></i>
-                    <span>นำเข้า JSON</span>
+
+                <?php if ($hasSchoolCode || $isAdmin): ?>
+                <button type="button" class="sena-cal-util-btn is-teacher" data-cal-teacher-action title="เพิ่มหรือแก้ไขกิจกรรม (สำหรับครู / บุคลากร)">
+                    <i data-lucide="<?= $teacherUnlocked ? 'plus' : 'key-round' ?>" aria-hidden="true"></i>
+                    <span data-cal-teacher-label><?= $teacherUnlocked ? 'เพิ่มกิจกรรม' : 'เพิ่ม/แก้ไข (ครู)' ?></span>
                 </button>
-                <a href="<?= e($exportUrl) ?>" class="sena-cal-util-btn" title="ดาวน์โหลดปฏิทินเป็นไฟล์ JSON">
-                    <i data-lucide="download" aria-hidden="true"></i>
-                    <span>JSON</span>
-                </a>
+                <button type="button" class="sena-cal-util-btn is-lock" data-cal-lock-teacher title="ออกจากโหมดแก้ไขของครู" <?= ($teacherUnlocked && !$isAdmin) ? '' : 'hidden' ?>>
+                    <i data-lucide="lock" aria-hidden="true"></i>
+                    <span class="sena-cal-hide-xs">ล็อกออก</span>
+                </button>
+                <?php endif; ?>
+
                 <?php if (!$fullPage): ?>
                 <a href="<?= e($fullUrl) ?>" class="sena-cal-util-btn is-accent" title="เปิดปฏิทินเต็มหน้าจอ">
                     <i data-lucide="maximize-2" aria-hidden="true"></i>
@@ -718,11 +1175,11 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
             </div>
         </div>
 
-        <!-- 4 Learning Categories Filter Strip -->
+        <!-- 4 Learning Categories + Official Holidays Filter Strip -->
         <div class="sena-cal-filters" role="group" aria-label="กรองตามหมวดหมู่การเรียนรู้">
             <button type="button" class="sena-cal-pill is-active" data-cal-cat="all">
                 <span>ทั้งหมด</span>
-                <span class="sena-cal-pill-count" data-cal-count="all"><?= count($events) ?></span>
+                <span class="sena-cal-pill-count" data-cal-count="all">0</span>
             </button>
             <?php foreach ($categories as $catKey => $cat): ?>
                 <button
@@ -736,18 +1193,27 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
                     <span class="sena-cal-pill-count" data-cal-count="<?= e($catKey) ?>">0</span>
                 </button>
             <?php endforeach; ?>
+            <button
+                type="button"
+                class="sena-cal-pill is-holiday-pill"
+                data-cal-cat="holiday"
+                style="--cat-color:#dc2626;--cat-bg:#fef2f2;--cat-border:#fecaca;--cat-text:#b91c1c;"
+            >
+                <span class="sena-cal-dot" aria-hidden="true"></span>
+                <span>วันหยุดราชการ</span>
+                <span class="sena-cal-pill-count" data-cal-count="holiday">0</span>
+            </button>
         </div>
 
-        <!-- Local JSON Preview Banner (shown only when previewing a local JSON file without saving to DB) -->
-        <div class="sena-cal-preview-bar" data-cal-preview-bar hidden>
-            <div class="sena-cal-preview-msg">
-                <i data-lucide="file-json" aria-hidden="true"></i>
-                <span data-cal-preview-text>กำลังแสดงตัวอย่างจากไฟล์ JSON ที่โหลด</span>
+        <!-- Teacher Unlocked Notice Bar -->
+        <div class="sena-cal-teacher-bar" data-cal-teacher-bar <?= $teacherUnlocked ? '' : 'hidden' ?>>
+            <div class="sena-cal-teacher-bar-msg">
+                <i data-lucide="shield-check" aria-hidden="true"></i>
+                <span>โหมดครูเปิดใช้งานแล้ว — สามารถกด <strong>เพิ่มกิจกรรม</strong> หรือคลิกกิจกรรมเพื่อ <strong>แก้ไข / ลบ</strong> ได้ทันที</span>
             </div>
-            <button type="button" class="sena-cal-preview-reset" data-cal-preview-reset>กลับไปข้อมูลหน่วยงาน</button>
         </div>
 
-        <!-- Main Body: Month Grid + Agenda Panel -->
+        <!-- Main Body: Week-Row Spanning Grid + Agenda Panel -->
         <div class="sena-cal-body">
             <div class="sena-cal-grid-wrap" data-cal-grid-wrap>
                 <div class="sena-cal-weekdays" aria-hidden="true">
@@ -759,7 +1225,7 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
                     <span>ศ.</span>
                     <span class="is-sat">ส.</span>
                 </div>
-                <div class="sena-cal-days" data-cal-days role="grid" aria-label="ตารางปฏิทินรายเดือน"></div>
+                <div class="sena-cal-weeks" data-cal-weeks role="grid" aria-label="ตารางปฏิทินรายเดือน"></div>
             </div>
 
             <div class="sena-cal-agenda" data-cal-agenda>
@@ -774,7 +1240,7 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
             </div>
         </div>
 
-        <!-- Minimal Event Detail Modal -->
+        <!-- Event / Holiday Detail Modal -->
         <div class="sena-cal-modal" data-cal-detail-modal aria-hidden="true" hidden>
             <div class="sena-cal-modal-backdrop" data-cal-close-modal></div>
             <div class="sena-cal-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="senaCalDetailTitle">
@@ -788,82 +1254,135 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
                 <div class="sena-cal-detail-meta" data-cal-detail-meta></div>
                 <p class="sena-cal-detail-desc" data-cal-detail-desc hidden></p>
                 <div class="sena-cal-detail-foot" data-cal-detail-foot hidden>
-                    <a href="#" target="_blank" rel="noopener noreferrer" class="sena-cal-detail-link" data-cal-detail-link>
+                    <a href="#" target="_blank" rel="noopener noreferrer" class="sena-cal-detail-link" data-cal-detail-link hidden>
                         <span>เปิดลิงก์รายละเอียด</span>
                         <i data-lucide="external-link" aria-hidden="true"></i>
                     </a>
+                    <div class="sena-cal-detail-manage" data-cal-detail-manage hidden>
+                        <button type="button" class="sena-cal-btn is-ghost" data-cal-detail-edit>
+                            <i data-lucide="edit-3" aria-hidden="true"></i>
+                            <span>แก้ไข</span>
+                        </button>
+                        <button type="button" class="sena-cal-btn is-danger" data-cal-detail-delete>
+                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                            <span>ลบ</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- JSON Import Modal -->
-        <div class="sena-cal-modal" data-cal-import-modal aria-hidden="true" hidden>
+        <!-- School Code Verification Modal (Teacher Gate) -->
+        <div class="sena-cal-modal" data-cal-auth-modal aria-hidden="true" hidden>
             <div class="sena-cal-modal-backdrop" data-cal-close-modal></div>
-            <div class="sena-cal-modal-dialog is-import" role="dialog" aria-modal="true" aria-labelledby="senaCalImportTitle">
+            <div class="sena-cal-modal-dialog is-compact" role="dialog" aria-modal="true" aria-labelledby="senaCalAuthTitle">
                 <div class="sena-cal-modal-head">
                     <div class="sena-cal-modal-title-group">
-                        <i data-lucide="file-json" aria-hidden="true"></i>
-                        <h4 id="senaCalImportTitle">นำเข้าปฏิทินจากไฟล์ JSON</h4>
+                        <i data-lucide="key-round" aria-hidden="true"></i>
+                        <h4 id="senaCalAuthTitle">ยืนยันรหัสสถานศึกษา</h4>
                     </div>
                     <button type="button" class="sena-cal-modal-close" data-cal-close-modal aria-label="ปิดหน้าต่าง">
                         <i data-lucide="x" aria-hidden="true"></i>
                     </button>
                 </div>
-
                 <p class="sena-cal-import-hint">
-                    เลือกไฟล์ <code>.json</code> หรือวางข้อมูล JSON ที่มีรายการกิจกรรมทั้ง 4 หมวดหมู่ (รองรับวันที่ทั้ง ค.ศ. และ พ.ศ.)
+                    สำหรับครูและบุคลากร สกร.ระดับอำเภอเสนา กรุณากรอก <strong>รหัสสถานศึกษา</strong> เพื่อเปิดสิทธิ์เพิ่ม แก้ไข หรือลบกิจกรรมในปฏิทิน
                 </p>
-
-                <label class="sena-cal-dropzone">
-                    <input type="file" accept=".json,application/json" data-cal-file-input>
-                    <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                    <strong data-cal-file-label>คลิกเลือกไฟล์ .json หรือลากไฟล์มาวางที่นี่</strong>
-                    <small>ดาวน์โหลดโครงสร้างตัวอย่างได้จากปุ่มด้านล่าง</small>
-                </label>
-
-                <div class="sena-cal-import-field">
-                    <div class="sena-cal-import-field-head">
-                        <label>หรือวางข้อมูล JSON โดยตรง</label>
-                        <a href="<?= e($sampleUrl) ?>" download="sena-calendar-template.json">ดาวน์โหลดไฟล์ตัวอย่าง JSON</a>
+                <form data-cal-auth-form novalidate>
+                    <div class="sena-cal-form-group">
+                        <label for="senaCalSchoolCodeInput">รหัสสถานศึกษา</label>
+                        <input
+                            id="senaCalSchoolCodeInput"
+                            type="password"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            data-cal-code-input
+                            placeholder="กรอกรหัสสถานศึกษา 10 หลัก"
+                            required
+                        >
                     </div>
-                    <textarea rows="5" data-cal-json-input placeholder='{"events":[{"title":"โครงการพัฒนาผู้เรียน","category":"การเรียนรู้เพื่อคุณวุฒิ","start_date":"2026-12-21","end_date":"2026-12-21"}]}'></textarea>
+                    <div class="sena-cal-import-status" data-cal-auth-status hidden></div>
+                    <div class="sena-cal-import-actions">
+                        <button type="submit" class="sena-cal-btn is-primary">
+                            <i data-lucide="unlock" aria-hidden="true"></i>
+                            <span>ยืนยันเพื่อแก้ไขปฏิทิน</span>
+                        </button>
+                        <button type="button" class="sena-cal-btn is-ghost" data-cal-close-modal>ยกเลิก</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Teacher Add / Edit Event Modal -->
+        <div class="sena-cal-modal" data-cal-editor-modal aria-hidden="true" hidden>
+            <div class="sena-cal-modal-backdrop" data-cal-close-modal></div>
+            <div class="sena-cal-modal-dialog is-import" role="dialog" aria-modal="true" aria-labelledby="senaCalEditorTitle">
+                <div class="sena-cal-modal-head">
+                    <div class="sena-cal-modal-title-group">
+                        <i data-lucide="calendar-plus" aria-hidden="true"></i>
+                        <h4 id="senaCalEditorTitle" data-cal-editor-heading>เพิ่มกิจกรรมในปฏิทิน</h4>
+                    </div>
+                    <button type="button" class="sena-cal-modal-close" data-cal-close-modal aria-label="ปิดหน้าต่าง">
+                        <i data-lucide="x" aria-hidden="true"></i>
+                    </button>
                 </div>
-
-                <?php if ($canSave): ?>
-                <div class="sena-cal-import-modes" role="radiogroup" aria-label="รูปแบบการบันทึก">
-                    <label>
-                        <input type="radio" name="sena_cal_import_mode" value="merge" checked>
-                        <span>เพิ่มต่อ / อัปเดตรายการที่ตรงกัน</span>
-                    </label>
-                    <label>
-                        <input type="radio" name="sena_cal_import_mode" value="replace">
-                        <span>แทนที่ข้อมูลปฏิทินทั้งหมด</span>
-                    </label>
-                </div>
-                <?php endif; ?>
-
-                <div class="sena-cal-import-status" data-cal-import-status hidden></div>
-
-                <div class="sena-cal-import-actions">
-                    <?php if ($canSave): ?>
-                        <button type="button" class="sena-cal-btn is-primary" data-cal-import-save>
+                <form data-cal-editor-form novalidate>
+                    <input type="hidden" name="id" value="0" data-cal-field="id">
+                    <div class="sena-cal-form-group">
+                        <label>ชื่อกิจกรรม / โครงการ *</label>
+                        <input type="text" name="title" data-cal-field="title" placeholder="เช่น โครงการพัฒนาผู้เรียน" required maxlength="255">
+                    </div>
+                    <div class="sena-cal-form-row">
+                        <div class="sena-cal-form-group">
+                            <label>หมวดหมู่ (4 หมวดหลัก) *</label>
+                            <select name="category" data-cal-field="category">
+                                <?php foreach ($categories as $k => $cat): ?>
+                                    <option value="<?= e($k) ?>"><?= e($cat['label']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="sena-cal-form-group">
+                            <label>สถานที่จัดกิจกรรม</label>
+                            <input type="text" name="location" data-cal-field="location" placeholder="เช่น สกร.ระดับอำเภอเสนา" maxlength="255">
+                        </div>
+                    </div>
+                    <div class="sena-cal-form-row">
+                        <div class="sena-cal-form-group">
+                            <label>วันที่เริ่มต้น *</label>
+                            <input type="date" name="start_date" data-cal-field="start_date" required>
+                        </div>
+                        <div class="sena-cal-form-group">
+                            <label>วันที่สิ้นสุด (กรณีจัดหลายวัน)</label>
+                            <input type="date" name="end_date" data-cal-field="end_date">
+                        </div>
+                    </div>
+                    <div class="sena-cal-form-row">
+                        <div class="sena-cal-form-group">
+                            <label>เวลาเริ่มต้น</label>
+                            <input type="time" name="start_time" data-cal-field="start_time">
+                        </div>
+                        <div class="sena-cal-form-group">
+                            <label>เวลาสิ้นสุด</label>
+                            <input type="time" name="end_time" data-cal-field="end_time">
+                        </div>
+                    </div>
+                    <div class="sena-cal-form-group">
+                        <label>รายละเอียดเพิ่มเติม</label>
+                        <textarea name="description" rows="3" data-cal-field="description" placeholder="รายละเอียดกิจกรรมหรือหมายเหตุ"></textarea>
+                    </div>
+                    <div class="sena-cal-form-group">
+                        <label>ลิงก์เอกสาร / ข้อมูลเพิ่มเติม (ถ้ามี)</label>
+                        <input type="url" name="url" data-cal-field="url" placeholder="https://...">
+                    </div>
+                    <div class="sena-cal-import-status" data-cal-editor-status hidden></div>
+                    <div class="sena-cal-import-actions">
+                        <button type="submit" class="sena-cal-btn is-primary" data-cal-editor-submit>
                             <i data-lucide="save" aria-hidden="true"></i>
-                            <span>บันทึกเข้าปฏิทินเว็บไซต์</span>
+                            <span>บันทึกกิจกรรม</span>
                         </button>
-                        <button type="button" class="sena-cal-btn is-ghost" data-cal-import-preview>
-                            <span>ดูตัวอย่างก่อน</span>
-                        </button>
-                    <?php else: ?>
-                        <button type="button" class="sena-cal-btn is-primary" data-cal-import-preview>
-                            <i data-lucide="eye" aria-hidden="true"></i>
-                            <span>โหลดแสดงผลบนปฏิทิน</span>
-                        </button>
-                        <a href="<?= e($adminUrl) ?>" class="sena-cal-btn is-ghost">
-                            <i data-lucide="lock" aria-hidden="true"></i>
-                            <span>เข้าสู่ระบบผู้ดูแลเพื่อบันทึกถาวร</span>
-                        </a>
-                    <?php endif; ?>
-                </div>
+                        <button type="button" class="sena-cal-btn is-ghost" data-cal-close-modal>ยกเลิก</button>
+                    </div>
+                </form>
             </div>
         </div>
 

@@ -11,6 +11,16 @@
     ];
     const THAI_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
+    const HOLIDAY_STYLE = {
+        key: 'holiday',
+        label: 'วันหยุดราชการ',
+        short: 'วันหยุด',
+        color: '#dc2626',
+        bg: '#fef2f2',
+        border: '#fecaca',
+        text: '#b91c1c'
+    };
+
     const DEFAULT_CATEGORIES = {
         qualification: {
             key: 'qualification',
@@ -52,6 +62,8 @@
 
     const pad2 = (n) => String(n).padStart(2, '0');
 
+    const toIso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+
     const parseIsoDate = (iso) => {
         if (typeof iso !== 'string') return null;
         const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -59,61 +71,13 @@
         return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
     };
 
-    const normalizeClientDate = (raw) => {
-        if (raw === null || raw === undefined) return '';
-        const str = String(raw).trim();
-        let y = 0, m = 0, d = 0;
-        let match = str.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s].*)?$/);
-        if (match) {
-            y = Number(match[1]);
-            m = Number(match[2]);
-            d = Number(match[3]);
-        } else {
-            match = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
-            if (!match) return '';
-            d = Number(match[1]);
-            m = Number(match[2]);
-            y = Number(match[3]);
-        }
-        if (y >= 2400 && y <= 2700) y -= 543;
-        if (y < 1970 || y > 2150 || m < 1 || m > 12 || d < 1 || d > 31) return '';
-        const dt = new Date(Date.UTC(y, m - 1, d));
-        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return '';
-        return `${y}-${pad2(m)}-${pad2(d)}`;
-    };
-
-    const normalizeClientCategory = (raw) => {
-        const clean = String(raw || '').trim().toLowerCase();
-        if (!clean) return 'other';
-        if (DEFAULT_CATEGORIES[clean]) return clean;
-        const map = {
-            '1': 'qualification', 'education': 'qualification', 'คุณวุฒิ': 'qualification', 'การเรียนรู้เพื่อคุณวุฒิ': 'qualification', 'เพื่อคุณวุฒิ': 'qualification',
-            '2': 'self_development', 'self-development': 'self_development', 'self development': 'self_development', 'พัฒนาตนเอง': 'self_development', 'การเรียนรู้เพื่อการพัฒนาตนเอง': 'self_development',
-            '3': 'lifelong', 'life-long': 'lifelong', 'ตลอดชีวิต': 'lifelong', 'การเรียนรู้ตลอดชีวิต': 'lifelong',
-            '4': 'other', 'อื่นๆ': 'other', 'อื่น ๆ': 'other', 'ทั่วไป': 'other'
-        };
-        if (map[clean]) return map[clean];
-        if (clean.includes('คุณวุฒิ')) return 'qualification';
-        if (clean.includes('พัฒนาตนเอง') || clean.includes('พัฒนาตน') || clean.includes('อาชีพ')) return 'self_development';
-        if (clean.includes('ตลอดชีวิต') || clean.includes('อัธยาศัย') || clean.includes('ห้องสมุด')) return 'lifelong';
-        return 'other';
-    };
-
-    const normalizeClientTime = (raw) => {
-        const clean = String(raw || '').trim().replace(/\s*น\.?$/, '');
-        const m = clean.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/);
-        if (!m) return '';
-        const hh = Number(m[1]);
-        const mm = Number(m[2]);
-        if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return '';
-        return `${pad2(hh)}:${pad2(mm)}`;
-    };
-
-    const safeUrl = (raw) => {
-        const val = String(raw || '').trim();
-        if (/^https?:\/\/[^\s<>"']+$/i.test(val)) return val;
-        if (val.startsWith('/') && !val.startsWith('//')) return val;
-        return '';
+    const dateDiffDays = (isoA, isoB) => {
+        const a = parseIsoDate(isoA);
+        const b = parseIsoDate(isoB);
+        if (!a || !b) return 0;
+        const ua = Date.UTC(a.y, a.m - 1, a.d);
+        const ub = Date.UTC(b.y, b.m - 1, b.d);
+        return Math.round((ub - ua) / 86400000);
     };
 
     const formatThaiDateRange = (startIso, endIso) => {
@@ -148,59 +112,6 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-    const pickField = (obj, keys) => {
-        for (const k of keys) {
-            if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k] !== null && obj[k] !== undefined) {
-                const v = String(obj[k]).trim();
-                if (v !== '') return v;
-            }
-        }
-        return '';
-    };
-
-    const parseJsonEventsClient = (rawText) => {
-        const clean = String(rawText || '').replace(/^\uFEFF/, '').trim();
-        if (!clean) throw new Error('กรุณาเลือกไฟล์ .json หรือวางข้อมูล JSON');
-        let parsed;
-        try {
-            parsed = JSON.parse(clean);
-        } catch (err) {
-            throw new Error('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบเครื่องหมายปีกกาและคอมมา');
-        }
-        const list = Array.isArray(parsed)
-            ? parsed
-            : (Array.isArray(parsed?.events) ? parsed.events : (Array.isArray(parsed?.items) ? parsed.items : null));
-        if (!list) throw new Error('ไม่พบรายการกิจกรรม ("events") ในไฟล์ JSON');
-
-        const result = [];
-        list.forEach((item, idx) => {
-            if (!item || typeof item !== 'object') return;
-            const title = pickField(item, ['title', 'name', 'summary', 'subject', 'ชื่อกิจกรรม', 'กิจกรรม', 'เรื่อง']);
-            const startDate = normalizeClientDate(pickField(item, ['start_date', 'date', 'start', 'startDate', 'วันที่', 'วันเริ่มต้น']));
-            if (!title || !startDate) return;
-            let endDate = normalizeClientDate(pickField(item, ['end_date', 'end', 'endDate', 'วันสิ้นสุด'])) || startDate;
-            if (endDate < startDate) endDate = startDate;
-            const category = normalizeClientCategory(pickField(item, ['category', 'category_label', 'type', 'group', 'หมวดหมู่', 'หมวด']));
-            const catMeta = DEFAULT_CATEGORIES[category] || DEFAULT_CATEGORIES.other;
-            result.push({
-                id: `preview-${idx + 1}`,
-                title,
-                category,
-                category_label: catMeta.label,
-                start_date: startDate,
-                end_date: endDate,
-                start_time: normalizeClientTime(pickField(item, ['start_time', 'time', 'startTime', 'เวลาเริ่ม', 'เวลา'])),
-                end_time: normalizeClientTime(pickField(item, ['end_time', 'endTime', 'เวลาสิ้นสุด'])),
-                location: pickField(item, ['location', 'place', 'venue', 'สถานที่']),
-                description: pickField(item, ['description', 'detail', 'details', 'note', 'notes', 'รายละเอียด']),
-                url: safeUrl(pickField(item, ['url', 'link', 'ลิงก์']))
-            });
-        });
-
-        if (!result.length) throw new Error('ไม่พบรายการกิจกรรมที่มี title และ start_date ถูกต้อง');
-        return result;
-    };
-
     const refreshIcons = (root) => {
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons({ root: root || document });
@@ -222,39 +133,48 @@
         }
 
         const apiUrl = root.dataset.api || 'calendar_api.php';
-        const canSave = root.dataset.canSave === '1';
         const csrfToken = root.dataset.csrf || '';
+        const isFullPage = root.classList.contains('is-fullpage');
         const categories = Object.assign({}, DEFAULT_CATEGORIES, seed.categories || {});
 
         const now = new Date();
-        const todayIso = seed.today || `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+        const todayIso = seed.today || toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
         const initMonthParts = (seed.month || todayIso.slice(0, 7)).split('-').map(Number);
 
         const state = {
             year: initMonthParts[0] || now.getFullYear(),
-            month: initMonthParts[1] || (now.getMonth() + 1), // 1-12
+            month: initMonthParts[1] || (now.getMonth() + 1),
             category: 'all',
-            view: 'month', // 'month' | 'list'
+            view: 'month',
             selectedDate: null,
-            previewEvents: null, // array if previewing local JSON
+            teacherUnlocked: root.dataset.teacherUnlocked === '1' || Boolean(seed.teacher_unlocked),
+            isAdmin: root.dataset.isAdmin === '1' || Boolean(seed.is_admin),
+            activeDetailEvent: null,
+            pendingEditAfterAuth: null,
             cache: new Map()
         };
 
         const initYm = `${state.year}-${pad2(state.month)}`;
-        state.cache.set(initYm, Array.isArray(seed.events) ? seed.events : []);
+        state.cache.set(initYm, {
+            events: Array.isArray(seed.events) ? seed.events : [],
+            holidays: Array.isArray(seed.holidays) ? seed.holidays : []
+        });
 
         // DOM references
         const monthLabelEl = root.querySelector('[data-cal-month-label]');
-        const daysEl = root.querySelector('[data-cal-days]');
+        const weeksEl = root.querySelector('[data-cal-weeks]');
         const gridWrapEl = root.querySelector('[data-cal-grid-wrap]');
-        const agendaEl = root.querySelector('[data-cal-agenda]');
         const agendaTitleEl = root.querySelector('[data-cal-agenda-title]');
         const agendaSubEl = root.querySelector('[data-cal-agenda-sub]');
         const agendaListEl = root.querySelector('[data-cal-agenda-list]');
         const clearDayBtn = root.querySelector('[data-cal-clear-day]');
-        const previewBarEl = root.querySelector('[data-cal-preview-bar]');
-        const previewTextEl = root.querySelector('[data-cal-preview-text]');
 
+        const teacherActionBtn = root.querySelector('[data-cal-teacher-action]');
+        const teacherLabelEl = root.querySelector('[data-cal-teacher-label]');
+        const lockTeacherBtn = root.querySelector('[data-cal-lock-teacher]');
+        const teacherBarEl = root.querySelector('[data-cal-teacher-bar]');
+
+        // Detail modal
         const detailModal = root.querySelector('[data-cal-detail-modal]');
         const detailBadge = root.querySelector('[data-cal-detail-badge]');
         const detailTitle = root.querySelector('[data-cal-detail-title]');
@@ -262,35 +182,45 @@
         const detailDesc = root.querySelector('[data-cal-detail-desc]');
         const detailFoot = root.querySelector('[data-cal-detail-foot]');
         const detailLink = root.querySelector('[data-cal-detail-link]');
+        const detailManage = root.querySelector('[data-cal-detail-manage]');
+        const detailEditBtn = root.querySelector('[data-cal-detail-edit]');
+        const detailDeleteBtn = root.querySelector('[data-cal-detail-delete]');
 
-        const importModal = root.querySelector('[data-cal-import-modal]');
-        const fileInput = root.querySelector('[data-cal-file-input]');
-        const fileLabel = root.querySelector('[data-cal-file-label]');
-        const jsonTextarea = root.querySelector('[data-cal-json-input]');
-        const importStatus = root.querySelector('[data-cal-import-status]');
+        // School-code auth modal
+        const authModal = root.querySelector('[data-cal-auth-modal]');
+        const authForm = root.querySelector('[data-cal-auth-form]');
+        const codeInput = root.querySelector('[data-cal-code-input]');
+        const authStatus = root.querySelector('[data-cal-auth-status]');
+
+        // Teacher event editor modal
+        const editorModal = root.querySelector('[data-cal-editor-modal]');
+        const editorHeading = root.querySelector('[data-cal-editor-heading]');
+        const editorForm = root.querySelector('[data-cal-editor-form]');
+        const editorStatus = root.querySelector('[data-cal-editor-status]');
 
         const currentYm = () => `${state.year}-${pad2(state.month)}`;
 
-        const getMonthEventsRaw = () => {
-            const ym = currentYm();
-            if (Array.isArray(state.previewEvents)) {
-                const firstDay = `${ym}-01`;
-                const lastDate = new Date(state.year, state.month, 0).getDate();
-                const lastDay = `${ym}-${pad2(lastDate)}`;
-                return state.previewEvents
-                    .filter((ev) => ev.start_date <= lastDay && (ev.end_date || ev.start_date) >= firstDay)
-                    .sort((a, b) => (a.start_date + (a.start_time || '')).localeCompare(b.start_date + (b.start_time || '')));
-            }
-            return state.cache.get(ym) || [];
+        const getMonthRange = () => {
+            const daysInMonth = new Date(state.year, state.month, 0).getDate();
+            return {
+                firstIso: toIso(state.year, state.month, 1),
+                lastIso: toIso(state.year, state.month, daysInMonth),
+                daysInMonth
+            };
         };
 
-        const getFilteredEvents = (events) => {
-            if (state.category === 'all') return events;
-            return events.filter((ev) => ev.category === state.category);
+        const getCategoryStyle = (item) => {
+            if (item && (item.is_holiday || item.category === 'holiday')) {
+                return HOLIDAY_STYLE;
+            }
+            return categories[item?.category] || categories.other;
+        };
+
+        const getCachedMonth = () => {
+            return state.cache.get(currentYm()) || { events: [], holidays: [] };
         };
 
         const fetchMonth = async (ym, force = false) => {
-            if (Array.isArray(state.previewEvents)) return;
             if (!force && state.cache.has(ym)) return;
             try {
                 const sep = apiUrl.includes('?') ? '&' : '?';
@@ -299,35 +229,113 @@
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
-                state.cache.set(ym, Array.isArray(data.events) ? data.events : []);
+                state.cache.set(ym, {
+                    events: Array.isArray(data.events) ? data.events : [],
+                    holidays: Array.isArray(data.holidays) ? data.holidays : []
+                });
+                if (typeof data.teacher_unlocked === 'boolean') {
+                    state.teacherUnlocked = data.teacher_unlocked;
+                }
             } catch (_) {
-                if (!state.cache.has(ym)) state.cache.set(ym, []);
+                if (!state.cache.has(ym)) {
+                    state.cache.set(ym, { events: [], holidays: [] });
+                }
             }
         };
 
-        const updateCategoryCounts = (monthEvents) => {
-            const counts = { all: monthEvents.length, qualification: 0, self_development: 0, lifelong: 0, other: 0 };
-            monthEvents.forEach((ev) => {
-                if (Object.prototype.hasOwnProperty.call(counts, ev.category)) {
-                    counts[ev.category] += 1;
-                } else {
-                    counts.other += 1;
+        const syncTeacherUi = () => {
+            if (teacherActionBtn && teacherLabelEl) {
+                teacherLabelEl.textContent = state.teacherUnlocked ? 'เพิ่มกิจกรรม' : 'เพิ่ม/แก้ไข (ครู)';
+                const icon = teacherActionBtn.querySelector('svg, i');
+                if (icon) {
+                    const replacement = document.createElement('i');
+                    replacement.setAttribute('data-lucide', state.teacherUnlocked ? 'plus' : 'key-round');
+                    replacement.setAttribute('aria-hidden', 'true');
+                    icon.replaceWith(replacement);
+                    refreshIcons(teacherActionBtn);
                 }
+            }
+            if (lockTeacherBtn) {
+                lockTeacherBtn.hidden = !(state.teacherUnlocked && !state.isAdmin);
+            }
+            if (teacherBarEl) {
+                teacherBarEl.hidden = !state.teacherUnlocked;
+            }
+        };
+
+        const closeModals = () => {
+            [detailModal, authModal, editorModal].forEach((m) => {
+                if (!m) return;
+                m.hidden = true;
+                m.setAttribute('aria-hidden', 'true');
             });
-            root.querySelectorAll('[data-cal-count]').forEach((el) => {
-                const key = el.getAttribute('data-cal-count');
-                el.textContent = String(counts[key] ?? 0);
-            });
-            root.querySelectorAll('[data-cal-cat]').forEach((btn) => {
-                const active = btn.getAttribute('data-cal-cat') === state.category;
-                btn.classList.toggle('is-active', active);
-                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
+        };
+
+        const setStatus = (el, text, tone = 'info') => {
+            if (!el) return;
+            if (!text) {
+                el.hidden = true;
+                el.textContent = '';
+                return;
+            }
+            el.textContent = text;
+            el.className = `sena-cal-import-status is-${tone}`;
+            el.hidden = false;
+        };
+
+        const openAuthModal = (pendingEvent = null) => {
+            if (!authModal) return;
+            closeModals();
+            state.pendingEditAfterAuth = pendingEvent;
+            if (codeInput) codeInput.value = '';
+            setStatus(authStatus, '');
+            authModal.hidden = false;
+            authModal.setAttribute('aria-hidden', 'false');
+            refreshIcons(authModal);
+            setTimeout(() => codeInput?.focus(), 40);
+        };
+
+        const openEditorModal = (ev = null) => {
+            if (!editorModal || !editorForm) return;
+            closeModals();
+            setStatus(editorStatus, '');
+
+            const isEdit = Boolean(ev && ev.id && !ev.is_holiday);
+            if (editorHeading) {
+                editorHeading.textContent = isEdit ? 'แก้ไขกิจกรรมในปฏิทิน' : 'เพิ่มกิจกรรมในปฏิทิน';
+            }
+
+            const defaultDate = state.selectedDate
+                || (currentYm() === todayIso.slice(0, 7) ? todayIso : `${currentYm()}-01`);
+
+            const setField = (name, val) => {
+                const input = editorForm.querySelector(`[data-cal-field="${name}"]`);
+                if (input) input.value = val ?? '';
+            };
+
+            setField('id', isEdit ? String(ev.id) : '0');
+            setField('title', isEdit ? ev.title : '');
+            setField('category', isEdit ? ev.category : 'qualification');
+            setField('start_date', isEdit ? ev.start_date : defaultDate);
+            setField('end_date', isEdit ? (ev.end_date || ev.start_date) : defaultDate);
+            setField('start_time', isEdit ? ev.start_time : '');
+            setField('end_time', isEdit ? ev.end_time : '');
+            setField('location', isEdit ? ev.location : '');
+            setField('description', isEdit ? ev.description : '');
+            setField('url', isEdit ? ev.url : '');
+
+            editorModal.hidden = false;
+            editorModal.setAttribute('aria-hidden', 'false');
+            refreshIcons(editorModal);
+            setTimeout(() => editorForm.querySelector('[data-cal-field="title"]')?.focus(), 40);
         };
 
         const openDetailModal = (ev) => {
             if (!detailModal || !ev) return;
-            const cat = categories[ev.category] || categories.other;
+            closeModals();
+            state.activeDetailEvent = ev;
+
+            const cat = getCategoryStyle(ev);
             detailBadge.textContent = cat.label;
             detailBadge.style.setProperty('--cat-color', cat.color);
             detailBadge.style.setProperty('--cat-bg', cat.bg);
@@ -353,7 +361,7 @@
             }
             detailMeta.innerHTML = metaRows.join('');
 
-            if (ev.description) {
+            if (ev.description && ev.description !== ev.title) {
                 detailDesc.textContent = ev.description;
                 detailDesc.hidden = false;
             } else {
@@ -361,12 +369,18 @@
                 detailDesc.hidden = true;
             }
 
-            if (ev.url) {
-                detailLink.href = ev.url;
-                detailFoot.hidden = false;
-            } else {
-                detailLink.href = '#';
-                detailFoot.hidden = true;
+            const hasUrl = Boolean(ev.url);
+            const canManageThis = Boolean(!ev.is_holiday && ev.id && state.teacherUnlocked);
+
+            if (detailLink) {
+                detailLink.href = hasUrl ? ev.url : '#';
+                detailLink.hidden = !hasUrl;
+            }
+            if (detailManage) {
+                detailManage.hidden = !canManageThis;
+            }
+            if (detailFoot) {
+                detailFoot.hidden = !(hasUrl || canManageThis);
             }
 
             detailModal.hidden = false;
@@ -374,24 +388,71 @@
             refreshIcons(detailModal);
         };
 
-        const closeModals = () => {
-            [detailModal, importModal].forEach((m) => {
-                if (!m) return;
-                m.hidden = true;
-                m.setAttribute('aria-hidden', 'true');
+        const overlapsRange = (item, startIso, endIso) => {
+            const s = item.start_date;
+            const e = item.end_date || item.start_date;
+            return s <= endIso && e >= startIso;
+        };
+
+        const updateCategoryCounts = (eventsInMonth, holidaysInMonth) => {
+            const counts = {
+                all: eventsInMonth.length + holidaysInMonth.length,
+                qualification: 0,
+                self_development: 0,
+                lifelong: 0,
+                other: 0,
+                holiday: holidaysInMonth.length
+            };
+            eventsInMonth.forEach((ev) => {
+                if (Object.prototype.hasOwnProperty.call(counts, ev.category)) {
+                    counts[ev.category] += 1;
+                } else {
+                    counts.other += 1;
+                }
+            });
+
+            root.querySelectorAll('[data-cal-count]').forEach((el) => {
+                const key = el.getAttribute('data-cal-count');
+                el.textContent = String(counts[key] ?? 0);
+            });
+            root.querySelectorAll('[data-cal-cat]').forEach((btn) => {
+                const active = btn.getAttribute('data-cal-cat') === state.category;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
         };
 
-        const renderAgenda = (filteredEvents) => {
+        const buildVisibleItems = (allEvents, allHolidays) => {
+            if (state.category === 'holiday') {
+                return allHolidays.slice();
+            }
+            if (state.category === 'all') {
+                return [...allHolidays, ...allEvents];
+            }
+            return allEvents.filter((ev) => ev.category === state.category);
+        };
+
+        const renderAgenda = (visibleInMonth) => {
             if (!agendaListEl) return;
-            let items = filteredEvents;
+            const sorted = visibleInMonth.slice().sort((a, b) => {
+                const cmpDate = a.start_date.localeCompare(b.start_date);
+                if (cmpDate !== 0) return cmpDate;
+                if (Boolean(a.is_holiday) !== Boolean(b.is_holiday)) {
+                    return a.is_holiday ? -1 : 1;
+                }
+                return (a.start_time || '').localeCompare(b.start_time || '');
+            });
+
+            let items = sorted;
             if (state.selectedDate) {
-                items = filteredEvents.filter((ev) => ev.start_date <= state.selectedDate && (ev.end_date || ev.start_date) >= state.selectedDate);
+                items = sorted.filter((ev) => overlapsRange(ev, state.selectedDate, state.selectedDate));
                 agendaTitleEl.textContent = formatThaiDayHeading(state.selectedDate);
-                agendaSubEl.textContent = items.length ? `${items.length} กิจกรรมในวันนี้` : 'ไม่มีกิจกรรมในวันที่เลือก';
+                agendaSubEl.textContent = items.length ? `${items.length} รายการในวันนี้` : 'ไม่มีกิจกรรมหรือวันหยุดในวันที่เลือก';
                 clearDayBtn.hidden = false;
             } else {
-                const catName = state.category === 'all' ? '' : ` · ${(categories[state.category] || categories.other).label}`;
+                const catName = state.category === 'all'
+                    ? ''
+                    : (state.category === 'holiday' ? ' · วันหยุดราชการ' : ` · ${(categories[state.category] || categories.other).label}`);
                 agendaTitleEl.textContent = `กิจกรรม${THAI_MONTHS[state.month - 1]} ${state.year + 543}`;
                 agendaSubEl.textContent = `${items.length} รายการ${catName}`;
                 clearDayBtn.hidden = true;
@@ -409,13 +470,13 @@
 
             const frag = document.createDocumentFragment();
             items.forEach((ev) => {
-                const cat = categories[ev.category] || categories.other;
+                const cat = getCategoryStyle(ev);
                 const s = parseIsoDate(ev.start_date);
                 const timeStr = ev.start_time ? (ev.end_time ? `${ev.start_time}–${ev.end_time} น.` : `${ev.start_time} น.`) : '';
 
                 const card = document.createElement('button');
                 card.type = 'button';
-                card.className = 'sena-cal-agenda-item';
+                card.className = 'sena-cal-agenda-item' + (ev.is_holiday ? ' is-holiday-card' : '');
                 card.style.setProperty('--cat-color', cat.color);
                 card.style.setProperty('--cat-bg', cat.bg);
                 card.style.setProperty('--cat-border', cat.border);
@@ -432,10 +493,10 @@
                             ${ev.end_date && ev.end_date !== ev.start_date ? `<span class="sena-cal-range-tag">${escapeHtml(formatThaiDateRange(ev.start_date, ev.end_date))}</span>` : ''}
                         </div>
                         <div class="sena-cal-agenda-name">${escapeHtml(ev.title)}</div>
-                        ${(timeStr || ev.location) ? `
+                        ${(timeStr || (!ev.is_holiday && ev.location)) ? `
                             <div class="sena-cal-agenda-meta">
                                 ${timeStr ? `<span><i data-lucide="clock" aria-hidden="true"></i>${escapeHtml(timeStr)}</span>` : ''}
-                                ${ev.location ? `<span><i data-lucide="map-pin" aria-hidden="true"></i>${escapeHtml(ev.location)}</span>` : ''}
+                                ${(!ev.is_holiday && ev.location) ? `<span><i data-lucide="map-pin" aria-hidden="true"></i>${escapeHtml(ev.location)}</span>` : ''}
                             </div>
                         ` : ''}
                     </div>
@@ -449,137 +510,278 @@
             refreshIcons(agendaListEl);
         };
 
-        const renderGrid = (filteredEvents) => {
-            if (!daysEl) return;
-            const firstOfMonth = new Date(state.year, state.month - 1, 1);
-            const startDow = firstOfMonth.getDay(); // 0=Sun
-            const daysInMonth = new Date(state.year, state.month, 0).getDate();
-            const prevMonthDays = new Date(state.year, state.month - 1, 0).getDate();
-            const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+        const renderWeeks = (visibleItems, allHolidays) => {
+            if (!weeksEl) return;
 
-            // Map ISO date -> array of events covering that date
-            const dayMap = new Map();
-            const monthStartIso = `${state.year}-${pad2(state.month)}-01`;
-            const monthEndIso = `${state.year}-${pad2(state.month)}-${pad2(daysInMonth)}`;
-
-            filteredEvents.forEach((ev) => {
-                const sIso = ev.start_date < monthStartIso ? monthStartIso : ev.start_date;
-                const eIso = (ev.end_date || ev.start_date) > monthEndIso ? monthEndIso : (ev.end_date || ev.start_date);
-                const s = parseIsoDate(sIso);
-                const e = parseIsoDate(eIso);
-                if (!s || !e) return;
-                for (let d = s.d; d <= e.d; d += 1) {
-                    const key = `${state.year}-${pad2(state.month)}-${pad2(d)}`;
-                    if (!dayMap.has(key)) dayMap.set(key, []);
-                    dayMap.get(key).push(ev);
+            // Map every Thai holiday date in visible grid so day numbers turn red even when viewing a filtered category
+            const holidayDateMap = new Map();
+            allHolidays.forEach((h) => {
+                if (Array.isArray(h.dates) && h.dates.length) {
+                    h.dates.forEach((dt) => holidayDateMap.set(dt, h.title));
+                } else {
+                    const spanDays = Math.max(0, dateDiffDays(h.start_date, h.end_date || h.start_date));
+                    const p = parseIsoDate(h.start_date);
+                    if (p) {
+                        for (let i = 0; i <= spanDays; i += 1) {
+                            const d = new Date(p.y, p.m - 1, p.d + i);
+                            holidayDateMap.set(toIso(d.getFullYear(), d.getMonth() + 1, d.getDate()), h.title);
+                        }
+                    }
                 }
             });
 
+            const firstOfMonth = new Date(state.year, state.month - 1, 1);
+            const startDow = firstOfMonth.getDay(); // 0=Sun
+            const daysInMonth = new Date(state.year, state.month, 0).getDate();
+            const totalWeeks = Math.ceil((startDow + daysInMonth) / 7);
+            const maxVisibleLanes = isFullPage ? 4 : 3;
+
+            const selectDay = (cellInfo) => {
+                if (cellInfo.isOtherMonth) {
+                    state.year = cellInfo.y;
+                    state.month = cellInfo.m;
+                    state.selectedDate = cellInfo.iso;
+                    navigateAndRender();
+                    return;
+                }
+                state.selectedDate = (state.selectedDate === cellInfo.iso) ? null : cellInfo.iso;
+                render();
+            };
+
             const frag = document.createDocumentFragment();
-            for (let idx = 0; idx < totalCells; idx += 1) {
-                const cell = document.createElement('div');
-                cell.className = 'sena-cal-cell';
-                cell.setAttribute('role', 'gridcell');
 
-                const dow = idx % 7;
-                if (dow === 0) cell.classList.add('is-sun');
-                if (dow === 6) cell.classList.add('is-sat');
-
-                let cellYear = state.year;
-                let cellMonth = state.month;
-                let dayNum = 0;
-                let isOtherMonth = false;
-
-                if (idx < startDow) {
-                    dayNum = prevMonthDays - startDow + idx + 1;
-                    isOtherMonth = true;
-                    cellMonth -= 1;
-                    if (cellMonth < 1) { cellMonth = 12; cellYear -= 1; }
-                } else if (idx >= startDow + daysInMonth) {
-                    dayNum = idx - (startDow + daysInMonth) + 1;
-                    isOtherMonth = true;
-                    cellMonth += 1;
-                    if (cellMonth > 12) { cellMonth = 1; cellYear += 1; }
-                } else {
-                    dayNum = idx - startDow + 1;
-                }
-
-                const iso = `${cellYear}-${pad2(cellMonth)}-${pad2(dayNum)}`;
-                if (isOtherMonth) cell.classList.add('is-muted');
-                if (iso === todayIso) cell.classList.add('is-today');
-                if (state.selectedDate === iso) cell.classList.add('is-selected');
-
-                const dayBtn = document.createElement('button');
-                dayBtn.type = 'button';
-                dayBtn.className = 'sena-cal-day-num';
-                dayBtn.textContent = String(dayNum);
-                dayBtn.setAttribute('aria-label', formatThaiDayHeading(iso));
-
-                const eventsForDay = isOtherMonth ? [] : (dayMap.get(iso) || []);
-                if (eventsForDay.length > 0) {
-                    cell.classList.add('has-events');
-                }
-
-                cell.appendChild(dayBtn);
-
-                if (eventsForDay.length > 0) {
-                    // Desktop pills (up to 2 + overflow counter)
-                    const pillsWrap = document.createElement('div');
-                    pillsWrap.className = 'sena-cal-cell-events';
-                    eventsForDay.slice(0, 2).forEach((ev) => {
-                        const cat = categories[ev.category] || categories.other;
-                        const chip = document.createElement('button');
-                        chip.type = 'button';
-                        chip.className = 'sena-cal-event-chip';
-                        chip.textContent = ev.title;
-                        chip.title = `${ev.title} (${cat.label})`;
-                        chip.style.setProperty('--cat-color', cat.color);
-                        chip.style.setProperty('--cat-bg', cat.bg);
-                        chip.style.setProperty('--cat-text', cat.text);
-                        chip.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            openDetailModal(ev);
-                        });
-                        pillsWrap.appendChild(chip);
+            for (let w = 0; w < totalWeeks; w += 1) {
+                const weekDays = [];
+                for (let col = 0; col < 7; col += 1) {
+                    const dayOffset = (w * 7 + col) - startDow;
+                    const dt = new Date(state.year, state.month - 1, 1 + dayOffset);
+                    const y = dt.getFullYear();
+                    const m = dt.getMonth() + 1;
+                    const d = dt.getDate();
+                    const iso = toIso(y, m, d);
+                    weekDays.push({
+                        col,
+                        y,
+                        m,
+                        d,
+                        iso,
+                        isOtherMonth: (y !== state.year || m !== state.month),
+                        isSun: col === 0,
+                        isSat: col === 6,
+                        isToday: iso === todayIso,
+                        isSelected: state.selectedDate === iso,
+                        holidayName: holidayDateMap.get(iso) || ''
                     });
-                    if (eventsForDay.length > 2) {
-                        const more = document.createElement('span');
-                        more.className = 'sena-cal-more';
-                        more.textContent = `+${eventsForDay.length - 2} เพิ่มเติม`;
-                        pillsWrap.appendChild(more);
-                    }
-                    cell.appendChild(pillsWrap);
-
-                    // Mobile compact colored dots
-                    const dotsWrap = document.createElement('div');
-                    dotsWrap.className = 'sena-cal-cell-dots';
-                    dotsWrap.setAttribute('aria-hidden', 'true');
-                    eventsForDay.slice(0, 4).forEach((ev) => {
-                        const cat = categories[ev.category] || categories.other;
-                        const dot = document.createElement('span');
-                        dot.style.backgroundColor = cat.color;
-                        dotsWrap.appendChild(dot);
-                    });
-                    cell.appendChild(dotsWrap);
                 }
 
-                cell.addEventListener('click', () => {
-                    if (isOtherMonth) {
-                        state.year = cellYear;
-                        state.month = cellMonth;
-                        state.selectedDate = iso;
-                        navigateAndRender();
-                        return;
-                    }
-                    state.selectedDate = (state.selectedDate === iso) ? null : iso;
-                    render();
+                const weekStartIso = weekDays[0].iso;
+                const weekEndIso = weekDays[6].iso;
+
+                // Collect & clip all visible events/holidays intersecting this week
+                const segments = [];
+                visibleItems.forEach((ev) => {
+                    const evStart = ev.start_date;
+                    const evEnd = ev.end_date || ev.start_date;
+                    if (evStart > weekEndIso || evEnd < weekStartIso) return;
+
+                    const clippedStart = evStart < weekStartIso ? weekStartIso : evStart;
+                    const clippedEnd = evEnd > weekEndIso ? weekEndIso : evEnd;
+                    const startCol = Math.max(0, Math.min(6, dateDiffDays(weekStartIso, clippedStart)));
+                    const endCol = Math.max(startCol, Math.min(6, dateDiffDays(weekStartIso, clippedEnd)));
+                    const span = endCol - startCol + 1;
+
+                    segments.push({
+                        ev,
+                        startCol,
+                        endCol,
+                        span,
+                        contLeft: evStart < weekStartIso,
+                        contRight: evEnd > weekEndIso
+                    });
                 });
 
-                frag.appendChild(cell);
+                // Pack segments cleanly: holidays/earlier start first, then longer multi-day bars first!
+                segments.sort((a, b) => {
+                    if (a.startCol !== b.startCol) return a.startCol - b.startCol;
+                    if (a.span !== b.span) return b.span - a.span;
+                    if (Boolean(a.ev.is_holiday) !== Boolean(b.ev.is_holiday)) {
+                        return a.ev.is_holiday ? -1 : 1;
+                    }
+                    return (a.ev.title || '').localeCompare(b.ev.title || '', 'th');
+                });
+
+                const laneOccupancy = []; // array of 7-bool arrays
+                const placedSegments = [];
+                const overflowByCol = [0, 0, 0, 0, 0, 0, 0];
+                const dotsByCol = [[], [], [], [], [], [], []];
+
+                segments.forEach((seg) => {
+                    for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+                        dotsByCol[c].push(seg.ev);
+                    }
+
+                    let assignedLane = -1;
+                    for (let l = 0; l < laneOccupancy.length; l += 1) {
+                        let free = true;
+                        for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+                            if (laneOccupancy[l][c]) {
+                                free = false;
+                                break;
+                            }
+                        }
+                        if (free) {
+                            assignedLane = l;
+                            break;
+                        }
+                    }
+                    if (assignedLane === -1) {
+                        assignedLane = laneOccupancy.length;
+                        laneOccupancy.push([false, false, false, false, false, false, false]);
+                    }
+                    for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+                        laneOccupancy[assignedLane][c] = true;
+                    }
+
+                    if (assignedLane < maxVisibleLanes) {
+                        placedSegments.push({ ...seg, lane: assignedLane });
+                    } else {
+                        for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+                            overflowByCol[c] += 1;
+                        }
+                    }
+                });
+
+                const weekEl = document.createElement('div');
+                weekEl.className = 'sena-cal-week';
+                weekEl.setAttribute('role', 'row');
+
+                // Layer 1: Background 7-column day grid (handles borders, shading, and cell clicks)
+                const bgEl = document.createElement('div');
+                bgEl.className = 'sena-cal-week-bg';
+                weekDays.forEach((day) => {
+                    const colEl = document.createElement('div');
+                    colEl.className = 'sena-cal-day-col';
+                    colEl.setAttribute('role', 'gridcell');
+                    if (day.isOtherMonth) colEl.classList.add('is-muted');
+                    if (day.isSun) colEl.classList.add('is-sun');
+                    if (day.isSat) colEl.classList.add('is-sat');
+                    if (day.holidayName && !day.isOtherMonth) colEl.classList.add('is-holiday');
+                    if (day.isToday) colEl.classList.add('is-today');
+                    if (day.isSelected) colEl.classList.add('is-selected');
+                    colEl.addEventListener('click', () => selectDay(day));
+                    bgEl.appendChild(colEl);
+                });
+                weekEl.appendChild(bgEl);
+
+                // Layer 2: Foreground normal-flow rows (Headers + Continuous Spanning Event Lanes + Mobile Dots)
+                const fgEl = document.createElement('div');
+                fgEl.className = 'sena-cal-week-fg';
+
+                // 2A: Day Numbers Header Row
+                const headersEl = document.createElement('div');
+                headersEl.className = 'sena-cal-week-headers';
+                weekDays.forEach((day) => {
+                    const headCell = document.createElement('div');
+                    headCell.className = 'sena-cal-day-head';
+                    if (day.isOtherMonth) headCell.classList.add('is-muted');
+                    if (day.isSun) headCell.classList.add('is-sun');
+                    if (day.isSat) headCell.classList.add('is-sat');
+                    if (day.holidayName && !day.isOtherMonth) headCell.classList.add('is-holiday');
+                    if (day.isToday) headCell.classList.add('is-today');
+
+                    const numBtn = document.createElement('button');
+                    numBtn.type = 'button';
+                    numBtn.className = 'sena-cal-day-num';
+                    numBtn.textContent = String(day.d);
+                    numBtn.setAttribute('aria-label', formatThaiDayHeading(day.iso) + (day.holidayName ? ` (${day.holidayName})` : ''));
+                    if (day.holidayName) numBtn.title = day.holidayName;
+                    numBtn.addEventListener('click', () => selectDay(day));
+                    headCell.appendChild(numBtn);
+
+                    if (day.holidayName && !day.isOtherMonth) {
+                        const hTag = document.createElement('span');
+                        hTag.className = 'sena-cal-holiday-dot-label';
+                        hTag.textContent = 'หยุด';
+                        hTag.title = day.holidayName;
+                        headCell.appendChild(hTag);
+                    }
+
+                    headersEl.appendChild(headCell);
+                });
+                fgEl.appendChild(headersEl);
+
+                // 2B: Desktop Continuous Multi-Day Spanning Event Lanes
+                const lanesEl = document.createElement('div');
+                lanesEl.className = 'sena-cal-week-lanes';
+                placedSegments.forEach((seg) => {
+                    const cat = getCategoryStyle(seg.ev);
+                    const bar = document.createElement('button');
+                    bar.type = 'button';
+                    bar.className = 'sena-cal-span-bar';
+                    if (seg.ev.is_holiday) bar.classList.add('is-holiday-bar');
+                    if (seg.span > 1) bar.classList.add('is-multiday');
+                    if (seg.contLeft) bar.classList.add('is-cont-left');
+                    if (seg.contRight) bar.classList.add('is-cont-right');
+
+                    bar.style.gridColumn = `${seg.startCol + 1} / span ${seg.span}`;
+                    bar.style.gridRow = String(seg.lane + 1);
+                    bar.style.setProperty('--cat-color', cat.color);
+                    bar.style.setProperty('--cat-bg', cat.bg);
+                    bar.style.setProperty('--cat-border', cat.border);
+                    bar.style.setProperty('--cat-text', cat.text);
+
+                    bar.textContent = seg.ev.title;
+                    bar.title = `${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                    bar.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openDetailModal(seg.ev);
+                    });
+                    lanesEl.appendChild(bar);
+                });
+
+                // Render "+N เพิ่มเติม" indicators if any day exceeded maxVisibleLanes
+                const overflowRow = Math.min(laneOccupancy.length, maxVisibleLanes) + 1;
+                for (let c = 0; c < 7; c += 1) {
+                    if (overflowByCol[c] > 0) {
+                        const moreBtn = document.createElement('button');
+                        moreBtn.type = 'button';
+                        moreBtn.className = 'sena-cal-more-bar';
+                        moreBtn.style.gridColumn = `${c + 1} / span 1`;
+                        moreBtn.style.gridRow = String(overflowRow);
+                        moreBtn.textContent = `+${overflowByCol[c]} เพิ่มเติม`;
+                        moreBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            selectDay(weekDays[c]);
+                        });
+                        lanesEl.appendChild(moreBtn);
+                    }
+                }
+                fgEl.appendChild(lanesEl);
+
+                // 2C: Mobile Compact Colored Dots Row (<= 640px)
+                const dotsRow = document.createElement('div');
+                dotsRow.className = 'sena-cal-week-dots';
+                dotsRow.setAttribute('aria-hidden', 'true');
+                for (let c = 0; c < 7; c += 1) {
+                    const dotCell = document.createElement('div');
+                    dotCell.className = 'sena-cal-dot-cell';
+                    const colEvents = weekDays[c].isOtherMonth ? [] : dotsByCol[c];
+                    colEvents.slice(0, 4).forEach((ev) => {
+                        const cat = getCategoryStyle(ev);
+                        const dot = document.createElement('span');
+                        dot.style.backgroundColor = cat.color;
+                        dotCell.appendChild(dot);
+                    });
+                    dotsRow.appendChild(dotCell);
+                }
+                fgEl.appendChild(dotsRow);
+
+                weekEl.appendChild(fgEl);
+                frag.appendChild(weekEl);
             }
 
-            daysEl.innerHTML = '';
-            daysEl.appendChild(frag);
+            weeksEl.innerHTML = '';
+            weeksEl.appendChild(frag);
         };
 
         const render = () => {
@@ -587,9 +789,18 @@
                 monthLabelEl.textContent = `${THAI_MONTHS[state.month - 1]} ${state.year + 543}`;
             }
 
-            const monthEvents = getMonthEventsRaw();
-            updateCategoryCounts(monthEvents);
-            const filtered = getFilteredEvents(monthEvents);
+            syncTeacherUi();
+
+            const { events, holidays } = getCachedMonth();
+            const { firstIso, lastIso } = getMonthRange();
+
+            const eventsInMonth = events.filter((ev) => overlapsRange(ev, firstIso, lastIso));
+            const holidaysInMonth = holidays.filter((h) => overlapsRange(h, firstIso, lastIso));
+
+            updateCategoryCounts(eventsInMonth, holidaysInMonth);
+
+            const visibleForGrid = buildVisibleItems(events, holidays);
+            const visibleForAgenda = buildVisibleItems(eventsInMonth, holidaysInMonth);
 
             const isListView = state.view === 'list';
             root.classList.toggle('is-list-view', isListView);
@@ -601,17 +812,10 @@
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
             });
 
-            if (previewBarEl) {
-                previewBarEl.hidden = !Array.isArray(state.previewEvents);
-                if (Array.isArray(state.previewEvents) && previewTextEl) {
-                    previewTextEl.textContent = `กำลังแสดงตัวอย่างจากไฟล์ JSON (${state.previewEvents.length} กิจกรรม — ยังไม่ได้บันทึกลงระบบ)`;
-                }
-            }
-
             if (!isListView) {
-                renderGrid(filtered);
+                renderWeeks(visibleForGrid, holidays);
             }
-            renderAgenda(filtered);
+            renderAgenda(visibleForAgenda);
         };
 
         const navigateAndRender = async (force = false) => {
@@ -619,14 +823,7 @@
             render();
         };
 
-        const showImportMessage = (text, tone = 'info') => {
-            if (!importStatus) return;
-            importStatus.textContent = text;
-            importStatus.className = `sena-cal-import-status is-${tone}`;
-            importStatus.hidden = false;
-        };
-
-        // Bind Toolbar Buttons
+        // Toolbar bindings
         root.querySelector('[data-cal-prev]')?.addEventListener('click', () => {
             state.month -= 1;
             if (state.month < 1) { state.month = 12; state.year -= 1; }
@@ -672,107 +869,188 @@
             render();
         });
 
-        // Preview Reset
-        root.querySelector('[data-cal-preview-reset]')?.addEventListener('click', () => {
-            state.previewEvents = null;
-            state.selectedDate = null;
-            navigateAndRender();
-        });
-
-        // Open/Close Modals
-        root.querySelector('[data-cal-open-import]')?.addEventListener('click', () => {
-            if (!importModal) return;
-            if (importStatus) importStatus.hidden = true;
-            importModal.hidden = false;
-            importModal.setAttribute('aria-hidden', 'false');
-            refreshIcons(importModal);
-        });
-
-        root.querySelectorAll('[data-cal-close-modal]').forEach((el) => {
-            el.addEventListener('click', closeModals);
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeModals();
-        });
-
-        // JSON File Input Reading
-        fileInput?.addEventListener('change', () => {
-            const file = fileInput.files && fileInput.files[0];
-            if (!file) return;
-            if (fileLabel) fileLabel.textContent = `เลือกไฟล์แล้ว: ${file.name}`;
-            const reader = new FileReader();
-            reader.onload = () => {
-                if (jsonTextarea) jsonTextarea.value = String(reader.result || '');
-                showImportMessage(`อ่านไฟล์ ${file.name} เรียบร้อย พร้อมนำเข้าสู่ปฏิทิน`, 'success');
-            };
-            reader.onerror = () => {
-                showImportMessage('ไม่สามารถอ่านไฟล์ JSON ได้ กรุณาลองใหม่', 'error');
-            };
-            reader.readAsText(file, 'utf-8');
-        });
-
-        // Client-Side Preview Button
-        root.querySelector('[data-cal-import-preview]')?.addEventListener('click', () => {
-            try {
-                const raw = jsonTextarea ? jsonTextarea.value : '';
-                const parsedEvents = parseJsonEventsClient(raw);
-                state.previewEvents = parsedEvents;
-                state.selectedDate = null;
-                // Jump automatically to the first event's month so user sees imported events right away
-                const firstParsed = parseIsoDate(parsedEvents[0].start_date);
-                if (firstParsed) {
-                    state.year = firstParsed.y;
-                    state.month = firstParsed.m;
-                }
-                closeModals();
-                render();
-            } catch (err) {
-                showImportMessage(err.message || 'ข้อมูล JSON ไม่ถูกต้อง', 'error');
+        // Teacher Unlock / Add Button
+        teacherActionBtn?.addEventListener('click', () => {
+            if (state.teacherUnlocked) {
+                openEditorModal(null);
+            } else {
+                openAuthModal(null);
             }
         });
 
-        // Admin Persistent Save Button (when logged in)
-        root.querySelector('[data-cal-import-save]')?.addEventListener('click', async () => {
-            if (!canSave) return;
-            const raw = jsonTextarea ? jsonTextarea.value.trim() : '';
-            if (!raw) {
-                showImportMessage('กรุณาเลือกไฟล์ .json หรือวางข้อมูล JSON ก่อนบันทึก', 'error');
-                return;
-            }
-            const modeInput = root.querySelector('input[name="sena_cal_import_mode"]:checked');
-            const mode = modeInput ? modeInput.value : 'merge';
-
-            showImportMessage('กำลังนำเข้าและบันทึกข้อมูลลงปฏิทิน...', 'info');
+        // Teacher Lock Button
+        lockTeacherBtn?.addEventListener('click', async () => {
             try {
                 const sep = apiUrl.includes('?') ? '&' : '?';
-                const res = await fetch(`${apiUrl}${sep}action=import`, {
+                const res = await fetch(`${apiUrl}${sep}action=lock_teacher`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-Token': csrfToken,
                         Accept: 'application/json'
                     },
-                    body: JSON.stringify({ mode, json: raw, csrf_token: csrfToken })
+                    body: JSON.stringify({ csrf_token: csrfToken })
+                });
+                const data = await res.json();
+                state.teacherUnlocked = Boolean(data.unlocked);
+                render();
+            } catch (_) {
+                state.teacherUnlocked = false;
+                render();
+            }
+        });
+
+        // Submit School Code Auth
+        authForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const code = codeInput ? codeInput.value.trim() : '';
+            if (!code) {
+                setStatus(authStatus, 'กรุณากรอกรหัสสถานศึกษา', 'error');
+                return;
+            }
+            setStatus(authStatus, 'กำลังตรวจสอบรหัสสถานศึกษา...', 'info');
+            try {
+                const sep = apiUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${apiUrl}${sep}action=verify_code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                        Accept: 'application/json'
+                    },
+                    body: JSON.stringify({ school_code: code, csrf_token: csrfToken })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) {
-                    showImportMessage(data.message || 'นำเข้าไม่สำเร็จ', 'error');
+                    setStatus(authStatus, data.message || 'รหัสสถานศึกษาไม่ถูกต้อง', 'error');
                     return;
                 }
-                state.previewEvents = null;
+                state.teacherUnlocked = true;
+                syncTeacherUi();
+                const pendingEv = state.pendingEditAfterAuth;
+                state.pendingEditAfterAuth = null;
+                openEditorModal(pendingEv);
+            } catch (_) {
+                setStatus(authStatus, 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อตรวจสอบรหัสได้', 'error');
+            }
+        });
+
+        // Submit Add / Edit Event
+        editorForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(editorForm);
+            const payload = {
+                csrf_token: csrfToken,
+                id: Number(fd.get('id') || 0),
+                title: String(fd.get('title') || '').trim(),
+                category: String(fd.get('category') || 'other'),
+                start_date: String(fd.get('start_date') || '').trim(),
+                end_date: String(fd.get('end_date') || '').trim(),
+                start_time: String(fd.get('start_time') || '').trim(),
+                end_time: String(fd.get('end_time') || '').trim(),
+                location: String(fd.get('location') || '').trim(),
+                description: String(fd.get('description') || '').trim(),
+                url: String(fd.get('url') || '').trim()
+            };
+
+            if (!payload.title || !payload.start_date) {
+                setStatus(editorStatus, 'กรุณากรอกชื่อกิจกรรมและวันที่เริ่มต้น', 'error');
+                return;
+            }
+            if (payload.end_date && payload.end_date < payload.start_date) {
+                payload.end_date = payload.start_date;
+            }
+
+            setStatus(editorStatus, 'กำลังบันทึกกิจกรรม...', 'info');
+            try {
+                const sep = apiUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${apiUrl}${sep}action=save_event`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                        Accept: 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.need_code) {
+                    state.teacherUnlocked = false;
+                    syncTeacherUi();
+                    openAuthModal(payload.id > 0 ? payload : null);
+                    return;
+                }
+                if (!res.ok || !data.ok) {
+                    setStatus(editorStatus, data.message || 'บันทึกกิจกรรมไม่สำเร็จ', 'error');
+                    return;
+                }
+
                 state.cache.clear();
-                // Jump to first event's month if parseable
-                try {
-                    const parsed = parseJsonEventsClient(raw);
-                    const first = parseIsoDate(parsed[0].start_date);
-                    if (first) { state.year = first.y; state.month = first.m; }
-                } catch (_) {}
+                const savedStart = parseIsoDate(data.event?.start_date || payload.start_date);
+                if (savedStart) {
+                    state.year = savedStart.y;
+                    state.month = savedStart.m;
+                }
+                state.selectedDate = null;
                 closeModals();
                 await navigateAndRender(true);
             } catch (_) {
-                showImportMessage('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกข้อมูลได้', 'error');
+                setStatus(editorStatus, 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกได้', 'error');
             }
+        });
+
+        // Edit & Delete from Detail Modal
+        detailEditBtn?.addEventListener('click', () => {
+            const ev = state.activeDetailEvent;
+            if (!ev || ev.is_holiday) return;
+            if (!state.teacherUnlocked) {
+                openAuthModal(ev);
+                return;
+            }
+            openEditorModal(ev);
+        });
+
+        detailDeleteBtn?.addEventListener('click', async () => {
+            const ev = state.activeDetailEvent;
+            if (!ev || ev.is_holiday || !ev.id) return;
+            if (!state.teacherUnlocked) {
+                openAuthModal(ev);
+                return;
+            }
+            if (!window.confirm(`ยืนยันลบกิจกรรม "${ev.title}" ออกจากปฏิทิน?`)) {
+                return;
+            }
+            try {
+                const sep = apiUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${apiUrl}${sep}action=delete_event`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                        Accept: 'application/json'
+                    },
+                    body: JSON.stringify({ id: ev.id, csrf_token: csrfToken })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    window.alert(data.message || 'ไม่สามารถลบกิจกรรมได้');
+                    return;
+                }
+                state.cache.clear();
+                closeModals();
+                await navigateAndRender(true);
+            } catch (_) {
+                window.alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อลบกิจกรรมได้');
+            }
+        });
+
+        // Close Modals
+        root.querySelectorAll('[data-cal-close-modal]').forEach((el) => {
+            el.addEventListener('click', closeModals);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModals();
         });
 
         render();
