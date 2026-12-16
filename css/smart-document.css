@@ -321,3 +321,12 @@ body:not(.site-theme-bw,.site-theme-yellow) .smc-sidebar-template--forest-servic
     .smc-document .smc-grid-m > [data-smart-grid-content] > .smc-node { grid-column:var(--smc-position-col-m,1/-1); grid-row:var(--smc-position-row-m,auto); }
     .smc-document .smc-hide-m { display:none; }
 }
+
+/* Prevent transparent Smart CMS layout wrappers (e.g. negative translate offsets) from blocking clicks on adjacent sections on public pages */
+:where(.smc-document:not([data-smart-canvas-region] .smc-document)) :is(.smc-section, .smc-container, .smc-row, .smc-column, .smc-legacy_section) {
+    pointer-events: none;
+}
+:where(.smc-document:not([data-smart-canvas-region] .smc-document)) :is(.smc-section, .smc-container, .smc-row, .smc-column) > :not(.smc-section):not(.smc-container):not(.smc-row):not(.smc-column):not(.smc-legacy_section),
+:where(.smc-document:not([data-smart-canvas-region] .smc-document)) .smc-legacy_section > * {
+    pointer-events: auto;
+}

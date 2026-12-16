@@ -2041,6 +2041,8 @@ body.mobile-nav-open {
    12. Homepage Monthly Reports Cards & Procurement Notices
    ===================================================== */
 .home-agency-section {
+    position: relative;
+    z-index: 2;
     margin: 26px 0 8px;
     padding: 20px 20px 22px;
     border-radius: 16px;
