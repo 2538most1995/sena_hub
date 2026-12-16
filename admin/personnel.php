@@ -211,9 +211,14 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <h2 style="margin:0;">ตั้งค่าหน้าผังโครงสร้างบุคลากร</h2>
             <small style="color:#64748b;">กำหนดหัวข้อ โทนสีลายไทยเริ่มต้น และรูปแบบคอลัมน์บนหน้า <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer">ข้อมูลบุคลากร ↗</a></small>
         </div>
-        <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
-            <i data-lucide="external-link" style="width:15px;height:15px"></i> ดูผังหน้าเว็บ
-        </a>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel&print=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+                <i data-lucide="printer" style="width:15px;height:15px"></i> พิมพ์ / PDF ผังโครงสร้าง
+            </a>
+            <a href="<?= BASE_URL ?>/basic_page.php?slug=personnel" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+                <i data-lucide="external-link" style="width:15px;height:15px"></i> ดูผังหน้าเว็บ
+            </a>
+        </div>
     </div>
     <div class="card-body">
         <form method="POST">

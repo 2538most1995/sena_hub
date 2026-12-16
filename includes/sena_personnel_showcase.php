@@ -16,7 +16,7 @@ $themesMeta = agencyPersonnelThemes();
 
 $totalStaff = count($allPersonnel);
 $siteLogoSrc = $boardConfig['site_logo'] !== '' ? BASE_URL . '/' . ltrim($boardConfig['site_logo'], '/') : '';
-$isAdminViewer = function_exists('isLoggedIn') && isLoggedIn() && !(function_exists('isReportTeacher') && isReportTeacher());
+$autoPrintMode = isset($_GET['print']) && (string)$_GET['print'] === '1';
 
 $renderOrgCard = static function (array $p, string $tierKey): void {
     $name = trim((string)($p['full_name'] ?? ''));
@@ -131,7 +131,7 @@ $renderOrgCard = static function (array $p, string $tierKey): void {
                 <h1>ข้อมูลบุคลากร สกร.ระดับอำเภอเสนา</h1>
                 <p>
                     รายชื่อผู้บริหาร ข้าราชการ ครูศูนย์การเรียนรู้ บรรณารักษ์ และเจ้าหน้าที่ จำนวน <strong><?= number_format($totalStaff) ?> ท่าน</strong>
-                    พร้อมตำบลและกลุ่มเรียนที่รับผิดชอบ สามารถค้นหา เปลี่ยนโทนสีลายไทย หรือสั่งพิมพ์ผังโครงสร้างได้ทันที
+                    พร้อมตำบลและกลุ่มเรียนที่รับผิดชอบ สามารถค้นหาและกรองดูข้อมูลตามระดับหรือพื้นที่ได้สะดวก
                 </p>
             </div>
             <div class="personnel-head-actions">
@@ -139,18 +139,12 @@ $renderOrgCard = static function (array $p, string $tierKey): void {
                     <i data-lucide="map-pinned" style="width:16px;height:16px" aria-hidden="true"></i>
                     ทำเนียบ ศกร. 17 ตำบล
                 </a>
-                <?php if ($isAdminViewer): ?>
-                <a href="<?= BASE_URL ?>/admin/personnel.php" class="personnel-top-btn is-primary">
-                    <i data-lucide="sliders-horizontal" style="width:16px;height:16px" aria-hidden="true"></i>
-                    จัดการบุคลากร (หลังบ้าน)
-                </a>
-                <?php endif; ?>
             </div>
         </div>
 
         <div class="personnel-controls-card" id="senaOrgControls">
             <div class="personnel-controls-top">
-                <div class="personnel-search-box">
+                <div class="personnel-search-box" style="max-width: 560px;">
                     <i data-lucide="search" style="width:17px;height:17px" aria-hidden="true"></i>
                     <input
                         type="search"
@@ -158,49 +152,6 @@ $renderOrgCard = static function (array $p, string $tierKey): void {
                         placeholder="ค้นหาชื่อบุคลากร ตำบล กลุ่มเรียน หรือเบอร์โทร เช่น บ้านแพน, บางนมโค..."
                         aria-label="ค้นหาบุคลากร ตำบล หรือกลุ่มเรียนที่รับผิดชอบ"
                     >
-                </div>
-
-                <div class="personnel-controls-right">
-                    <div class="personnel-theme-picker" role="group" aria-label="เลือกโทนสีผังบุคลากร">
-                        <span class="personnel-picker-label">โทนสีผัง:</span>
-                        <?php
-                        $prevGroup = '';
-                        foreach ($themesMeta as $themeKey => $themeInfo):
-                            $grp = (string)($themeInfo['group'] ?? 'dark');
-                            if ($prevGroup !== '' && $prevGroup !== $grp):
-                        ?>
-                            <span class="personnel-theme-sep" aria-hidden="true"></span>
-                        <?php
-                            endif;
-                            $prevGroup = $grp;
-                        ?>
-                            <button
-                                type="button"
-                                class="personnel-theme-dot is-group-<?= e($grp) ?> <?= $boardConfig['theme'] === $themeKey ? 'is-active' : '' ?>"
-                                style="--dot-color:<?= e($themeInfo['swatch']) ?>;--dot-ring:<?= e($themeInfo['ring'] ?? '#e6c26b') ?>;"
-                                title="<?= e($themeInfo['label']) ?>"
-                                aria-label="โทนสี <?= e($themeInfo['label']) ?>"
-                                aria-pressed="<?= $boardConfig['theme'] === $themeKey ? 'true' : 'false' ?>"
-                                data-org-theme-btn="<?= e($themeKey) ?>"
-                            ></button>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <button
-                        type="button"
-                        id="senaOrgLayoutToggle"
-                        class="personnel-ctrl-btn"
-                        data-layout="<?= e($boardConfig['layout']) ?>"
-                        title="สลับจำนวนคอลัมน์ของพนักงานราชการ"
-                    >
-                        <i data-lucide="layout-grid" style="width:15px;height:15px" aria-hidden="true"></i>
-                        <span id="senaOrgLayoutLabel"><?= $boardConfig['layout'] === '6col' ? 'ผังกระชับ (6 คอลัมน์)' : 'การ์ดละเอียด (4 คอลัมน์)' ?></span>
-                    </button>
-
-                    <button type="button" id="senaOrgPrintBtn" class="personnel-ctrl-btn is-gold">
-                        <i data-lucide="printer" style="width:15px;height:15px" aria-hidden="true"></i>
-                        <span>พิมพ์ / PDF</span>
-                    </button>
                 </div>
             </div>
 
@@ -352,10 +303,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const searchInput = document.getElementById('senaOrgSearch');
     const tierButtons = Array.from(document.querySelectorAll('[data-org-tier-filter]'));
-    const themeButtons = Array.from(document.querySelectorAll('[data-org-theme-btn]'));
-    const layoutToggle = document.getElementById('senaOrgLayoutToggle');
-    const layoutLabel = document.getElementById('senaOrgLayoutLabel');
-    const printBtn = document.getElementById('senaOrgPrintBtn');
     const matchCount = document.getElementById('senaOrgMatchCount');
     const emptyBox = document.getElementById('senaOrgEmpty');
     const resetBtn = document.getElementById('senaOrgResetFilter');
@@ -364,58 +311,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const tierSections = Array.from(board.querySelectorAll('[data-org-tier-section]'));
     let activeTier = 'all';
 
-    // Theme switching (adopts admin default immediately whenever admin updates it, while remembering visitor preview choice)
-    const THEME_KEY = 'sena_org_theme_pref_v2';
-    const defaultTheme = board.dataset.defaultTheme || 'purple';
-    const applyTheme = (theme, persist) => {
-        board.setAttribute('data-org-theme', theme);
-        themeButtons.forEach((btn) => {
-            const on = btn.dataset.orgThemeBtn === theme;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        if (persist) {
-            try {
-                window.localStorage.setItem(THEME_KEY, JSON.stringify({ base: defaultTheme, picked: theme }));
-            } catch (e) {}
-        }
-    };
-
-    try {
-        const rawPref = window.localStorage.getItem(THEME_KEY);
-        if (rawPref) {
-            const parsed = JSON.parse(rawPref);
-            if (parsed && parsed.base === defaultTheme && parsed.picked && themeButtons.some((b) => b.dataset.orgThemeBtn === parsed.picked)) {
-                applyTheme(parsed.picked, false);
-            }
-        }
-    } catch (e) {}
-
-    themeButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            applyTheme(btn.dataset.orgThemeBtn || defaultTheme, true);
-        });
-    });
-
-    // Layout toggle (4col detail vs 6col compact org board)
-    const applyLayout = (mode) => {
-        const compact = mode === '6col';
-        board.classList.toggle('is-compact-grid', compact);
-        board.classList.toggle('is-detail-grid', !compact);
-        if (layoutToggle) layoutToggle.dataset.layout = compact ? '6col' : '4col';
-        if (layoutLabel) layoutLabel.textContent = compact ? 'ผังกระชับ (6 คอลัมน์)' : 'การ์ดละเอียด (4 คอลัมน์)';
-    };
-
-    if (layoutToggle) {
-        layoutToggle.addEventListener('click', () => {
-            const next = layoutToggle.dataset.layout === '6col' ? '4col' : '6col';
-            applyLayout(next);
-        });
-    }
-
-    if (printBtn) {
-        printBtn.addEventListener('click', () => window.print());
-    }
+    <?php if ($autoPrintMode): ?>
+    window.setTimeout(() => { window.print(); }, 450);
+    <?php endif; ?>
 
     // Live search & tier filter
     const applyFilter = () => {
