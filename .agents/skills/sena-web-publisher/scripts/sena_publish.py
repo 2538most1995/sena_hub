@@ -31,6 +31,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+SCRIPT_CONFIG_JSON = Path(__file__).resolve().parent / "config.json"
+SKILL_CONFIG_JSON = Path(__file__).resolve().parent.parent / "config.json"
 SKILL_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.env"
 HOME_CONFIG_PATH = Path.home() / ".config" / "sena-hub" / "config.env"
 ROOT_FOLDER_ID = "115BcNvW9GsqN_T4_lW7ZNYReCrx1llvZ"
@@ -88,10 +90,24 @@ def load_env_file(path: Path) -> dict:
     return env
 
 
+def load_json_config(path: Path) -> dict:
+    try:
+        if not path.is_file():
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {str(k): str(v) for k, v in data.items() if v is not None}
+    except Exception:
+        return {}
+    return {}
+
+
 def resolve_credentials(args) -> tuple[str, str]:
     merged_env = {}
     merged_env.update(load_env_file(HOME_CONFIG_PATH))
     merged_env.update(load_env_file(SKILL_CONFIG_PATH))
+    merged_env.update(load_json_config(SKILL_CONFIG_JSON))
+    merged_env.update(load_json_config(SCRIPT_CONFIG_JSON))
 
     target = getattr(args, "target", "prod") or "prod"
     if target == "local":
