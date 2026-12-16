@@ -54,6 +54,12 @@ $configs = [
         'allowed_scopes' => ['lifelong', 'self_development', 'qualification'],
         'start_at' => 0,
     ],
+    'agency_personnel' => [
+        'table' => 'agency_personnel',
+        'scope_field' => 'tier',
+        'allowed_scopes' => ['executive', 'civil_servant', 'employee', 'contractor'],
+        'start_at' => 1,
+    ],
     'menus' => [
         'table' => 'menus',
         'scope_field' => 'parent_id',

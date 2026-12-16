@@ -83,9 +83,14 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
             <script defer src="<?= e(assetUrl('js/'.$sidebarAsset.'.js')) ?>"></script>
         <?php endforeach; ?>
     <?php endif; ?>
-    <?php if (!empty($smartStyles) || in_array($currentPage, ['index', 'about'], true)): ?>
+    <?php if (!empty($smartStyles) || !empty($loadPortraitsStyles) || in_array($currentPage, ['index', 'about'], true)): ?>
         <link rel="stylesheet" href="<?= e(assetUrl('css/portraits.css')) ?>">
         <script defer src="<?= e(assetUrl('js/portraits.js')) ?>"></script>
+    <?php endif; ?>
+    <?php if (!empty($loadThaiSerifFont)): ?>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;600;700;800&display=swap" rel="stylesheet">
     <?php endif; ?>
     
     <!-- Lucide Icons (Local pinned bundle) -->

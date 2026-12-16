@@ -164,6 +164,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
         <form method="POST" enctype="multipart/form-data" class="basic-editor-form" data-basic-live-form>
             <input type="hidden" name="slug" value="<?= e($currentPageItem['slug']) ?>">
 
+            <?php if ($currentPageItem['slug'] === 'personnel'): ?>
+            <div class="alert alert-success" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                <span><strong>จัดการผังโครงสร้างและรายชื่อบุคลากร (23 ท่าน):</strong> เพิ่ม/แก้ไข/ลบรายชื่อ ตำบลที่รับผิดชอบ กลุ่มเรียน รูปภาพ และโทนสีผังลายไทยได้ที่เมนู <strong>บุคลากร (ผังโครงสร้าง)</strong></span>
+                <a href="<?= BASE_URL ?>/admin/personnel.php" class="btn btn-primary btn-sm"><i data-lucide="users-round" style="width:15px;height:15px"></i> ไปจัดการบุคลากร →</a>
+            </div>
+            <?php endif; ?>
+
             <section class="basic-editor-section card">
                 <div class="basic-editor-section-head">
                     <div>

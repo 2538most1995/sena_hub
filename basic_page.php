@@ -43,10 +43,18 @@ $db = getDB();
 $smartBasic = $smartPreviewForRoute ?? smartLegacyRelease($db,'basic:'.$page['slug']);
 $smartStyles = $smartBasic !== null;
 $canvas = !empty($smartCanvas);
-$pageTitle = ($smartBasic['document']['theme']['seoTitle'] ?? '') ?: ($page['slug'] === 'history' ? 'ประวัติความเป็นมา · ตำนานบ้านแพน · หลวงพ่อปาน วัดบางนมโค' : $page['menu_title']);
+$loadPortraitsStyles = $page['slug'] === 'personnel';
+$loadThaiSerifFont = $page['slug'] === 'personnel';
+$pageTitle = ($smartBasic['document']['theme']['seoTitle'] ?? '') ?: (
+    $page['slug'] === 'history'
+        ? 'ประวัติความเป็นมา · ตำนานบ้านแพน · หลวงพ่อปาน วัดบางนมโค'
+        : ($page['slug'] === 'personnel' ? 'ข้อมูลบุคลากรและผังโครงสร้างบุคลากร' : $page['menu_title'])
+);
 $pageDescription = $page['slug'] === 'history'
     ? 'ประวัติความเป็นมาห้องสมุดประชาชน เฉลิมราชกุมารี และ สกร.ระดับอำเภอเสนา ตำนานบ้านแพน คลองเจ้าเจ็ด หลวงพ่อปาน วัดบางนมโค และประวัติอำเภอเสนา พร้อมภาพประกอบประวัติศาสตร์'
-    : truncateText(($smartBasic['document']['theme']['description'] ?? '') ?: ($page['intro_text'] ?: strip_tags($page['content'] ?? '')), 155);
+    : ($page['slug'] === 'personnel'
+        ? 'ทำเนียบและผังโครงสร้างบุคลากร สกร.ระดับอำเภอเสนา ครบทั้งผู้บริหาร ข้าราชการ ครูศูนย์การเรียนรู้ บรรณารักษ์ และเจ้าหน้าที่ พร้อมตำบลและกลุ่มเรียนที่รับผิดชอบ'
+        : truncateText(($smartBasic['document']['theme']['description'] ?? '') ?: ($page['intro_text'] ?: strip_tags($page['content'] ?? '')), 155));
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -56,6 +64,8 @@ include __DIR__ . '/includes/header.php';
         <?php if (empty($smartBasic['document']['managedLayout'])): ?>
             <?php if ($page['slug'] === 'history' && !$canvas): ?>
                 <?php include __DIR__ . '/includes/sena_history_showcase.php'; ?>
+            <?php elseif ($page['slug'] === 'personnel' && !$canvas): ?>
+                <?php include __DIR__ . '/includes/sena_personnel_showcase.php'; ?>
             <?php else: ?>
                 <?php cmsRenderBasicPart('basic_cover',[
                     'kicker'=>$page['hero_kicker'],'title'=>$page['page_title'],'text'=>$page['intro_text'],

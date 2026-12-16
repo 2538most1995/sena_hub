@@ -35,6 +35,7 @@ $navGroups = [
         ['menus', 'เมนูเว็บไซต์', 'list-tree', 'นำทาง navigation'],
         ['categories', 'หมวดหมู่', 'tags', 'category'],
         ['links', 'ลิงก์ด่วน', 'link', 'quick link ระบบสารสนเทศ'],
+        ['personnel', 'บุคลากร (ผังโครงสร้าง)', 'users-round', 'บุคลากร ผังโครงสร้าง ครู ตำบล กลุ่มเรียน personnel'],
         ['sidebar_executives', 'ข้อมูลผู้บริหาร', 'users', 'ผู้บริหาร sidebar'],
         ['settings', 'ตั้งค่าเว็บไซต์', 'settings', 'ข้อมูลหน่วยงาน โลโก้ แผนที่ ช่องทางติดต่อ settings'],
     ],
