@@ -1196,6 +1196,8 @@ function initImageLightbox() {
         '.content-wrapper .content-body img',
         '.about-image img',
         '.director-card .director-image img',
+        '.executive-img-large img',
+        '.sidebar-executives-list img',
         '.basic-info-hero-media img',
         '.basic-info-rich img',
         '.report-card-image img',
@@ -1204,8 +1206,22 @@ function initImageLightbox() {
         '.related-report-item img'
     ];
 
-    const images = Array.from(document.querySelectorAll(selectors.join(',')));
+    const images = Array.from(document.querySelectorAll(selectors.join(',')))
+        .filter((img) => !img.closest('[data-smart-canvas-region]'));
     if (images.length === 0) return;
+
+    const resolveCaption = (image) => {
+        const explicit = (image.getAttribute('data-lightbox-caption') || '').trim();
+        if (explicit) return explicit;
+        const execCard = image.closest('.executive-card-vertical, .director-card');
+        if (execCard) {
+            const name = (execCard.querySelector('.executive-name-center, h3, h4')?.textContent || '').replace(/\s+/g, ' ').trim();
+            const pos = (execCard.querySelector('.executive-position-center, .director-position, p')?.textContent || '').replace(/\s+/g, ' ').trim();
+            if (name && pos) return `${name} — ${pos}`;
+            if (name) return name;
+        }
+        return (image.getAttribute('alt') || '').trim();
+    };
 
     const openLightbox = (image) => {
         const source = image.currentSrc || image.getAttribute('src') || '';
@@ -1213,9 +1229,10 @@ function initImageLightbox() {
             return;
         }
 
+        const caption = resolveCaption(image);
         lightboxImage.src = source;
-        lightboxImage.alt = image.getAttribute('alt') || 'รูปภาพ';
-        lightboxCaption.textContent = (image.getAttribute('alt') || '').trim();
+        lightboxImage.alt = caption || image.getAttribute('alt') || 'รูปภาพ';
+        lightboxCaption.textContent = caption;
         lightbox.classList.add('open');
         lightbox.setAttribute('aria-hidden', 'false');
         document.body.classList.add('lightbox-open');

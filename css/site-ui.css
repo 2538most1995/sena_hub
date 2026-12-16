@@ -4419,3 +4419,56 @@ body.mobile-nav-open {
         gap: 0;
     }
 }
+
+/* ==========================================================================
+   16. Executive Portrait Lightbox Polish
+   ========================================================================== */
+.executive-img-large img.zoomable-image {
+    cursor: zoom-in;
+    transition: transform 0.2s ease;
+}
+
+.executive-img-large:has(img.zoomable-image):hover {
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.22);
+}
+
+.executive-img-large:has(img.zoomable-image):hover img.zoomable-image {
+    transform: scale(1.05);
+}
+
+.image-lightbox {
+    z-index: 2147483200 !important;
+}
+
+.image-lightbox-dialog {
+    width: auto !important;
+    max-width: min(960px, calc(100vw - 32px)) !important;
+    justify-items: center;
+}
+
+.image-lightbox-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.72) !important;
+    padding: 8px;
+}
+
+.image-lightbox-stage img {
+    display: block;
+    width: auto !important;
+    max-width: min(920px, calc(100vw - 48px));
+    max-height: calc(100dvh - 160px) !important;
+    min-width: min(260px, calc(100vw - 64px));
+    border-radius: 14px;
+    background: transparent !important;
+}
+
+.image-lightbox-caption {
+    text-align: center;
+    color: #f8fafc;
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.5;
+    padding: 4px 12px;
+}
