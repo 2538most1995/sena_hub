@@ -3505,9 +3505,10 @@ body.mobile-nav-open {
     pointer-events: auto;
     display: flex;
     align-items: center;
+    gap: 4px;
     height: 22px;
     margin: 0 2px;
-    padding: 0 7px;
+    padding: 0 6px;
     border: 1px solid var(--cat-border, #bfdbfe);
     border-left: 3px solid var(--cat-color, #2563eb);
     border-radius: 5px;
@@ -3524,6 +3525,73 @@ body.mobile-nav-open {
     font-family: inherit;
     min-width: 0;
     transition: filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sena-cal-bar-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sena-cal-span-bar.is-milestone-start {
+    padding-left: 4px;
+    border-left: 3px solid var(--cat-color, #2563eb);
+}
+
+.sena-cal-span-bar.is-milestone-end {
+    padding-left: 4px;
+    border-left: 1px dashed var(--cat-border, #bfdbfe);
+    border-right: 3px solid var(--cat-color, #2563eb);
+}
+
+.sena-cal-ms-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.58rem;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+
+.sena-cal-ms-tag.is-start {
+    background: var(--cat-color, #2563eb);
+    color: #ffffff;
+}
+
+.sena-cal-ms-tag.is-end {
+    background: #ffffff;
+    color: var(--cat-text, #1d4ed8);
+    border: 1px solid var(--cat-color, #2563eb);
+}
+
+.sena-cal-ms-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+}
+
+.sena-cal-ms-pill.is-start {
+    background: var(--cat-color, #2563eb);
+    color: #ffffff;
+}
+
+.sena-cal-ms-pill.is-end {
+    background: #ffffff;
+    color: var(--cat-text, #1d4ed8);
+    border: 1px solid var(--cat-color, #2563eb);
+}
+
+.sena-cal-ms-pill.is-long {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
 }
 
 .sena-cal-span-bar:hover {

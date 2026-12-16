@@ -388,6 +388,12 @@
             refreshIcons(detailModal);
         };
 
+        const MAX_SPAN_BAR_DAYS = 5;
+
+        const getEventTotalDays = (ev) => Math.max(1, dateDiffDays(ev.start_date, ev.end_date || ev.start_date) + 1);
+
+        const isLongMilestoneEvent = (ev) => Boolean(ev && !ev.is_holiday && getEventTotalDays(ev) > MAX_SPAN_BAR_DAYS);
+
         const overlapsRange = (item, startIso, endIso) => {
             const s = item.start_date;
             const e = item.end_date || item.start_date;
@@ -445,7 +451,13 @@
 
             let items = sorted;
             if (state.selectedDate) {
-                items = sorted.filter((ev) => overlapsRange(ev, state.selectedDate, state.selectedDate));
+                items = sorted.filter((ev) => {
+                    if (isLongMilestoneEvent(ev)) {
+                        const endIso = ev.end_date || ev.start_date;
+                        return ev.start_date === state.selectedDate || endIso === state.selectedDate;
+                    }
+                    return overlapsRange(ev, state.selectedDate, state.selectedDate);
+                });
                 agendaTitleEl.textContent = formatThaiDayHeading(state.selectedDate);
                 agendaSubEl.textContent = items.length ? `${items.length} รายการในวันนี้` : 'ไม่มีกิจกรรมหรือวันหยุดในวันที่เลือก';
                 clearDayBtn.hidden = false;
@@ -482,6 +494,16 @@
                 card.style.setProperty('--cat-border', cat.border);
                 card.style.setProperty('--cat-text', cat.text);
 
+                const isMilestone = isLongMilestoneEvent(ev);
+                const endIso = ev.end_date || ev.start_date;
+                const milestoneBadge = isMilestone
+                    ? (state.selectedDate === ev.start_date
+                        ? '<span class="sena-cal-ms-pill is-start">วันเริ่มต้น</span>'
+                        : (state.selectedDate === endIso
+                            ? '<span class="sena-cal-ms-pill is-end">วันสิ้นสุด</span>'
+                            : '<span class="sena-cal-ms-pill is-long">กิจกรรมระยะยาว</span>'))
+                    : '';
+
                 card.innerHTML = `
                     <div class="sena-cal-agenda-date" aria-hidden="true">
                         <strong>${s ? s.d : ''}</strong>
@@ -490,6 +512,7 @@
                     <div class="sena-cal-agenda-info">
                         <div class="sena-cal-agenda-top">
                             <span class="sena-cal-badge">${escapeHtml(cat.label)}</span>
+                            ${milestoneBadge}
                             ${ev.end_date && ev.end_date !== ev.start_date ? `<span class="sena-cal-range-tag">${escapeHtml(formatThaiDateRange(ev.start_date, ev.end_date))}</span>` : ''}
                         </div>
                         <div class="sena-cal-agenda-name">${escapeHtml(ev.title)}</div>
@@ -584,6 +607,35 @@
                     const evEnd = ev.end_date || ev.start_date;
                     if (evStart > weekEndIso || evEnd < weekStartIso) return;
 
+                    // Events longer than 5 days: mark ONLY start date ("เริ่ม") and end date ("สิ้นสุด")
+                    if (isLongMilestoneEvent(ev)) {
+                        if (evStart >= weekStartIso && evStart <= weekEndIso) {
+                            const col = Math.max(0, Math.min(6, dateDiffDays(weekStartIso, evStart)));
+                            segments.push({
+                                ev,
+                                startCol: col,
+                                endCol: col,
+                                span: 1,
+                                contLeft: false,
+                                contRight: false,
+                                milestone: 'start'
+                            });
+                        }
+                        if (evEnd !== evStart && evEnd >= weekStartIso && evEnd <= weekEndIso) {
+                            const col = Math.max(0, Math.min(6, dateDiffDays(weekStartIso, evEnd)));
+                            segments.push({
+                                ev,
+                                startCol: col,
+                                endCol: col,
+                                span: 1,
+                                contLeft: false,
+                                contRight: false,
+                                milestone: 'end'
+                            });
+                        }
+                        return;
+                    }
+
                     const clippedStart = evStart < weekStartIso ? weekStartIso : evStart;
                     const clippedEnd = evEnd > weekEndIso ? weekEndIso : evEnd;
                     const startCol = Math.max(0, Math.min(6, dateDiffDays(weekStartIso, clippedStart)));
@@ -596,7 +648,8 @@
                         endCol,
                         span,
                         contLeft: evStart < weekStartIso,
-                        contRight: evEnd > weekEndIso
+                        contRight: evEnd > weekEndIso,
+                        milestone: null
                     });
                 });
 
@@ -722,6 +775,8 @@
                     if (seg.span > 1) bar.classList.add('is-multiday');
                     if (seg.contLeft) bar.classList.add('is-cont-left');
                     if (seg.contRight) bar.classList.add('is-cont-right');
+                    if (seg.milestone === 'start') bar.classList.add('is-milestone-start');
+                    if (seg.milestone === 'end') bar.classList.add('is-milestone-end');
 
                     bar.style.gridColumn = `${seg.startCol + 1} / span ${seg.span}`;
                     bar.style.gridRow = String(seg.lane + 1);
@@ -730,8 +785,16 @@
                     bar.style.setProperty('--cat-border', cat.border);
                     bar.style.setProperty('--cat-text', cat.text);
 
-                    bar.textContent = seg.ev.title;
-                    bar.title = `${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                    if (seg.milestone === 'start') {
+                        bar.innerHTML = `<span class="sena-cal-ms-tag is-start">เริ่ม</span><span class="sena-cal-bar-text">${escapeHtml(seg.ev.title)}</span>`;
+                        bar.title = `[เริ่ม] ${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                    } else if (seg.milestone === 'end') {
+                        bar.innerHTML = `<span class="sena-cal-ms-tag is-end">สิ้นสุด</span><span class="sena-cal-bar-text">${escapeHtml(seg.ev.title)}</span>`;
+                        bar.title = `[สิ้นสุด] ${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                    } else {
+                        bar.textContent = seg.ev.title;
+                        bar.title = `${seg.ev.title} (${cat.label}) · ${formatThaiDateRange(seg.ev.start_date, seg.ev.end_date)}`;
+                    }
                     bar.addEventListener('click', (e) => {
                         e.stopPropagation();
                         openDetailModal(seg.ev);
