@@ -51,7 +51,9 @@ Before calling the API, inspect attached PDFs, Word/Excel files, or activity pho
 ### Step B: Upload & Publish in 1 Command (`upload-publish`)
 
 The server automatically uploads attached files straight into the matching Google Drive subfolder in `sena_hub` and inserts the live website record.
-> **Auto-Find on Mac:** You can pass bare filenames (e.g., `--cover "IMG_7177.JPG"`) without needing the full folder path — `sena_publish.py` automatically locates matching files across `Downloads`, `Desktop`, `Documents`, `Pictures`, iCloud, and macOS Spotlight (NFC/NFD Thai-safe & case-insensitive). You can also pass `--pick` to choose files interactively via macOS Finder.
+> **Auto-Find on Mac & Google Drive URL Mirroring:**
+> - **Local files on Mac:** Pass bare filenames (e.g., `--cover "IMG_7177.JPG"`) — `sena_publish.py` automatically locates matching files across `Downloads`, `Desktop`, `Documents`, `Pictures`, iCloud, and macOS Spotlight (supports Thai NFC/NFD and AI-renamed suffixes like `_2` / `(1)`). Pass `--pick` to choose via Finder.
+> - **Google Drive links:** If the user shares a Google Drive link (e.g., `https://drive.google.com/file/d/.../view`), pass that **exact Drive URL** in `--file "https://drive.google.com/file/d/.../view"` (never replace it with just a filename!). `sena_publish.py` automatically copies it server-to-server into the user's owned `sena_hub` Google Drive folder (even > 25 MB!) and publishes it in 1 step.
 
 1. **Document / Manual / Official Order (`publish_document`)**:
    ```bash

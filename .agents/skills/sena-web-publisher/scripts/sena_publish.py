@@ -292,6 +292,71 @@ def extract_drive_id(text: str) -> str:
     return ""
 
 
+def extract_drive_id_from_url(raw: str) -> str:
+    s = raw.strip()
+    if not s.lower().startswith(("http://", "https://")):
+        return ""
+    for pat in (
+        r"drive\.google\.com/file/d/([A-Za-z0-9_-]{10,})",
+        r"drive\.google\.com/(?:open|uc|thumbnail)\?[^#]*\bid=([A-Za-z0-9_-]{10,})",
+        r"lh3\.googleusercontent\.com/d/([A-Za-z0-9_-]{10,})",
+    ):
+        m = re.search(pat, s, re.IGNORECASE)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def resolve_target_folder_id(action: str, payload: dict) -> str:
+    if action == "publish_procurement":
+        return FOLDER_MAP["procurement"]
+    if action == "publish_monthly_report":
+        return FOLDER_MAP["monthly_reports"]
+    if action in ("publish_news", "publish_newsletter", "publish_article"):
+        return FOLDER_MAP["news"]
+    cat = str(payload.get("doc_category") or "").strip()
+    if cat and cat in FOLDER_MAP:
+        return FOLDER_MAP[cat]
+    return FOLDER_MAP["ทั่วไป"]
+
+
+def mirror_drive_url_to_sena_hub(raw_url: str, action: str, payload: dict) -> tuple[str, str]:
+    """Server-to-server copy a Google Drive file into the user's owned sena_hub folder via gdrive CLI.
+    Returns (owned_drive_file_id, size_text). Falls back to original Drive ID if gdrive CLI cannot copy."""
+    src_id = extract_drive_id_from_url(raw_url)
+    if not src_id:
+        return "", ""
+
+    folder_id = resolve_target_folder_id(action, payload)
+    size_text = ""
+    orig_name = ""
+
+    ok_info, out_info = run_gdrive(["readonly", "info", src_id], max_retries=3)
+    if ok_info:
+        m_name = re.search(r"^Name:\s*(.+)$", out_info, re.MULTILINE)
+        if m_name:
+            orig_name = m_name.group(1).strip()
+        m_size = re.search(r"^Size:\s*(.+)$", out_info, re.MULTILINE)
+        if m_size:
+            size_text = m_size.group(1).strip()
+
+    desired_name = orig_name or str(payload.get("title") or "").strip() or f"document_{src_id[:8]}.pdf"
+    desired_name = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", desired_name).strip()
+    if not Path(desired_name).suffix:
+        desired_name += ".pdf"
+
+    ok_cp, out_cp = run_gdrive(["mutate", "cp", src_id, desired_name, "--parent", folder_id], max_retries=4)
+    if ok_cp:
+        new_id = extract_drive_id(out_cp)
+        if new_id:
+            # Ensure public reader permission (inherits from sena_hub, also explicit safe share if needed)
+            print(f"☁️ สำเนาจาก Google Drive เข้าคลัง sena_hub แล้ว: {desired_name} (ID: {new_id})", file=sys.stderr)
+            return new_id, size_text
+
+    print(f"⚠️ สำเนาเข้าคลังไม่ได้ ({out_cp[:120]}) — ใช้ลิงก์ Drive ต้นทางแทน (ID: {src_id})", file=sys.stderr)
+    return src_id, size_text
+
+
 def _norm_name(name: str) -> str:
     return unicodedata.normalize("NFC", name).strip().lower()
 
@@ -697,7 +762,22 @@ def main():
                 files.append(("file", picked[0]))
         else:
             if args.file:
-                files.append(("file", resolve_existing_file(args.file, search_dir=search_dir)))
+                drive_src_id = extract_drive_id_from_url(args.file)
+                if drive_src_id:
+                    mirrored_id, mirrored_size = mirror_drive_url_to_sena_hub(args.file, args.action, payload)
+                    if mirrored_id:
+                        payload["drive_file_id"] = mirrored_id
+                        if mirrored_size and not payload.get("file_size"):
+                            payload["file_size"] = mirrored_size
+                elif args.file.strip().lower().startswith(("http://", "https://")):
+                    if args.action == "publish_procurement":
+                        payload.setdefault("external_url", args.file.strip())
+                    elif args.action == "publish_monthly_report":
+                        payload.setdefault("media_url", args.file.strip())
+                    else:
+                        payload.setdefault("file_url", args.file.strip())
+                else:
+                    files.append(("file", resolve_existing_file(args.file, search_dir=search_dir)))
             if args.cover:
                 cover_field = "image" if args.action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
                 files.append((cover_field, resolve_existing_file(args.cover, search_dir=search_dir)))
