@@ -109,9 +109,22 @@
 .public-catalog-actions {
     display: flex;
     align-items: center;
-    gap: .5rem;
+    gap: .4rem;
     flex-shrink: 0;
     flex-wrap: wrap;
+}
+
+.public-catalog-actions .public-catalog-button {
+    min-height: 2rem;
+    padding: .3rem .72rem;
+    border-radius: .5rem;
+    font-size: .78rem;
+    gap: .32rem;
+}
+
+.public-catalog-actions .public-catalog-button svg {
+    width: .85rem;
+    height: .85rem;
 }
 
 .public-catalog :is(input, select, button, a):focus-visible {
@@ -155,7 +168,21 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    padding: .9rem 1.05rem;
     overflow-wrap: anywhere;
+}
+
+.public-catalog-body {
+    display: flex;
+    align-items: flex-start;
+    gap: .85rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.public-catalog-copy {
+    min-width: 0;
+    flex: 1 1 auto;
 }
 
 .public-catalog-item h3 {

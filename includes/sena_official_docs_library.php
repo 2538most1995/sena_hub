@@ -59,6 +59,22 @@ function senaDocumentEmbedPreviewUrl(string $url): string {
     return '';
 }
 
+function senaDocumentCoverThumbUrl(string $url, int $width = 320): string {
+    $url = trim($url);
+    if ($url === '') return '';
+    $id = '';
+    if (preg_match('#drive\.google\.com/file/d/([a-zA-Z0-9_-]{10,})#i', $url, $m)) {
+        $id = $m[1];
+    } elseif (preg_match('#lh3\.googleusercontent\.com/d/([a-zA-Z0-9_-]{10,})#i', $url, $m)) {
+        $id = $m[1];
+    } elseif (preg_match('~drive\.google\.com/(?:thumbnail|uc|open)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})~i', $url, $m)) {
+        $id = $m[1];
+    }
+    if ($id === '') return '';
+    $w = max(120, min(1600, $width));
+    return 'https://lh3.googleusercontent.com/d/' . $id . '=w' . $w;
+}
+
 function getSenaOfficialDocsSeed(): array {
     return [
         0 => [

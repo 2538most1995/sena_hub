@@ -83,22 +83,66 @@ include __DIR__ . '/includes/header.php';
                 $previewUrl = $isLocalPdf
                     ? BASE_URL . '/' . ltrim((string)$row['file_path'], '/')
                     : ($isExternal ? senaDocumentEmbedPreviewUrl($externalUrl) : '');
+                $coverThumb = $isExternal ? senaDocumentCoverThumbUrl($externalUrl, 240) : '';
+                $coverLarge = $isExternal ? senaDocumentCoverThumbUrl($externalUrl, 1200) : '';
+                $fileTypeBadge = strtoupper(trim((string)($row['file_type'] ?? 'PDF'))) ?: 'PDF';
                 $catLabel = trim((string)$row['doc_category']) ?: 'ทั่วไป';
                 ?>
                 <li class="public-catalog-item">
-                    <div>
-                        <p class="public-catalog-meta"><?= e($catLabel) ?>
-                            <?php if ($row['file_type']): ?> · <?= e(strtoupper($row['file_type'])) ?><?php endif; ?>
-                            <?php if ($row['file_size']): ?> · <?= e($row['file_size']) ?><?php endif; ?>
-                        </p>
-                        <h3>
-                            <?php if ($url !== '#'): ?>
-                                <a href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
-                            <?php else: ?>
-                                <?= e($row['title']) ?>
-                            <?php endif; ?>
-                        </h3>
-                        <?php if ($summary !== ''): ?><p class="public-catalog-summary"><?= e($summary) ?></p><?php endif; ?>
+                    <div class="public-catalog-body">
+                        <?php if ($coverThumb !== ''): ?>
+                            <button
+                                type="button"
+                                class="doc-cover-thumb is-catalog"
+                                data-media-preview
+                                data-media-mode="image"
+                                data-media-title="<?= e($row['title']) ?>"
+                                data-media-embed="<?= e($coverLarge) ?>"
+                                data-media-doc-embed="<?= e($previewUrl) ?>"
+                                data-media-open="<?= e($url) ?>"
+                                data-media-label="ภาพปกเอกสาร · <?= e($catLabel) ?>"
+                                title="คลิกดูภาพปกขนาดใหญ่"
+                                aria-label="ดูภาพปก: <?= e($row['title']) ?>"
+                            >
+                                <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                                <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
+                                <span class="doc-cover-badge" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
+                                <span class="doc-cover-zoom" aria-hidden="true"><i data-lucide="zoom-in" style="width:13px;height:13px"></i></span>
+                            </button>
+                        <?php elseif ($previewUrl !== ''): ?>
+                            <button
+                                type="button"
+                                class="doc-cover-thumb is-catalog is-fallback"
+                                data-media-preview
+                                data-media-mode="doc"
+                                data-media-title="<?= e($row['title']) ?>"
+                                data-media-embed="<?= e($previewUrl) ?>"
+                                data-media-open="<?= e($url) ?>"
+                                data-media-label="<?= e($catLabel) ?> (<?= e($fileTypeBadge) ?>)"
+                                title="คลิกเปิดดูตัวอย่างเอกสาร"
+                                aria-label="เปิดดูตัวอย่าง: <?= e($row['title']) ?>"
+                            >
+                                <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
+                            </button>
+                        <?php else: ?>
+                            <span class="doc-cover-thumb is-catalog is-fallback is-static" aria-hidden="true">
+                                <span class="doc-cover-fallback"><?= e($fileTypeBadge) ?></span>
+                            </span>
+                        <?php endif; ?>
+                        <div class="public-catalog-copy">
+                            <p class="public-catalog-meta"><?= e($catLabel) ?>
+                                <?php if ($row['file_type']): ?> · <?= e(strtoupper($row['file_type'])) ?><?php endif; ?>
+                                <?php if ($row['file_size']): ?> · <?= e($row['file_size']) ?><?php endif; ?>
+                            </p>
+                            <h3>
+                                <?php if ($url !== '#'): ?>
+                                    <a href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
+                                <?php else: ?>
+                                    <?= e($row['title']) ?>
+                                <?php endif; ?>
+                            </h3>
+                            <?php if ($summary !== ''): ?><p class="public-catalog-summary"><?= e($summary) ?></p><?php endif; ?>
+                        </div>
                     </div>
                     <?php if ($url !== '#'): ?>
                         <div class="public-catalog-actions">

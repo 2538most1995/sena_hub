@@ -447,6 +447,10 @@ try {
                     <h3 id="senaMediaTitle"></h3>
                 </div>
                 <div class="sena-media-head-actions">
+                    <button type="button" id="senaMediaReadDocBtn" class="sena-media-ext is-doc-switch" hidden>
+                        <i data-lucide="book-open" style="width:15px;height:15px" aria-hidden="true"></i>
+                        <span>อ่านเต็มเล่ม</span>
+                    </button>
                     <a href="#" id="senaMediaOpenLink" target="_blank" rel="noopener noreferrer" class="sena-media-ext">
                         <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
                         <span>เปิดหน้าเต็ม</span>
@@ -458,6 +462,9 @@ try {
             </div>
             <div class="sena-media-stage" id="senaMediaStage">
                 <iframe id="senaMediaFrame" title="แสดงตัวอย่างสื่อ" src="about:blank" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                <div class="sena-media-cover-wrap" id="senaMediaCoverWrap" hidden>
+                    <img id="senaMediaCoverImg" src="" alt="" decoding="async">
+                </div>
             </div>
         </div>
     </div>

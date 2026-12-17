@@ -1087,13 +1087,22 @@ function initHomeAgencyBlocks() {
     if (!modal || !frame) return;
 
     let lastTrigger = null;
+    const coverWrap = document.getElementById('senaMediaCoverWrap');
+    const coverImg = document.getElementById('senaMediaCoverImg');
+    const readDocBtn = document.getElementById('senaMediaReadDocBtn');
+    let pendingDocEmbed = '';
 
     const closeModal = () => {
         modal.classList.remove('open');
         modal.setAttribute('aria-hidden', 'true');
         modal.hidden = true;
-        document.body.classList.remove('lightbox-open');
         frame.src = 'about:blank';
+        frame.hidden = false;
+        if (coverWrap) coverWrap.hidden = true;
+        if (coverImg) coverImg.removeAttribute('src');
+        if (readDocBtn) readDocBtn.hidden = true;
+        pendingDocEmbed = '';
+        document.body.classList.remove('lightbox-open');
         if (lastTrigger && typeof lastTrigger.focus === 'function') {
             lastTrigger.focus();
         }
@@ -1105,7 +1114,9 @@ function initHomeAgencyBlocks() {
         const openUrl = trigger.dataset.mediaOpen || embed;
         const title = trigger.dataset.mediaTitle || 'ตัวอย่างสื่อ';
         const label = trigger.dataset.mediaLabel || 'รายงานผลประจำเดือน';
-        const mode = trigger.dataset.mediaMode === 'video' ? 'video' : 'doc';
+        const rawMode = trigger.dataset.mediaMode || 'doc';
+        const mode = rawMode === 'video' ? 'video' : (rawMode === 'image' ? 'image' : 'doc');
+        const docEmbed = trigger.dataset.mediaDocEmbed || '';
         if (!embed) return;
 
         lastTrigger = trigger;
@@ -1117,15 +1128,45 @@ function initHomeAgencyBlocks() {
         }
         if (stage) {
             stage.classList.toggle('is-video', mode === 'video');
-            stage.classList.toggle('is-doc', mode !== 'video');
+            stage.classList.toggle('is-image', mode === 'image');
+            stage.classList.toggle('is-doc', mode === 'doc');
         }
-        frame.src = embed;
+        if (mode === 'image' && coverWrap && coverImg) {
+            frame.src = 'about:blank';
+            frame.hidden = true;
+            coverImg.src = embed;
+            coverImg.alt = title;
+            coverWrap.hidden = false;
+            pendingDocEmbed = docEmbed;
+            if (readDocBtn) readDocBtn.hidden = !docEmbed;
+        } else {
+            if (coverWrap) coverWrap.hidden = true;
+            if (coverImg) coverImg.removeAttribute('src');
+            if (readDocBtn) readDocBtn.hidden = true;
+            pendingDocEmbed = '';
+            frame.hidden = false;
+            frame.src = embed;
+        }
         modal.hidden = false;
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('lightbox-open');
         window.requestAnimationFrame(() => modal.classList.add('open'));
         if (closeBtn) closeBtn.focus();
     };
+
+    if (readDocBtn) {
+        readDocBtn.addEventListener('click', () => {
+            if (!pendingDocEmbed) return;
+            if (coverWrap) coverWrap.hidden = true;
+            if (stage) {
+                stage.classList.remove('is-image', 'is-video');
+                stage.classList.add('is-doc');
+            }
+            frame.hidden = false;
+            frame.src = pendingDocEmbed;
+            readDocBtn.hidden = true;
+        });
+    }
 
     document.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-media-preview]');

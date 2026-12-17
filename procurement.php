@@ -93,31 +93,73 @@ include __DIR__ . '/includes/header.php';
                 $tInfo = $types[$tKey];
                 $isPdf = $row['url'] !== '' && str_ends_with(strtolower(parse_url($row['url'], PHP_URL_PATH) ?? ''), '.pdf');
                 $previewHref = $isPdf ? $row['url'] : ($row['url'] !== '' && function_exists('senaDocumentEmbedPreviewUrl') ? senaDocumentEmbedPreviewUrl($row['url']) : '');
+                $coverThumb = $row['url'] !== '' && function_exists('senaDocumentCoverThumbUrl') ? senaDocumentCoverThumbUrl((string)$row['url'], 220) : '';
+                $coverLarge = $row['url'] !== '' && function_exists('senaDocumentCoverThumbUrl') ? senaDocumentCoverThumbUrl((string)$row['url'], 1200) : '';
             ?>
             <article class="proc-item">
-                <div class="proc-item-main">
-                    <div class="proc-item-meta">
-                        <span class="proc-badge tone-<?= e($tInfo['tone']) ?>"><?= e($tInfo['label']) ?></span>
-                        <?php if (!empty($row['published_date'])): ?>
-                            <time datetime="<?= e($row['published_date']) ?>"><i data-lucide="calendar" style="width:13px;height:13px" aria-hidden="true"></i> <?= e(thaiDateShort($row['published_date'])) ?></time>
-                        <?php endif; ?>
-                        <?php if (!empty($row['reference_no'])): ?>
-                            <span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span>
-                        <?php endif; ?>
-                        <?php if (!empty($row['fiscal_year'])): ?>
-                            <span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span>
-                        <?php endif; ?>
-                        <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?>
-                            <span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span>
-                        <?php endif; ?>
+                <div class="proc-item-body">
+                    <?php if ($coverThumb !== ''): ?>
+                        <button
+                            type="button"
+                            class="doc-cover-thumb"
+                            data-media-preview
+                            data-media-mode="image"
+                            data-media-title="<?= e($row['title']) ?>"
+                            data-media-embed="<?= e($coverLarge) ?>"
+                            data-media-doc-embed="<?= e($previewHref) ?>"
+                            data-media-open="<?= e($row['url']) ?>"
+                            data-media-label="ภาพปกประกาศ · <?= e($tInfo['label']) ?>"
+                            title="คลิกดูภาพปกขนาดใหญ่"
+                            aria-label="ดูภาพปก: <?= e($row['title']) ?>"
+                        >
+                            <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                            <span class="doc-cover-fallback" aria-hidden="true">PDF</span>
+                            <span class="doc-cover-badge" aria-hidden="true">PDF</span>
+                        </button>
+                    <?php elseif ($previewHref !== ''): ?>
+                        <button
+                            type="button"
+                            class="doc-cover-thumb is-fallback"
+                            data-media-preview
+                            data-media-mode="doc"
+                            data-media-title="<?= e($row['title']) ?>"
+                            data-media-embed="<?= e($previewHref) ?>"
+                            data-media-open="<?= e($row['url']) ?>"
+                            data-media-label="ประกาศจัดซื้อจัดจ้าง (PDF)"
+                            title="คลิกเปิดอ่านประกาศ"
+                            aria-label="เปิดอ่าน: <?= e($row['title']) ?>"
+                        >
+                            <span class="doc-cover-fallback" aria-hidden="true">PDF</span>
+                        </button>
+                    <?php else: ?>
+                        <span class="doc-cover-thumb is-fallback is-static" aria-hidden="true">
+                            <span class="doc-cover-fallback">DOC</span>
+                        </span>
+                    <?php endif; ?>
+                    <div class="proc-item-main">
+                        <div class="proc-item-meta">
+                            <span class="proc-badge tone-<?= e($tInfo['tone']) ?>"><?= e($tInfo['label']) ?></span>
+                            <?php if (!empty($row['published_date'])): ?>
+                                <time datetime="<?= e($row['published_date']) ?>"><i data-lucide="calendar" style="width:13px;height:13px" aria-hidden="true"></i> <?= e(thaiDateShort($row['published_date'])) ?></time>
+                            <?php endif; ?>
+                            <?php if (!empty($row['reference_no'])): ?>
+                                <span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span>
+                            <?php endif; ?>
+                            <?php if (!empty($row['fiscal_year'])): ?>
+                                <span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span>
+                            <?php endif; ?>
+                            <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?>
+                                <span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span>
+                            <?php endif; ?>
+                        </div>
+                        <h3>
+                            <?php if ($row['url'] !== ''): ?>
+                                <a href="<?= e($row['url']) ?>"<?= $row['external'] || $isPdf ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
+                            <?php else: ?>
+                                <?= e($row['title']) ?>
+                            <?php endif; ?>
+                        </h3>
                     </div>
-                    <h3>
-                        <?php if ($row['url'] !== ''): ?>
-                            <a href="<?= e($row['url']) ?>"<?= $row['external'] || $isPdf ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
-                        <?php else: ?>
-                            <?= e($row['title']) ?>
-                        <?php endif; ?>
-                    </h3>
                 </div>
                 <?php if ($row['url'] !== ''): ?>
                 <div class="proc-item-action">
