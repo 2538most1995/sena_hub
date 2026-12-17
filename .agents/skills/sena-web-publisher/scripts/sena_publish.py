@@ -334,8 +334,30 @@ def _rank_candidate(p: Path, home: Path) -> tuple[int, float]:
     return (tier, -mtime)
 
 
+COPY_SUFFIX_RE = re.compile(r"(?:[ _-]\d{1,2}|\s*\(\d{1,2}\)|\s+copy(?:\s+\d+)?|\s*สำเนา(?:\s*\d+)?)$", re.IGNORECASE)
+
+
+def strip_copy_suffix(basename: str) -> str:
+    """'กำหนดการ ปี 69_2.pdf' -> 'กำหนดการ ปี 69.pdf', 'IMG (1).jpg' -> 'IMG.jpg' (AI apps add these to duplicate attachments)."""
+    p = Path(basename)
+    stem = COPY_SUFFIX_RE.sub("", p.stem).strip()
+    if not stem or stem == p.stem:
+        return ""
+    return stem + p.suffix
+
+
 def auto_find_local_file(raw_path: str, search_dir: str | None = None) -> Path | None:
-    """Auto-locate a file on macOS/Linux by filename when an AI passes a bare filename or placeholder like /path/to/IMG_7177.JPG."""
+    """Auto-locate a file by filename (handles /path/to/ placeholders and AI-added copy suffixes like _2 or (1))."""
+    found = _auto_find_exact(raw_path, search_dir)
+    if found is not None:
+        return found
+    alt = strip_copy_suffix(Path(raw_path.strip()).name)
+    if alt:
+        return _auto_find_exact(alt, search_dir)
+    return None
+
+
+def _auto_find_exact(raw_path: str, search_dir: str | None = None) -> Path | None:
     basename = Path(raw_path.strip()).name
     if not basename:
         return None
@@ -680,8 +702,13 @@ def main():
                 cover_field = "image" if args.action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
                 files.append((cover_field, resolve_existing_file(args.cover, search_dir=search_dir)))
             if args.gallery:
+                used = {str(f[1]) for f in files}
                 for g in args.gallery:
-                    files.append(("gallery[]", resolve_existing_file(g, search_dir=search_dir)))
+                    gp = resolve_existing_file(g, search_dir=search_dir)
+                    if str(gp) in used:
+                        continue  # skip duplicate attachment (e.g. photo_2.jpg resolved to photo.jpg)
+                    used.add(str(gp))
+                    files.append(("gallery[]", gp))
         if files:
             res = call_api_multipart(url, token, payload, files)
         else:
