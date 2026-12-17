@@ -191,11 +191,47 @@ function renderPublicCatalogPagination(string $path, array $filters, int $page, 
         if ($number > 1) $params['page'] = $number;
         return $params ? $path . '?' . http_build_query($params) : $path;
     };
+
+    $window = [];
+    for ($i = 1; $i <= $pages; $i++) {
+        if ($i === 1 || $i === $pages || abs($i - $page) <= 1) {
+            $window[] = $i;
+        }
+    }
     ?>
     <nav class="pagination public-catalog-pagination" aria-label="หน้ารายการ">
-        <?php if ($page > 1): ?><a href="<?= e($url($page - 1)) ?>">ก่อนหน้า</a><?php endif; ?>
-        <span aria-current="page">หน้า <?= number_format($page) ?> จาก <?= number_format($pages) ?></span>
-        <?php if ($page < $pages): ?><a href="<?= e($url($page + 1)) ?>">ถัดไป</a><?php endif; ?>
+        <?php if ($page > 1): ?>
+            <a class="is-nav" href="<?= e($url($page - 1)) ?>" rel="prev">‹ ก่อนหน้า</a>
+        <?php else: ?>
+            <span class="is-nav is-disabled" aria-disabled="true">‹ ก่อนหน้า</span>
+        <?php endif; ?>
+
+        <?php
+        $prevNum = 0;
+        foreach ($window as $num):
+            if ($prevNum > 0 && $num - $prevNum > 1):
+        ?>
+            <span class="is-ellipsis" aria-hidden="true">…</span>
+        <?php
+            endif;
+            if ($num === $page):
+        ?>
+            <span class="is-page active" aria-current="page"><?= number_format($num) ?></span>
+        <?php else: ?>
+            <a class="is-page" href="<?= e($url($num)) ?>"><?= number_format($num) ?></a>
+        <?php
+            endif;
+            $prevNum = $num;
+        endforeach;
+        ?>
+
+        <?php if ($page < $pages): ?>
+            <a class="is-nav" href="<?= e($url($page + 1)) ?>" rel="next">ถัดไป ›</a>
+        <?php else: ?>
+            <span class="is-nav is-disabled" aria-disabled="true">ถัดไป ›</span>
+        <?php endif; ?>
+
+        <span class="is-summary">หน้า <?= number_format($page) ?> / <?= number_format($pages) ?></span>
     </nav>
     <?php
 }
