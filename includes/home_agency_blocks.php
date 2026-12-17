@@ -584,6 +584,7 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 'published_date' => !empty($dl['created_at']) ? substr((string)$dl['created_at'], 0, 10) : '',
                 'file_meta' => $fType . ($fSize !== '' ? ' · ' . $fSize : ''),
                 'url' => $url,
+                'source_url' => $externalUrl,
                 'preview_url' => $previewUrl,
                 'external' => $externalUrl !== '',
                 'is_pdf' => $isLocalPdf || $previewUrl !== '',
@@ -705,8 +706,9 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 $hidden = !$matchesDefault || $shownInitial >= $initialVisibleLimit;
                 if ($matchesDefault && !$hidden) $shownInitial++;
                 $previewHref = (string)($row['preview_url'] ?? ($row['is_pdf'] ? $row['url'] : ''));
-                $coverThumb = $row['url'] !== '' ? senaDocumentCoverThumbUrl((string)$row['url'], 220) : '';
-                $coverLarge = $row['url'] !== '' ? senaDocumentCoverThumbUrl((string)$row['url'], 1200) : '';
+                $coverSource = (string)($row['source_url'] ?? '') ?: ($previewHref !== '' ? $previewHref : (string)$row['url']);
+                $coverThumb = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 240) : '';
+                $coverLarge = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 1200) : '';
                 $docExt = 'PDF';
                 if (!empty($row['file_meta']) && preg_match('/\b(PDF|DOCX?|XLSX?|PPTX?|WEB)\b/i', (string)$row['file_meta'], $em)) {
                     $docExt = strtoupper(substr($em[1], 0, 3));
@@ -738,6 +740,7 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                             <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
                             <span class="doc-cover-fallback" aria-hidden="true"><?= e($docExt) ?></span>
                             <span class="doc-cover-badge" aria-hidden="true"><?= e($docExt) ?></span>
+                            <span class="doc-cover-zoom" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span>
                         </button>
                     <?php elseif ($previewHref !== ''): ?>
                         <button
