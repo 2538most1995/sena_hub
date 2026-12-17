@@ -79,13 +79,6 @@ include __DIR__ . '/includes/header.php';
             <?php endif; ?>
         </form>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <?php $procDriveUrl = function_exists('gdriveDefaultFolders') ? (gdriveDefaultFolders()['modules']['procurement']['url'] ?? '') : ''; ?>
-            <?php if ($procDriveUrl !== ''): ?>
-            <a href="<?= e($procDriveUrl) ?>" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
-                <span>โฟลเดอร์ Google Drive จัดซื้อจัดจ้าง</span>
-                <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>
-            </a>
-            <?php endif; ?>
             <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
                 <span>ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP)</span>
                 <i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i>

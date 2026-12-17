@@ -644,13 +644,6 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 </div>
             </div>
             <div class="agency-sec-links">
-                <?php $driveRootUrl = getSenaOfficialDriveFolders()['root']['url'] ?? ''; ?>
-                <?php if ($driveRootUrl !== ''): ?>
-                <a href="<?= e($driveRootUrl) ?>" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" title="เปิดโฟลเดอร์ Google Drive คลังเอกสารแยกหมวดหมู่ สกร.ระดับอำเภอเสนา">
-                    <span>คลัง Google Drive</span>
-                    <i data-lucide="external-link" style="width:13px;height:13px" aria-hidden="true"></i>
-                </a>
-                <?php endif; ?>
                 <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer" class="agency-egp-pill">
                     <span>ระบบ e-GP</span>
                     <i data-lucide="external-link" style="width:13px;height:13px" aria-hidden="true"></i>
