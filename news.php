@@ -13,13 +13,32 @@ $perPage = 9;
 $categories = getCategoriesByType('news');
 $queueFacebookNewsRefresh = facebookNewsRefreshDue(getPublicFacebookNewsState($db), false);
 
-$total = getPublishedNewsCount($db, $category, $query);
+$allCategoryTotal = getPublishedNewsCount($db, 0, $query);
+$categoryCounts = [];
+foreach ($categories as $opt) {
+    $cid = (int)$opt['id'];
+    $categoryCounts[$cid] = getPublishedNewsCount($db, $cid, $query);
+}
+
+$total = $category > 0 ? ($categoryCounts[$category] ?? getPublishedNewsCount($db, $category, $query)) : $allCategoryTotal;
 $totalPages = max(1, (int)ceil($total / $perPage));
 $page = max(1, min($requestedPage, $totalPages));
 $offset = ($page - 1) * $perPage;
 
 $items = getPublishedNewsItems($db, $perPage, $offset, $category, $query);
 if ($query !== '') $pageRobots = 'noindex, follow';
+
+$formatCardNewsTitle = static function (string $rawTitle, bool $isFacebook): string {
+    $clean = trim(preg_replace('/\s+/u', ' ', $rawTitle) ?? $rawTitle);
+    if (!$isFacebook) return $clean;
+    $stripped = preg_replace(
+        '/^(?:วัน[ก-๙]+ที่\s*\d{1,2}\s+[ก-๙.]+\s*(?:พ\.ศ\.\s*)?\d{2,4}\s*)?(?:นาง|นาย|นางสาว|ว่าที่\s*ร\.ต\.)\s*[^\s]+\s+[^\s]+\s+(?:ครูรักษาการในตำแหน่ง)?ผู้อำนวยการศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา\s*(?:มอบหมายให้\s*)?/u',
+        '',
+        $clean
+    );
+    $stripped = is_string($stripped) ? trim($stripped, " \t\n\r\0\x0B·-–—") : '';
+    return mb_strlen($stripped) >= 18 ? $stripped : $clean;
+};
 
 $pageUrl = static function (int $number) use ($newsUrl, $category, $query): string {
     $params = $category > 0 ? ['category' => $category] : [];
@@ -45,27 +64,52 @@ include __DIR__ . '/includes/header.php';
 <main class="page-content public-news-page">
     <div class="container">
         <div class="news-archive-tools">
-            <form class="news-category-controls" method="get" action="<?= e($newsUrl) ?>" role="search" aria-label="ค้นหาข่าวประชาสัมพันธ์">
-                <div class="news-search-field">
-                    <label for="news-search">ค้นหาข่าว</label>
-                    <input type="search" id="news-search" name="q" placeholder="พิมพ์ชื่อกิจกรรมหรือคำค้น" maxlength="100" value="<?= e($query) ?>">
-                </div>
-                <?php if ($categories): ?>
-                    <div class="news-filter-field">
-                        <label for="news-category">หมวดหมู่</label>
-                        <select id="news-category" name="category">
-                        <option value="0">ทุกหมวดหมู่</option>
-                        <?php foreach ($categories as $option): ?>
-                            <option value="<?= (int)$option['id'] ?>" <?= $category === (int)$option['id'] ? 'selected' : '' ?>><?= e($option['name']) ?></option>
-                        <?php endforeach; ?>
-                        </select>
+            <search aria-label="ค้นหาข่าวประชาสัมพันธ์">
+                <form class="news-category-controls" method="get" action="<?= e($newsUrl) ?>">
+                    <div class="news-search-field">
+                        <label for="news-search">ค้นหาข่าว</label>
+                        <input type="search" id="news-search" name="q" placeholder="พิมพ์ชื่อกิจกรรมหรือคำค้น" maxlength="100" value="<?= e($query) ?>">
                     </div>
-                <?php endif; ?>
-                <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
-                <?php if ($category > 0 || $query !== ''): ?><a href="<?= e($newsUrl) ?>">ล้างการค้นหาและตัวกรอง</a><?php endif; ?>
-            </form>
-            <p class="news-archive-count"><?= number_format($total) ?> ข่าว<?= $query !== '' ? ' สำหรับ “' . e($query) . '”' : '' ?></p>
+                    <?php if ($categories): ?>
+                        <div class="news-filter-field">
+                            <label for="news-category">หมวดหมู่</label>
+                            <select id="news-category" name="category">
+                            <option value="0">ทุกหมวดหมู่ (<?= number_format($allCategoryTotal) ?>)</option>
+                            <?php foreach ($categories as $option): ?>
+                                <?php $optId = (int)$option['id']; ?>
+                                <option value="<?= $optId ?>" <?= $category === $optId ? 'selected' : '' ?>><?= e($option['name']) ?> (<?= number_format($categoryCounts[$optId] ?? 0) ?>)</option>
+                            <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                    <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
+                    <?php if ($category > 0 || $query !== ''): ?><a href="<?= e($newsUrl) ?>">ล้างตัวกรอง</a><?php endif; ?>
+                </form>
+            </search>
+            <p class="news-archive-count">แสดง <?= number_format(count($items)) ?> จาก <?= number_format($total) ?> ข่าว<?= $query !== '' ? ' สำหรับ “' . e($query) . '”' : '' ?></p>
         </div>
+
+        <?php if (!empty($categories)): ?>
+        <nav class="sena-pill-bar" aria-label="เลือกหมวดหมู่ข่าวประชาสัมพันธ์">
+            <?php $allHref = $query !== '' ? $newsUrl . '?' . http_build_query(['q' => $query]) : $newsUrl; ?>
+            <a class="sena-pill<?= $category === 0 ? ' is-active' : '' ?>" href="<?= e($allHref) ?>">
+                <i data-lucide="layers" aria-hidden="true"></i>
+                <span>ทั้งหมด</span>
+                <span class="pill-count">(<?= number_format($allCategoryTotal) ?>)</span>
+            </a>
+            <?php foreach ($categories as $option): ?>
+                <?php
+                $optId = (int)$option['id'];
+                $pillParams = ['category' => $optId];
+                if ($query !== '') $pillParams['q'] = $query;
+                ?>
+                <a class="sena-pill<?= $category === $optId ? ' is-active' : '' ?>" href="<?= e($newsUrl . '?' . http_build_query($pillParams)) ?>">
+                    <span><?= e($option['name']) ?></span>
+                    <span class="pill-count">(<?= number_format($categoryCounts[$optId] ?? 0) ?>)</span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+        <?php endif; ?>
 
         <?php if ($items): ?>
             <div class="news-grid public-news-grid">
@@ -73,10 +117,17 @@ include __DIR__ . '/includes/header.php';
                     <?php
                     $fromFacebook = !empty($item['external_url']);
                     $imageUrl = publishedNewsImageUrl($item);
+                    $displayTitle = $formatCardNewsTitle((string)$item['title'], $fromFacebook);
+                    $imageClasses = 'card-image';
+                    if ($imageUrl === '') {
+                        $imageClasses .= ' is-fallback';
+                    } elseif ($fromFacebook) {
+                        $imageClasses .= ' is-poster';
+                    }
                     ?>
                     <article class="news-card public-news-card">
-                        <a class="public-news-card-link" <?= publishedNewsLinkAttributes($item) ?>>
-                            <div class="card-image<?= $imageUrl === '' ? ' is-fallback' : '' ?>">
+                        <a class="public-news-card-link" <?= publishedNewsLinkAttributes($item) ?> title="<?= e($item['title']) ?>">
+                            <div class="<?= e($imageClasses) ?>">
                                 <?php if ($imageUrl !== ''): ?>
                                     <img src="<?= e($imageUrl) ?>" alt="" loading="lazy" decoding="async" <?= publishedNewsUsesFacebookImage($item) ? 'data-facebook-image referrerpolicy="no-referrer"' : '' ?>>
                                 <?php endif; ?>
@@ -95,7 +146,7 @@ include __DIR__ . '/includes/header.php';
                                     <?php endif; ?>
                                     <?php if ($item['is_pinned']): ?><span class="news-important-label">ข่าวสำคัญ</span><?php endif; ?>
                                 </div>
-                                <h2 class="card-title"><?= e($item['title']) ?></h2>
+                                <h2 class="card-title"><?= e($displayTitle) ?></h2>
                                 <?php $excerpt = $item['excerpt'] ?: truncateText((string)$item['content'], 110); ?>
                                 <?php if ($excerpt !== ''): ?><p class="card-excerpt"><?= e($excerpt) ?></p><?php endif; ?>
                             </div>

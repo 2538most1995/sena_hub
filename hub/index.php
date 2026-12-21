@@ -195,7 +195,7 @@ $renderServiceIcon = static function (array $s, array $settings): void {
         $isLiteralIp = filter_var($host, FILTER_VALIDATE_IP) !== false;
         if (!$isLiteralIp) {
             $cacheFile = __DIR__ . '/config/favicon-cache/' . hash('sha256', 'v2|' . (string)$s['url']) . '.bin';
-            $isCachedMiss = is_file($cacheFile) && filesize($cacheFile) === 0 && (time() - filemtime($cacheFile)) < 300;
+            $isCachedMiss = is_file($cacheFile) && filesize($cacheFile) === 0 && (time() - filemtime($cacheFile)) < 604800;
             $canFavicon = !$isCachedMiss;
         }
     }

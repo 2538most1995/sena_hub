@@ -117,7 +117,7 @@ include __DIR__ . '/includes/header.php';
 <!-- Content -->
 <main class="page-content news-detail-modern">
     <div class="container">
-        <article class="content-wrapper news-article-shell fade-in">
+        <article class="content-wrapper news-article-shell">
             <!-- Meta -->
             <div class="meta">
                 <?php if (isset($item['category_name']) && $item['category_name']): ?>
@@ -173,9 +173,19 @@ include __DIR__ . '/includes/header.php';
                     <span>แชร์ทั่วไป</span>
                 </button>
                 <button type="button" class="share-chip share-chip-copy" data-copy-url="<?= e($shareUrl) ?>">
-                    <i data-lucide="copy" style="width:16px;height:16px"></i>
+                    <i data-lucide="copy" style="width:16px;height:16px" aria-hidden="true"></i>
                     <span>คัดลอกลิงก์</span>
                 </button>
+                <button type="button" class="share-chip" data-print-page>
+                    <i data-lucide="printer" style="width:16px;height:16px" aria-hidden="true"></i>
+                    <span>พิมพ์หน้านี้</span>
+                </button>
+            </div>
+            <div style="margin-top:20px;">
+                <a href="<?= BASE_URL ?>/<?= $table === 'articles' ? 'learning_promotion.php' : 'news.php' ?>" class="site-action site-action-secondary">
+                    <i data-lucide="arrow-left" aria-hidden="true"></i>
+                    <span><?= $table === 'articles' ? 'กลับหน้าจัดและส่งเสริมการเรียนรู้' : 'กลับหน้ารวมข่าวประชาสัมพันธ์' ?></span>
+                </a>
             </div>
         </article>
         
@@ -188,7 +198,7 @@ include __DIR__ . '/includes/header.php';
             <div class="news-grid">
                 <?php foreach ($related as $rel): ?>
                 <?php $relatedImage = publishedNewsImageUrl($rel); ?>
-                <div class="news-card fade-in">
+                <div class="news-card">
                     <div class="card-image">
                         <a <?= publishedNewsLinkAttributes($rel) ?> class="news-image-link" aria-label="อ่านข่าว <?= e($rel['title']) ?>">
                         <?php if ($relatedImage !== ''): ?>

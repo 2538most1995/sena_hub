@@ -338,7 +338,7 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                                 <?php if ($sectionSubtitle !== ''): ?><p><?= e($sectionSubtitle) ?></p><?php endif; ?>
                             </div>
                         <?php endif; ?>
-                        <div class="fade-in">
+                        <div>
                             <?= renderAgencyCalendarWidget($db, false) ?>
                         </div>
                     </div>
@@ -521,7 +521,7 @@ $managedSidebars = !empty($smartHome['document']['regions']);
                     $imageUrl = getQuickLinkImageSrc($link['image_url'] ?? '');
                     $useImageIcon = quickLinkUsesImageIcon($link);
                 ?>
-                    <a href="<?= e($link['url']) ?>" target="_blank" class="sidebar-link-btn" style="background: <?= e($bgColor) ?>;">
+                    <a href="<?= e($link['url']) ?>" target="_blank" rel="noopener noreferrer" class="sidebar-link-btn" style="background: <?= e($bgColor) ?>;">
                         <?php if ($useImageIcon): ?>
                             <img src="<?= e($imageUrl) ?>" alt="<?= e($link['title']) ?>" referrerpolicy="no-referrer">
                         <?php else: ?>

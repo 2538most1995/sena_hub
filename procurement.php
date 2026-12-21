@@ -11,8 +11,22 @@ $selectedType = is_string($_GET['type'] ?? null) && isset($types[$_GET['type']])
 $fiscalYear = is_string($_GET['year'] ?? null) && preg_match('/\A[0-9]{4}\z/', $_GET['year']) ? $_GET['year'] : '';
 $query = is_string($_GET['q'] ?? null) ? trim(mb_substr(trim($_GET['q']), 0, 100)) : '';
 
+$allActiveNotices = getProcurementNotices($db, 500, '', '', '', true);
+$typeCounts = [];
+$availableYears = [];
+foreach ($allActiveNotices as $an) {
+    $tk = (string)($an['notice_type'] ?? 'invitation');
+    $typeCounts[$tk] = ($typeCounts[$tk] ?? 0) + 1;
+    $fy = trim((string)($an['fiscal_year'] ?? ''));
+    if ($fy !== '' && !in_array($fy, $availableYears, true)) {
+        $availableYears[] = $fy;
+    }
+}
+rsort($availableYears);
+
 $notices = getProcurementNotices($db, 100, $selectedType, $fiscalYear, $query, true);
 $rows = [];
+$totalBudget = 0.0;
 foreach ($notices as $n) {
     $url = '';
     $external = false;
@@ -21,6 +35,9 @@ foreach ($notices as $n) {
     } elseif (!empty($n['external_url'])) {
         $url = monthlyReportSafeUrl((string)$n['external_url']);
         $external = true;
+    }
+    if ($n['budget_amount'] !== null && (float)$n['budget_amount'] > 0) {
+        $totalBudget += (float)$n['budget_amount'];
     }
     $rows[] = [
         'title' => (string)$n['title'],
@@ -40,6 +57,9 @@ if (empty($rows) && $selectedType === '' && $fiscalYear === '' && $query === '')
 $pageTitle = 'ประกาศจัดซื้อจัดจ้าง';
 $pageDescription = 'ประกาศเชิญชวน ราคากลาง ผู้ชนะการเสนอราคา แผนและสรุปผลการจัดซื้อจัดจ้างของศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา';
 $pageCanonical = absoluteUrl(BASE_URL . '/procurement.php');
+if ($query !== '' || $selectedType !== '' || $fiscalYear !== '') {
+    $pageRobots = 'noindex, follow';
+}
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -59,25 +79,38 @@ include __DIR__ . '/includes/header.php';
 
 <main class="container gov-page-body">
     <div class="subdistrict-toolbar">
-        <form class="news-category-controls" method="get" action="<?= BASE_URL ?>/procurement.php" role="search" style="flex:1 1 560px;">
-            <div class="news-search-field">
-                <label for="procSearch">ค้นหาประกาศ</label>
-                <input id="procSearch" type="search" name="q" value="<?= e($query) ?>" placeholder="พิมพ์ชื่อโครงการ หรือเลขที่ประกาศ" maxlength="100">
-            </div>
-            <div class="news-filter-field">
-                <label for="procType">ประเภทประกาศ</label>
-                <select id="procType" name="type">
-                    <option value="">ทุกประเภท</option>
-                    <?php foreach ($types as $key => $info): ?>
-                        <option value="<?= e($key) ?>" <?= $selectedType === $key ? 'selected' : '' ?>><?= e($info['label']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
-            <?php if ($query !== '' || $selectedType !== '' || $fiscalYear !== ''): ?>
-                <a href="<?= BASE_URL ?>/procurement.php">ล้างตัวกรอง</a>
-            <?php endif; ?>
-        </form>
+        <search aria-label="ค้นหาประกาศจัดซื้อจัดจ้าง" style="flex:1 1 560px;">
+            <form class="news-category-controls" method="get" action="<?= BASE_URL ?>/procurement.php" style="margin-bottom:0;">
+                <div class="news-search-field">
+                    <label for="procSearch">ค้นหาประกาศ</label>
+                    <input id="procSearch" type="search" name="q" value="<?= e($query) ?>" placeholder="พิมพ์ชื่อโครงการ หรือเลขที่ประกาศ" maxlength="100">
+                </div>
+                <div class="news-filter-field">
+                    <label for="procType">ประเภทประกาศ</label>
+                    <select id="procType" name="type">
+                        <option value="">ทุกประเภท (<?= number_format(count($allActiveNotices)) ?>)</option>
+                        <?php foreach ($types as $key => $info): ?>
+                            <option value="<?= e($key) ?>" <?= $selectedType === $key ? 'selected' : '' ?>><?= e($info['label']) ?> (<?= number_format($typeCounts[$key] ?? 0) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php if (!empty($availableYears)): ?>
+                <div class="news-filter-field" style="flex:0 1 165px;">
+                    <label for="procYear">ปีงบประมาณ</label>
+                    <select id="procYear" name="year">
+                        <option value="">ทุกปีงบฯ</option>
+                        <?php foreach ($availableYears as $yr): ?>
+                            <option value="<?= e($yr) ?>" <?= $fiscalYear === $yr ? 'selected' : '' ?>>พ.ศ. <?= e($yr) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
+                <?php if ($query !== '' || $selectedType !== '' || $fiscalYear !== ''): ?>
+                    <a href="<?= BASE_URL ?>/procurement.php">ล้างตัวกรอง</a>
+                <?php endif; ?>
+            </form>
+        </search>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a href="https://process3.gprocurement.go.th/" target="_blank" rel="noopener noreferrer" class="agency-egp-pill" style="min-height:44px;padding:8px 16px;">
                 <span>ระบบจัดซื้อจัดจ้างภาครัฐ (e-GP)</span>
@@ -86,7 +119,41 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 
+    <nav class="sena-pill-bar" aria-label="เลือกประเภทประกาศจัดซื้อจัดจ้าง">
+        <?php
+        $procBaseParams = array_filter(['q' => $query, 'year' => $fiscalYear], static fn($v) => $v !== '');
+        ?>
+        <a class="sena-pill<?= $selectedType === '' ? ' is-active' : '' ?>" href="<?= e(BASE_URL . '/procurement.php' . ($procBaseParams ? '?' . http_build_query($procBaseParams) : '')) ?>">
+            <i data-lucide="layers" aria-hidden="true"></i>
+            <span>ทุกประเภท</span>
+            <span class="pill-count">(<?= number_format(count($allActiveNotices)) ?>)</span>
+        </a>
+        <?php foreach ($types as $key => $info): ?>
+            <?php $pParams = $procBaseParams + ['type' => $key]; ?>
+            <a class="sena-pill<?= $selectedType === $key ? ' is-active' : '' ?>" href="<?= e(BASE_URL . '/procurement.php?' . http_build_query($pParams)) ?>">
+                <span><?= e($info['label']) ?></span>
+                <span class="pill-count">(<?= number_format($typeCounts[$key] ?? 0) ?>)</span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+
     <?php if (!empty($rows)): ?>
+        <div class="gov-summary-grid" style="margin-bottom:20px;">
+            <div class="gov-stat-box">
+                <strong><?= number_format(count($rows)) ?> รายการ</strong>
+                <span>ประกาศที่แสดงตามเงื่อนไข</span>
+            </div>
+            <?php if ($totalBudget > 0): ?>
+            <div class="gov-stat-box">
+                <strong><?= number_format($totalBudget, 2) ?> บาท</strong>
+                <span>วงเงินงบประมาณรวมที่แสดง</span>
+            </div>
+            <?php endif; ?>
+            <div class="gov-stat-box">
+                <strong>ระบบ e-GP</strong>
+                <span>ช่องทางตรวจสอบกลาง กรมบัญชีกลาง</span>
+            </div>
+        </div>
         <div class="proc-list">
             <?php foreach ($rows as $row):
                 $tKey = isset($types[$row['notice_type']]) ? $row['notice_type'] : 'invitation';

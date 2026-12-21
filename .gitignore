@@ -13,6 +13,8 @@
 /node_modules/
 /.playwright-cli/
 /output/
+/frontend-audit/
+/FRONTEND-AUDIT.md
 .DS_Store
 .env
 .env.*

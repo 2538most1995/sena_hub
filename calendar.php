@@ -28,7 +28,7 @@ include __DIR__ . '/includes/header.php';
     </div>
 </header>
 
-<main id="main-content" class="container gov-page-body" style="padding-bottom:48px;">
+<main class="container gov-page-body" style="padding-bottom:48px;">
     <?= renderAgencyCalendarWidget($db, true, $initialMonth) ?>
 </main>
 

@@ -46,6 +46,7 @@ incrementReportViews($id);
 
 $pageTitle = $report['title'];
 $pageDescription = $report['excerpt'] ?: truncateText((string)($report['result_summary'] ?: $report['content']), 160);
+$pageCanonical = absoluteUrl(BASE_URL . '/report_detail.php?id=' . (int)$report['id']);
 $pageImage = !empty($report['image']) ? absoluteUrl($report['image']) : '';
 $shareUrl = getCurrentAbsoluteUrl();
 $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode($shareUrl);
@@ -71,7 +72,7 @@ include __DIR__ . '/includes/header.php';
                 <i data-lucide="file-text" style="width:32px;height:32px"></i>
             </div>
             <div>
-                <h1 style="font-size:1.4rem;"><?= e($typeLabel) ?></h1>
+                <div class="report-page-heading-title" style="font-size:1.4rem;font-weight:700;line-height:1.3;"><?= e($typeLabel) ?></div>
                 <p>รายงานผลการดำเนินงาน</p>
             </div>
         </div>
@@ -83,10 +84,10 @@ include __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<section class="report-detail-section section-padding">
+<main class="report-detail-section section-padding">
     <div class="container">
         <div class="report-detail-layout">
-            <article class="report-detail-main fade-in">
+            <article class="report-detail-main">
                 <?php if ($report['image']): ?>
                 <div class="report-detail-image">
                     <img src="<?= BASE_URL ?>/<?= e($report['image']) ?>" alt="<?= e($report['title']) ?>">
@@ -217,6 +218,6 @@ include __DIR__ . '/includes/header.php';
             </aside>
         </div>
     </div>
-</section>
+</main>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

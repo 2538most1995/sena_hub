@@ -74,7 +74,15 @@ include __DIR__ . '/includes/header.php';
         </a>
     </section>
 
-    <section class="gov-section-grid" aria-label="หมวดหมู่การเปิดเผยข้อมูลสาธารณะ OIT">
+    <search class="ita-filter-bar" aria-label="ค้นหารหัสหรือหัวข้อข้อมูล OIT">
+        <div class="ita-filter-input-wrap">
+            <i data-lucide="search" style="width:17px;height:17px" aria-hidden="true"></i>
+            <input type="search" id="itaSearchInput" placeholder="ค้นหารหัส O1–O17 หรือหัวข้อ เช่น โครงสร้าง, จัดซื้อจัดจ้าง, วPA, PDPA..." aria-label="ค้นหารหัสหรือหัวข้อการเปิดเผยข้อมูล OIT">
+        </div>
+        <span class="news-archive-count" id="itaSearchCount">แสดงครบทั้ง 5 หมวดหลัก</span>
+    </search>
+
+    <section class="gov-section-grid" id="itaOitGrid" aria-label="หมวดหมู่การเปิดเผยข้อมูลสาธารณะ OIT">
         <article class="gov-card">
             <div class="gov-card-head">
                 <span class="gov-card-badge"><i data-lucide="building-2" style="width:20px;height:20px" aria-hidden="true"></i></span>
@@ -142,6 +150,22 @@ include __DIR__ . '/includes/header.php';
                 <li><a href="https://itas.nacc.go.th/" target="_blank" rel="noopener noreferrer"><span><span class="gov-link-code">NACC</span>ระบบประเมิน ITA สำนักงาน ป.ป.ช.</span><i data-lucide="external-link" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
             </ul>
         </article>
+
+        <article class="gov-card">
+            <div class="gov-card-head">
+                <span class="gov-card-badge"><i data-lucide="users" style="width:20px;height:20px" aria-hidden="true"></i></span>
+                <div>
+                    <h2>หมวดที่ 5 · การบริหารและพัฒนาทรัพยากรบุคคล</h2>
+                </div>
+            </div>
+            <p>นโยบายการบริหารทรัพยากรบุคคล หลักเกณฑ์การประเมินวิทยฐานะ (วPA) สิทธิประโยชน์พนักงานราชการ และข้อมูลบุคลากรของหน่วยงาน</p>
+            <ul class="gov-link-list">
+                <li><a href="<?= BASE_URL ?>/basic_page.php?slug=personnel"><span><span class="gov-link-code">O14</span>ทำเนียบและผังโครงสร้างการบริหารทรัพยากรบุคคล</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
+                <li><a href="<?= BASE_URL ?>/downloads.php?<?= e(http_build_query(['category' => 'ข้าราชการครู/วPA'])) ?>"><span><span class="gov-link-code">O15</span>หลักเกณฑ์การบริหารและพัฒนาข้าราชการครู (วPA)</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
+                <li><a href="<?= BASE_URL ?>/downloads.php?<?= e(http_build_query(['category' => 'พนักงานราชการ/สิทธิประโยชน์'])) ?>"><span><span class="gov-link-code">O16</span>ระเบียบและสิทธิประโยชน์พนักงานราชการ</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
+                <li><a href="<?= BASE_URL ?>/downloads.php?<?= e(http_build_query(['category' => 'คู่มือ/แนวทาง สกร.'])) ?>"><span><span class="gov-link-code">O17</span>คู่มือและแนวทางการปฏิบัติงานของบุคลากร สกร.</span><i data-lucide="arrow-right" style="width:15px;height:15px" aria-hidden="true"></i></a></li>
+            </ul>
+        </article>
     </section>
 
     <?php if (!empty($publishedOit)): ?>
@@ -196,4 +220,44 @@ include __DIR__ . '/includes/header.php';
     </section>
     <?php endif; ?>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('itaSearchInput');
+    const grid = document.getElementById('itaOitGrid');
+    const countEl = document.getElementById('itaSearchCount');
+    if (!input || !grid) return;
+    const cards = Array.from(grid.querySelectorAll('.gov-card'));
+    const allItems = cards.flatMap(function (card) {
+        return Array.from(card.querySelectorAll('.gov-link-list li'));
+    });
+    const totalCount = allItems.length;
+
+    input.addEventListener('input', function () {
+        const q = input.value.trim().toLowerCase();
+        let visibleItems = 0;
+        let visibleCards = 0;
+        cards.forEach(function (card) {
+            const items = Array.from(card.querySelectorAll('.gov-link-list li'));
+            const cardHeading = (card.querySelector('h2') ? card.querySelector('h2').textContent : '').toLowerCase();
+            let cardMatches = 0;
+            items.forEach(function (li) {
+                const hay = (li.textContent + ' ' + cardHeading).toLowerCase();
+                const show = q === '' || hay.includes(q);
+                li.hidden = !show;
+                if (show) {
+                    cardMatches++;
+                    visibleItems++;
+                }
+            });
+            card.hidden = q !== '' && cardMatches === 0;
+            if (!card.hidden) visibleCards++;
+        });
+        if (countEl) {
+            countEl.textContent = q === ''
+                ? ('แสดงครบทั้ง ' + cards.length + ' หมวดหลัก (' + totalCount + ' รายการ)')
+                : ('พบ ' + visibleItems + ' รายการ ใน ' + visibleCards + ' หมวด');
+        }
+    });
+});
+</script>
 <?php include __DIR__ . '/includes/footer.php'; ?>

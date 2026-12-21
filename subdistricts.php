@@ -10,6 +10,10 @@ $siteName = $settings['site_name'] ?? 'สกร.ระดับอำเภอ�
 $hours = $settings['working_hours'] ?? 'จันทร์ - ศุกร์ 08:30 - 16:30 น.';
 
 $mainUnits = getSenaMainUnitsDirectory();
+$officialPhone = trim((string)($settings['phone'] ?? ''));
+if ($officialPhone !== '' && !empty($mainUnits[0])) {
+    $mainUnits[0]['phone'] = $officialPhone;
+}
 $subdistricts = getSenaSubdistrictsDirectory();
 
 $facebookCount = 0;

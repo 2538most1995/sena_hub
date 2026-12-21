@@ -42,8 +42,9 @@ function publicCatalogFixedPages(): array {
 
 function publicCatalogSourceSql(string $kind, string $source, string $reference, string $title, string $summary, string $stamp, string $from = ''): string {
     // Installed sites can mix inherited and current table collations.
+    // Explicit column aliases ensure compatibility across both MySQL 8 and MariaDB/older MySQL.
     $text = static fn(string $field): string => "CONVERT($field USING utf8mb4) COLLATE utf8mb4_unicode_ci";
-    return "SELECT '$kind', {$text($source)}, {$text($reference)}, {$text($title)}, {$text($summary)}, $stamp $from";
+    return "SELECT '$kind' AS kind, {$text($source)} AS source, {$text($reference)} AS reference, {$text($title)} AS title, {$text($summary)} AS summary, $stamp AS stamp $from";
 }
 
 function publicCatalogSources(PDO $db, string $type): array {
@@ -105,8 +106,8 @@ function publicCatalogSources(PDO $db, string $type): array {
 function publicCatalogResults(PDO $db, string $type, string $query, int $requestedPage, int $perPage = 12): array {
     $type = array_key_exists($type, publicCatalogTypes()) ? $type : 'all';
     [$sources, $params] = publicCatalogSources($db, $type);
-    // The first branch changes with the filter. Name the derived columns explicitly.
-    $from = "FROM ($sources) AS catalog(kind, source, reference, title, summary, stamp)";
+    // Explicit aliases are declared in every UNION branch for MySQL & MariaDB portability.
+    $from = "FROM ($sources) AS catalog";
     if ($query !== '') {
         $from .= " WHERE (title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!')";
         $pattern = publicCatalogPattern($query);
@@ -127,6 +128,25 @@ function publicCatalogResults(PDO $db, string $type, string $query, int $request
         $rows = $stmt->fetchAll();
     }
     return compact('rows', 'total', 'pages', 'page');
+}
+
+function publicCatalogKindCounts(PDO $db, string $query): array {
+    $counts = ['all' => 0, 'news' => 0, 'page' => 0, 'document' => 0];
+    if ($query === '') return $counts;
+    [$sources, $params] = publicCatalogSources($db, 'all');
+    $pattern = publicCatalogPattern($query);
+    array_push($params, $pattern, $pattern);
+    $stmt = $db->prepare("SELECT kind, COUNT(*) AS cnt FROM ($sources) AS catalog WHERE (title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!') GROUP BY kind");
+    $stmt->execute($params);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $k = (string)($r['kind'] ?? '');
+        $c = (int)($r['cnt'] ?? 0);
+        if (isset($counts[$k])) {
+            $counts[$k] = $c;
+            $counts['all'] += $c;
+        }
+    }
+    return $counts;
 }
 
 function publicCatalogUrl(array $row): string {
@@ -154,7 +174,29 @@ function publicDocumentCategories(PDO $db): array {
         . " ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
 }
 
-function publicDocumentResults(PDO $db, string $category, string $query, int $requestedPage): array {
+function publicDocumentCategoryCounts(PDO $db, string $query = '', string $fileType = ''): array {
+    $conditions = publicDocumentConditions();
+    $params = [];
+    if ($query !== '') {
+        $conditions .= " AND (title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
+        $pattern = publicCatalogPattern($query);
+        array_push($params, $pattern, $pattern);
+    }
+    if ($fileType !== '') {
+        $conditions .= " AND UPPER(TRIM(COALESCE(file_type, ''))) LIKE ?";
+        $params[] = strtoupper($fileType) . '%';
+    }
+    $categoryExpr = "COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป')";
+    $stmt = $db->prepare("SELECT $categoryExpr AS name, COUNT(*) AS cnt FROM downloads WHERE $conditions GROUP BY $categoryExpr ORDER BY name");
+    $stmt->execute($params);
+    $map = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $map[(string)$row['name']] = (int)$row['cnt'];
+    }
+    return $map;
+}
+
+function publicDocumentResults(PDO $db, string $category, string $query, int $requestedPage, string $sort = 'default', string $fileType = ''): array {
     $conditions = publicDocumentConditions();
     $params = [];
     if ($category !== '') {
@@ -166,6 +208,10 @@ function publicDocumentResults(PDO $db, string $category, string $query, int $re
         $pattern = publicCatalogPattern($query);
         array_push($params, $pattern, $pattern);
     }
+    if ($fileType !== '') {
+        $conditions .= " AND UPPER(TRIM(COALESCE(file_type, ''))) LIKE ?";
+        $params[] = strtoupper($fileType) . '%';
+    }
     $stmt = $db->prepare("SELECT COUNT(*) FROM downloads WHERE $conditions");
     $stmt->execute($params);
     $total = (int)$stmt->fetchColumn();
@@ -173,10 +219,16 @@ function publicDocumentResults(PDO $db, string $category, string $query, int $re
     $pages = max(1, (int)ceil($total / $perPage));
     $page = min(max(1, $requestedPage), $pages);
     $offset = ($page - 1) * $perPage;
+    $orderBy = match ($sort) {
+        'newest' => 'created_at DESC, id DESC',
+        'title' => 'title ASC, id DESC',
+        'popular' => 'download_count DESC, id DESC',
+        default => 'sort_order ASC, id DESC',
+    };
     $rows = [];
     if ($total > 0) {
-        $stmt = $db->prepare("SELECT id, title, description, doc_category, file_path, file_url, file_type, file_size
-            FROM downloads WHERE $conditions ORDER BY sort_order, id DESC LIMIT $perPage OFFSET $offset");
+        $stmt = $db->prepare("SELECT id, title, description, doc_category, file_path, file_url, file_type, file_size, created_at, download_count
+            FROM downloads WHERE $conditions ORDER BY $orderBy LIMIT $perPage OFFSET $offset");
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
     }

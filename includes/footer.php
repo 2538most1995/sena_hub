@@ -72,16 +72,16 @@ try {
                     <p><?= e($settings['site_description'] ?? 'ศูนย์ส่งเสริมการเรียนรู้อำเภอเสนา จังหวัดพระนครศรีอยุธยา') ?></p>
                     <div class="footer-social">
                         <?php if (!empty($settings['facebook'])): ?>
-                        <a href="<?= e($settings['facebook']) ?>" target="_blank" title="Facebook"><?= renderSocialIcon('facebook', 18) ?></a>
+                        <a href="<?= e($settings['facebook']) ?>" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook"><?= renderSocialIcon('facebook', 18) ?></a>
                         <?php endif; ?>
                         <?php if (!empty($settings['youtube'])): ?>
-                        <a href="<?= e($settings['youtube']) ?>" target="_blank" title="YouTube"><?= renderSocialIcon('youtube', 18) ?></a>
+                        <a href="<?= e($settings['youtube']) ?>" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube"><?= renderSocialIcon('youtube', 18) ?></a>
                         <?php endif; ?>
                         <?php if (!empty($settings['tiktok'])): ?>
-                        <a href="<?= e($settings['tiktok']) ?>" target="_blank" title="TikTok"><?= renderSocialIcon('tiktok', 18) ?></a>
+                        <a href="<?= e($settings['tiktok']) ?>" target="_blank" rel="noopener noreferrer" title="TikTok" aria-label="TikTok"><?= renderSocialIcon('tiktok', 18) ?></a>
                         <?php endif; ?>
                         <?php if (!empty($settings['line_url'])): ?>
-                        <a href="<?= e($settings['line_url']) ?>" target="_blank" title="Line"><i data-lucide="message-circle" style="width:18px;height:18px"></i></a>
+                        <a href="<?= e($settings['line_url']) ?>" target="_blank" rel="noopener noreferrer" title="Line" aria-label="Line"><i data-lucide="message-circle" style="width:18px;height:18px" aria-hidden="true"></i></a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -138,7 +138,7 @@ try {
                 <a href="<?= BASE_URL ?>/subdistricts.php">ทำเนียบ ศกร.ตำบล (17 ตำบล)</a>
                 <a href="<?= BASE_URL ?>/policy.php#pdpa">นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</a>
                 <a href="<?= BASE_URL ?>/policy.php#website">นโยบายเว็บไซต์และความปลอดภัย</a>
-                <a href="<?= BASE_URL ?>/sitemap.php">แผนผังเว็บไซต์</a>
+                <a href="<?= BASE_URL ?>/site_map.php">แผนผังเว็บไซต์</a>
             </nav>
         </div>
         <div class="footer-bottom">
@@ -161,7 +161,6 @@ try {
         id="supportWidget"
         data-endpoint="<?= e(BASE_URL . '/contact_submit.php') ?>"
         data-tracking-url="<?= e(buildAppUrl('services.php#request-status')) ?>"
-        style="position:fixed;right:16px;bottom:72px;z-index:2147483000;pointer-events:none;"
     >
         <button
             type="button"
@@ -171,7 +170,6 @@ try {
             aria-haspopup="dialog"
             aria-controls="supportWidgetPanel"
             aria-expanded="false"
-            style="display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:7px 14px 7px 8px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b3d2e 0%,#14532d 48%,#1f6b45 100%);color:#fff;box-shadow:0 8px 22px rgba(11,61,46,.24);cursor:pointer;pointer-events:auto;"
         >
             <span class="support-widget-trigger-ring"></span>
             <span class="support-widget-trigger-icon">
@@ -314,9 +312,8 @@ try {
         aria-haspopup="dialog"
         aria-controls="supportWidgetPanel"
         aria-expanded="false"
-        style="display:none;position:fixed;left:auto;top:auto;right:14px;bottom:14px;width:46px;height:46px;min-width:46px;min-height:46px;border:0;border-radius:999px;background:linear-gradient(135deg,#0b6b3a 0%,#0f7a42 55%,#167f49 100%);color:#fff;box-shadow:0 8px 20px rgba(11,107,58,.28);align-items:center;justify-content:center;cursor:pointer;z-index:2147483646;transform:translate3d(0,0,0);"
     >
-        <i data-lucide="messages-square" style="width:20px;height:20px"></i>
+        <i data-lucide="messages-square" style="width:20px;height:20px" aria-hidden="true"></i>
     </button>
 
     <script>
@@ -487,7 +484,7 @@ try {
     <div class="first-visit-popup" id="firstVisitPopup" aria-hidden="true" data-popup-key="<?= e($popupSignature) ?>">
         <div class="first-visit-popup-backdrop" data-popup-close="true"></div>
         <div class="first-visit-popup-dialog <?= $popupMobileMode === 'fullscreen' ? 'mobile-fullscreen' : '' ?>" role="dialog" aria-modal="true" aria-label="ประกาศจากหน่วยงาน" style="--popup-width-desktop: <?= (int)$popupWidthDesktop ?>px; --popup-height-desktop: <?= (int)$popupHeightDesktop ?>px; --popup-width-tablet: <?= (int)$popupWidthTablet ?>px; --popup-height-tablet: <?= (int)$popupHeightTablet ?>px; --popup-width-mobile: <?= (int)$popupWidthMobile ?>px; --popup-height-mobile: <?= (int)$popupHeightMobile ?>px;">
-            <button type="button" class="first-visit-popup-close" id="firstVisitPopupClose" aria-label="ปิดป๊อปอัฟ">
+            <button type="button" class="first-visit-popup-close" id="firstVisitPopupClose" aria-label="ปิดป๊อปอัป">
                 <i data-lucide="x" style="width:18px;height:18px"></i>
             </button>
             <img src="<?= e($popupImageUrl) ?>" alt="ประกาศสำคัญ" class="first-visit-popup-image">
@@ -497,6 +494,8 @@ try {
 
     <!-- Scripts -->
     <script defer src="<?= e(assetUrl('js/main.js')) ?>"></script>
+    <?php if (!empty($GLOBALS['senaHasCalendarWidget']) || ($currentPage ?? '') === 'calendar'): ?>
     <script defer src="<?= e(assetUrl('js/sena-calendar.js')) ?>"></script>
+    <?php endif; ?>
 </body>
 </html>

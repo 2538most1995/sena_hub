@@ -11,29 +11,32 @@ if (empty($smartPreviewForRoute) && empty($page['is_active'])) $page = null;
 if (!$page) {
     http_response_code(404);
     $pageTitle = 'ไม่พบข้อมูล';
+    $pageRobots = 'noindex, follow';
     include __DIR__ . '/includes/header.php';
     ?>
-    <div class="page-header">
+    <header class="public-page-heading">
         <div class="container">
+            <nav class="breadcrumb" aria-label="เส้นทางนำทาง">
+                <a href="<?= BASE_URL ?>/">หน้าแรก</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">ข้อมูลพื้นฐาน</span>
+            </nav>
             <h1>ไม่พบข้อมูล</h1>
-            <div class="breadcrumb">
-                <a href="<?= BASE_URL ?>/">หน้าแรก</a> / ข้อมูลพื้นฐาน
-            </div>
         </div>
-    </div>
+    </header>
 
-    <section class="section-padding" style="background:#fff;">
+    <main class="section-padding" style="background:#fff;">
         <div class="container">
             <div class="empty-state" style="max-width:720px;margin:0 auto;text-align:center;">
-                <i data-lucide="file-warning" style="width:56px;height:56px;display:inline-block;color:var(--primary);margin-bottom:16px;"></i>
+                <i data-lucide="file-warning" style="width:56px;height:56px;display:inline-block;color:var(--primary);margin-bottom:16px;" aria-hidden="true"></i>
                 <h2 style="margin-bottom:12px;">ไม่พบหน้าข้อมูลที่ต้องการ</h2>
                 <p style="color:var(--text-secondary);margin-bottom:20px;">กรุณาเลือกหัวข้อจากเมนูข้อมูลพื้นฐาน หรือกลับไปยังหน้าแรกของเว็บไซต์</p>
-                <a href="<?= BASE_URL ?>/" class="hero-btn" style="display:inline-flex;">
-                    <i data-lucide="arrow-left" style="width:18px;height:18px"></i> กลับหน้าแรก
+                <a href="<?= BASE_URL ?>/" class="site-action site-action-primary">
+                    <i data-lucide="arrow-left" aria-hidden="true"></i> กลับหน้าแรก
                 </a>
             </div>
         </div>
-    </section>
+    </main>
     <?php
     include __DIR__ . '/includes/footer.php';
     exit;
@@ -55,6 +58,7 @@ $pageDescription = $page['slug'] === 'history'
     : ($page['slug'] === 'personnel'
         ? 'ทำเนียบและผังโครงสร้างบุคลากร สกร.ระดับอำเภอเสนา ครบทั้งผู้บริหาร ข้าราชการ ครูศูนย์การเรียนรู้ บรรณารักษ์ และเจ้าหน้าที่ พร้อมตำบลและกลุ่มเรียนที่รับผิดชอบ'
         : truncateText(($smartBasic['document']['theme']['description'] ?? '') ?: ($page['intro_text'] ?: strip_tags($page['content'] ?? '')), 155));
+$pageCanonical = absoluteUrl(BASE_URL . '/basic_page.php?slug=' . rawurlencode((string)$page['slug']));
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -95,6 +99,44 @@ include __DIR__ . '/includes/header.php';
             </main>
         <?php endif; ?>
     <?php }); ?>
+
+    <?php if (!$canvas):
+        $basicSiblings = [
+            'history' => ['ประวัติความเป็นมา', 'landmark'],
+            'vision-mission-philosophy' => ['วิสัยทัศน์ / พันธกิจ / ปรัชญา', 'compass'],
+            'organization-structure' => ['โครงสร้างองค์กร', 'network'],
+            'authority' => ['อำนาจหน้าที่', 'scale'],
+            'personnel' => ['ทำเนียบบุคลากร', 'users'],
+        ];
+    ?>
+    <div class="container" style="padding-bottom:44px;">
+        <nav class="basic-sibling-wrap" aria-label="หัวข้อข้อมูลพื้นฐานอื่นของหน่วยงาน">
+            <h2>ข้อมูลพื้นฐานของ สกร.ระดับอำเภอเสนา</h2>
+            <div class="basic-sibling-nav">
+                <?php foreach ($basicSiblings as $sibSlug => [$sibLabel, $sibIcon]):
+                    $isCurrent = $page['slug'] === $sibSlug;
+                ?>
+                <a
+                    href="<?= BASE_URL ?>/basic_page.php?slug=<?= e($sibSlug) ?>"
+                    class="sena-pill<?= $isCurrent ? ' is-active' : '' ?>"
+                    <?= $isCurrent ? 'aria-current="page"' : '' ?>
+                >
+                    <i data-lucide="<?= e($sibIcon) ?>" style="width:14px;height:14px" aria-hidden="true"></i>
+                    <span><?= e($sibLabel) ?></span>
+                </a>
+                <?php endforeach; ?>
+                <a href="<?= BASE_URL ?>/subdistricts.php" class="sena-pill">
+                    <i data-lucide="map-pinned" style="width:14px;height:14px" aria-hidden="true"></i>
+                    <span>ศกร. 17 ตำบล</span>
+                </a>
+                <a href="<?= BASE_URL ?>/about.php" class="sena-pill">
+                    <i data-lucide="building-2" style="width:14px;height:14px" aria-hidden="true"></i>
+                    <span>ภาพรวมหน่วยงาน</span>
+                </a>
+            </div>
+        </nav>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

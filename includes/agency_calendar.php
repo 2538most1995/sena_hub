@@ -1090,6 +1090,7 @@ function agencyCalendarImportJson(PDO $db, string $jsonRaw, string $mode = 'merg
    ========================================================================== */
 
 function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $initialMonth = null): string {
+    $GLOBALS['senaHasCalendarWidget'] = true;
     ensureAgencyCalendarTable($db);
 
     $monthYm = ($initialMonth !== null && preg_match('/^\d{4}-\d{2}$/', $initialMonth))

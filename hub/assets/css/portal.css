@@ -143,6 +143,8 @@
   line-height: 1.25;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .portal-brand small {
@@ -152,6 +154,8 @@
   font-weight: 600;
   color: var(--brand);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .portal-desktop-nav {
@@ -570,7 +574,7 @@
 /* 2. Pinned & Urgent Zone */
 .urgent-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 14px;
 }
 
@@ -2765,4 +2769,38 @@
     width: 78px;
     height: 58px;
   }
+}
+
+@media (max-width: 390px) {
+  .portal-brand img { width: 34px; height: 34px; }
+  .portal-brand strong { font-size: 13.5px; }
+  .portal-brand small { font-size: 8.5px; letter-spacing: 0.04em; }
+}
+
+/* Main-site synced accessibility modes (BW & Yellow AAA High Contrast) */
+html.site-theme-bw {
+  filter: grayscale(100%) contrast(1.04);
+}
+body.site-theme-yellow {
+  color-scheme: dark;
+  --bg: #050505;
+  --surface: #0b0b0b;
+  --surface-2: #141414;
+  --ink: #ffe84d;
+  --ink-2: #ffd400;
+  --muted: #facc15;
+  --border: #ffd400;
+  --brand: #ffd400;
+  background: #050505 !important;
+  color: #ffe84d !important;
+}
+body.site-theme-yellow :is(.portal-top, .system-card, .portal-system-card, .role-bar, .search-bar, .quick-chip, .cat-pill, .mobile-bottom-nav, .guide-modal-panel) {
+  background: #0b0b0b !important;
+  color: #ffe84d !important;
+  border-color: #ffd400 !important;
+}
+body.site-theme-yellow :is(.role-pill.is-active, .cat-pill.is-active, .system-open) {
+  background: #ffd400 !important;
+  color: #050505 !important;
+  border-color: #ffd400 !important;
 }

@@ -215,22 +215,50 @@ $refreshUrl = $buildUrl([
     'refresh' => 1,
     'page' => 1,
 ]);
+$senaPresetUrl = BASE_URL . '/population_stats.php?type=population&level=subdistrict&province_code=14&district_code=1412';
+$ayutthayaPresetUrl = BASE_URL . '/population_stats.php?type=population&level=district&province_code=14';
+$senaAgePresetUrl = BASE_URL . '/population_stats.php?type=age&level=subdistrict&province_code=14&district_code=1412';
+$isSenaPreset = $type === 'population' && $level === 'subdistrict' && $filters['province_code'] === '14' && $filters['district_code'] === '1412';
+$isAyutthayaPreset = $type === 'population' && $level === 'district' && $filters['province_code'] === '14' && $filters['district_code'] === '';
+$isSenaAgePreset = $type === 'age' && $level === 'subdistrict' && $filters['province_code'] === '14' && $filters['district_code'] === '1412';
+
+$pageCanonical = absoluteUrl(BASE_URL . '/population_stats.php');
+if (!empty($_GET)) {
+    $pageRobots = 'noindex, follow';
+}
 
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="page-header">
+<header class="public-page-heading">
     <div class="container">
+        <nav class="breadcrumb" aria-label="เส้นทางนำทาง">
+            <a href="<?= BASE_URL ?>/">หน้าแรก</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">ข้อมูลสถิติประชากร</span>
+        </nav>
         <h1>ข้อมูลสถิติประชากร</h1>
-        <div class="breadcrumb">
-            <a href="<?= BASE_URL ?>/">หน้าแรก</a> / ข้อมูลสถิติประชากร
+        <p><?= e($pageDescription) ?></p>
+        <div class="sena-pill-bar" style="margin-top:14px;margin-bottom:0;" aria-label="ทางลัดพื้นที่อำเภอเสนา">
+            <a href="<?= e($senaPresetUrl) ?>" class="sena-pill<?= $isSenaPreset ? ' is-active' : ' is-emerald' ?>">
+                <i data-lucide="map-pin" aria-hidden="true"></i>
+                <span>ดูข้อมูลอำเภอเสนา (17 ตำบล)</span>
+            </a>
+            <a href="<?= e($senaAgePresetUrl) ?>" class="sena-pill<?= $isSenaAgePreset ? ' is-active' : '' ?>">
+                <i data-lucide="chart-column" aria-hidden="true"></i>
+                <span>ช่วงอายุ อ.เสนา (รายตำบล)</span>
+            </a>
+            <a href="<?= e($ayutthayaPresetUrl) ?>" class="sena-pill<?= $isAyutthayaPreset ? ' is-active' : '' ?>">
+                <i data-lucide="landmark" aria-hidden="true"></i>
+                <span>จ.พระนครศรีอยุธยา (รายอำเภอ)</span>
+            </a>
         </div>
     </div>
-</div>
+</header>
 
-<section class="page-content population-stats-page">
+<main class="page-content population-stats-page">
     <div class="container">
-        <div class="population-intro fade-in">
+        <div class="population-intro">
             <div class="population-intro-text">
                 <span class="population-kicker">DOPA Registration Statistics</span>
                 <h2>สรุปจำนวนประชากร เพศ และช่วงอายุ แยกตามพื้นที่</h2>
@@ -248,18 +276,18 @@ include __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <div class="population-type-switch fade-in">
+        <div class="population-type-switch">
             <a href="<?= e($populationTabUrl) ?>" class="type-pill <?= $type === 'population' ? 'active' : '' ?>">
-                <i data-lucide="users" style="width:18px;height:18px"></i>
+                <i data-lucide="users" style="width:18px;height:18px" aria-hidden="true"></i>
                 สถิติจำนวนประชากรประจำปี
             </a>
             <a href="<?= e($ageTabUrl) ?>" class="type-pill <?= $type === 'age' ? 'active' : '' ?>">
-                <i data-lucide="chart-column" style="width:18px;height:18px"></i>
+                <i data-lucide="chart-column" style="width:18px;height:18px" aria-hidden="true"></i>
                 สถิติรายอายุรายเดือน
             </a>
         </div>
 
-        <div class="population-filter-card fade-in">
+        <div class="population-filter-card">
             <div class="filter-head">
                 <div>
                     <h3><?= $type === 'population' ? 'ตัวกรองสถิติจำนวนประชากรประจำปี' : 'ตัวกรองสถิติรายอายุรายเดือน' ?></h3>
@@ -267,16 +295,16 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <div class="filter-actions-inline">
                     <a href="<?= e($refreshUrl) ?>" class="filter-link-btn refresh">
-                        <i data-lucide="refresh-cw" style="width:16px;height:16px"></i>
+                        <i data-lucide="refresh-cw" style="width:16px;height:16px" aria-hidden="true"></i>
                         รีเฟรชข้อมูลล่าสุด
                     </a>
-                    <a href="<?= e($sourcePageUrl) ?>" target="_blank" class="filter-link-btn">
-                        <i data-lucide="external-link" style="width:16px;height:16px"></i>
+                    <a href="<?= e($sourcePageUrl) ?>" target="_blank" rel="noopener noreferrer" class="filter-link-btn">
+                        <i data-lucide="external-link" style="width:16px;height:16px" aria-hidden="true"></i>
                         แหล่งข้อมูลทางการ
                     </a>
                     <?php if ($directSourceUrl): ?>
-                    <a href="<?= e($directSourceUrl) ?>" target="_blank" class="filter-link-btn secondary">
-                        <i data-lucide="download" style="width:16px;height:16px"></i>
+                    <a href="<?= e($directSourceUrl) ?>" target="_blank" rel="noopener noreferrer" class="filter-link-btn secondary">
+                        <i data-lucide="download" style="width:16px;height:16px" aria-hidden="true"></i>
                         ไฟล์ต้นทาง
                     </a>
                     <?php endif; ?>
@@ -375,20 +403,20 @@ include __DIR__ . '/includes/header.php';
         </div>
 
         <?php if ($errorMessage): ?>
-        <div class="population-alert error fade-in">
-            <i data-lucide="triangle-alert" style="width:20px;height:20px"></i>
+        <div class="population-alert error" role="alert">
+            <i data-lucide="triangle-alert" style="width:20px;height:20px" aria-hidden="true"></i>
             <div><?= e($errorMessage) ?></div>
         </div>
         <?php endif; ?>
 
         <?php if ($noticeMessage && !$errorMessage): ?>
-        <div class="population-alert info fade-in">
-            <i data-lucide="info" style="width:20px;height:20px"></i>
+        <div class="population-alert info" role="status">
+            <i data-lucide="info" style="width:20px;height:20px" aria-hidden="true"></i>
             <div><?= e($noticeMessage) ?></div>
         </div>
         <?php endif; ?>
 
-        <div class="population-summary-grid fade-in">
+        <div class="population-summary-grid">
             <div class="population-summary-card">
                 <span class="summary-label">ประชากรชาย</span>
                 <strong><?= number_format($summary['male']) ?></strong>
@@ -411,8 +439,24 @@ include __DIR__ . '/includes/header.php';
             </div>
         </div>
 
+        <?php if ((int)$summary['total'] > 0):
+            $malePct = round(((int)$summary['male'] / (int)$summary['total']) * 100, 1);
+            $femalePct = round(100 - $malePct, 1);
+        ?>
+        <div class="gov-card" style="margin-bottom:20px;" aria-label="สัดส่วนประชากรชายและหญิง">
+            <div class="pop-ratio-legend">
+                <span><strong>สัดส่วนประชากรชาย:</strong> <?= number_format($summary['male']) ?> คน (<?= number_format($malePct, 1) ?>%)</span>
+                <span><strong>สัดส่วนประชากรหญิง:</strong> <?= number_format($summary['female']) ?> คน (<?= number_format($femalePct, 1) ?>%)</span>
+            </div>
+            <div class="pop-ratio-bar" role="img" aria-label="ชาย <?= e((string)$malePct) ?> เปอร์เซ็นต์ และ หญิง <?= e((string)$femalePct) ?> เปอร์เซ็นต์">
+                <div class="pop-ratio-male" style="width:<?= e((string)$malePct) ?>%;"></div>
+                <div class="pop-ratio-female" style="width:<?= e((string)$femalePct) ?>%;"></div>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <?php if ($type === 'age'): ?>
-        <div class="age-summary-grid fade-in">
+        <div class="age-summary-grid">
             <?php foreach ($ageSummary as $group): ?>
             <div class="age-summary-card">
                 <div class="age-summary-title">อายุ <?= e($group['label']) ?> ปี</div>
@@ -423,7 +467,7 @@ include __DIR__ . '/includes/header.php';
         </div>
         <?php endif; ?>
 
-        <div class="population-results-card fade-in">
+        <div class="population-results-card">
             <div class="results-head">
                 <div>
                     <h3>ผลลัพธ์สถิติประชากร</h3>
@@ -435,6 +479,12 @@ include __DIR__ . '/includes/header.php';
                     <span><?= e($selectedDateLabel) ?></span>
                     <span><?= e($levelLabels[$level]) ?></span>
                     <span><?= number_format($pagination['total_rows'] ?? 0) ?> รายการ</span>
+                    <?php if (!empty($rows)): ?>
+                    <button type="button" id="popExportCsvBtn" class="sena-pill" style="min-height:32px;padding:4px 12px;font-size:.8rem;">
+                        <i data-lucide="download" style="width:14px;height:14px" aria-hidden="true"></i>
+                        <span>ส่งออก CSV</span>
+                    </button>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -541,10 +591,35 @@ include __DIR__ . '/includes/header.php';
         </div>
         <?php endif; ?>
     </div>
-</section>
+</main>
 
 <script>
 window.populationAreaHierarchy = <?= json_encode($areaHierarchy, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('popExportCsvBtn');
+    const table = document.querySelector('.population-table');
+    if (!btn || !table) return;
+    btn.addEventListener('click', function () {
+        const csvRows = [];
+        table.querySelectorAll('tr').forEach(function (tr) {
+            const cells = Array.from(tr.children).map(function (cell) {
+                if (cell.classList.contains('age-detail-cell')) return null;
+                const text = (cell.textContent || '').replace(/\s+/g, ' ').trim();
+                return '"' + text.replace(/"/g, '""') + '"';
+            }).filter(function (v) { return v !== null; });
+            if (cells.length) csvRows.push(cells.join(','));
+        });
+        const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sena-population-stats.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+});
 </script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

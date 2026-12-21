@@ -11,7 +11,7 @@ try {
     // Keep the public map of published pages and articles within the sitemap limit.
     [$sources, $params] = publicCatalogSources($db, 'all');
     $statement = $db->prepare("SELECT kind, source, reference, stamp
-        FROM ($sources) AS catalog(kind, source, reference, title, summary, stamp)
+        FROM ($sources) AS catalog
         WHERE kind <> 'document' ORDER BY kind DESC, stamp DESC, source, reference LIMIT 50000");
     $statement->execute($params);
 } catch (PDOException $error) {

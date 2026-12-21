@@ -3,33 +3,56 @@
  * หน้าสารสนเทศ
  */
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/sena_official_docs_library.php';
 
 $pageTitle = 'สารสนเทศ';
-$pageDescription = 'ระบบสารสนเทศและลิงก์สำคัญสำหรับการให้บริการข้อมูลของหน่วยงาน';
+$pageDescription = 'ระบบสารสนเทศ ลิงก์บริการดิจิทัล และเอกสารเผยแพร่ล่าสุดของศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา';
+$pageCanonical = absoluteUrl(BASE_URL . '/information.php');
 $quickLinks = getQuickLinks();
 $downloads = getAllDownloads();
 $downloadCount = count($downloads);
+$recentDownloads = array_slice($downloads, 0, 8);
 $quickLinkCount = count($quickLinks);
 
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="page-header">
+<header class="public-page-heading">
     <div class="container">
-        <h1>สารสนเทศ</h1>
-        <div class="breadcrumb">
-            <a href="<?= BASE_URL ?>/">หน้าแรก</a> / สารสนเทศ
+        <nav class="breadcrumb" aria-label="เส้นทางนำทาง">
+            <a href="<?= BASE_URL ?>/">หน้าแรก</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">สารสนเทศ</span>
+        </nav>
+        <h1>ระบบสารสนเทศและข้อมูลสถานศึกษา</h1>
+        <p><?= e($pageDescription) ?></p>
+        <div class="sena-pill-bar" style="margin-top:14px;margin-bottom:0;">
+            <a href="<?= BASE_URL ?>/downloads.php" class="sena-pill is-active">
+                <i data-lucide="folder-down" aria-hidden="true"></i>
+                <span>คลังเอกสารทั้งหมด</span>
+                <span class="pill-count">(<?= number_format($downloadCount) ?>)</span>
+            </a>
+            <a href="<?= BASE_URL ?>/population_stats.php" class="sena-pill">
+                <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+                <span>สถิติประชากร อ.เสนา</span>
+            </a>
+            <a href="<?= BASE_URL ?>/hub/" class="sena-pill is-emerald">
+                <i data-lucide="layout-grid" aria-hidden="true"></i>
+                <span>SENA Digital Hub</span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </a>
         </div>
     </div>
-</div>
+</header>
 
+<main>
 <section class="info-landing">
     <div class="container">
-        <div class="info-command fade-in">
+        <div class="info-command">
             <div>
                 <span class="info-command-label">Information Workspace</span>
                 <h2>ระบบข้อมูลและลิงก์สำคัญ</h2>
-                <p>เข้าถึงระบบงาน เอกสาร และแหล่งข้อมูลของหน่วยงานได้จากเมนูเดียว พร้อมแสดงเอกสารทั้งหมดที่เผยแพร่ล่าสุด</p>
+                <p>เข้าถึงระบบงานดิจิทัล ฐานข้อมูล สกร. และเอกสารประกอบสำคัญได้จากจุดเดียว</p>
             </div>
             <div class="info-command-stats" aria-label="สรุปจำนวนข้อมูล">
                 <span><strong><?= number_format($quickLinkCount) ?></strong> ระบบ</span>
@@ -44,25 +67,25 @@ include __DIR__ . '/includes/header.php';
                 $quickLinkImage = getQuickLinkImageSrc($link['image_url'] ?? '');
                 $useQuickLinkImage = quickLinkUsesImageIcon($link);
             ?>
-            <a href="<?= e(resolveUrl($link['url'])) ?>" target="_blank" class="info-link-card fade-in">
+            <a href="<?= e(resolveUrl($link['url'])) ?>" target="_blank" rel="noopener noreferrer" class="info-link-card">
                 <span class="info-link-icon" style="--link-color: <?= e($link['color']) ?>;">
                     <?php if ($useQuickLinkImage): ?>
-                    <img src="<?= e($quickLinkImage) ?>" alt="<?= e($link['title']) ?>" referrerpolicy="no-referrer">
+                    <img src="<?= e($quickLinkImage) ?>" alt="<?= e($link['title']) ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
                     <?php else: ?>
-                    <i data-lucide="<?= e($link['icon'] ?: 'link') ?>" style="width:28px;height:28px"></i>
+                    <i data-lucide="<?= e($link['icon'] ?: 'link') ?>" style="width:28px;height:28px" aria-hidden="true"></i>
                     <?php endif; ?>
                 </span>
                 <span class="info-link-copy">
                     <strong><?= e($link['title']) ?></strong>
                     <small>เปิดระบบหรือแหล่งข้อมูล</small>
                 </span>
-                <i data-lucide="arrow-up-right" class="info-link-arrow" style="width:18px;height:18px"></i>
+                <i data-lucide="arrow-up-right" class="info-link-arrow" style="width:18px;height:18px" aria-hidden="true"></i>
             </a>
             <?php endforeach; ?>
         </div>
         <?php else: ?>
-        <div class="population-empty fade-in">
-            <i data-lucide="link-2" style="width:54px;height:54px"></i>
+        <div class="population-empty">
+            <i data-lucide="link-2" style="width:54px;height:54px" aria-hidden="true"></i>
             <h4>ยังไม่มีลิงก์สารสนเทศ</h4>
             <p>สามารถเพิ่มลิงก์ระบบต่าง ๆ ได้จากหลังบ้านในเมนูจัดการลิงก์ด่วน</p>
         </div>
@@ -72,51 +95,120 @@ include __DIR__ . '/includes/header.php';
 
 <section class="info-documents-section">
     <div class="container">
-        <div class="info-documents-head fade-in">
+        <div class="info-documents-head">
             <div>
                 <span>Document Library</span>
-                <h2>เอกสารและข้อมูลประกอบ</h2>
-                <p>ไฟล์ดาวน์โหลดทั้งหมดที่เผยแพร่สำหรับการใช้งานระบบ งานบริการ และข้อมูลประกอบของหน่วยงาน</p>
+                <h2>เอกสารและข้อมูลประกอบล่าสุด</h2>
+                <p>แสดง <?= number_format(count($recentDownloads)) ?> รายการล่าสุดจากคลังเอกสารทั้งหมด <?= number_format($downloadCount) ?> รายการ</p>
             </div>
-            <strong><?= number_format($downloadCount) ?> รายการ</strong>
+            <a href="<?= BASE_URL ?>/downloads.php" class="site-action site-action-primary">
+                <span>ดูคลังเอกสารทั้งหมด (<?= number_format($downloadCount) ?>)</span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </a>
         </div>
 
-        <?php if (!empty($downloads)): ?>
+        <?php if (!empty($recentDownloads)): ?>
         <div class="info-documents-list">
-            <?php foreach ($downloads as $download): ?>
-            <article class="info-document-row fade-in">
-                <div class="info-document-icon">
-                    <i data-lucide="<?= isValidDownloadExternalUrl($download['file_url'] ?? '') ? 'external-link' : 'file-text' ?>" style="width:24px;height:24px"></i>
-                </div>
+            <?php foreach ($recentDownloads as $download):
+                $docUrl = getDownloadUrl($download);
+                $extUrl = trim((string)($download['file_url'] ?? ''));
+                $isExternal = isValidDownloadExternalUrl($extUrl);
+                $isLocalPdf = !empty($download['file_path']) && str_ends_with(strtolower((string)$download['file_path']), '.pdf')
+                    && resolveStoredUploadPath((string)$download['file_path']) !== null;
+                $previewUrl = $isLocalPdf
+                    ? BASE_URL . '/' . ltrim((string)$download['file_path'], '/')
+                    : ($isExternal ? senaDocumentEmbedPreviewUrl($extUrl) : '');
+                $coverThumb = $isExternal ? senaDocumentCoverThumbUrl($extUrl, 220) : '';
+                $coverLarge = $isExternal ? senaDocumentCoverThumbUrl($extUrl, 1200) : '';
+                $fileTypeBadge = strtoupper(trim((string)($download['file_type'] ?? 'PDF'))) ?: 'PDF';
+                $catLabel = trim((string)($download['doc_category'] ?? '')) ?: 'เอกสารหน่วยงาน';
+            ?>
+            <article class="info-document-row">
+                <?php if ($coverThumb !== ''): ?>
+                    <button
+                        type="button"
+                        class="doc-cover-thumb"
+                        data-media-preview
+                        data-media-mode="image"
+                        data-media-title="<?= e($download['title']) ?>"
+                        data-media-embed="<?= e($coverLarge) ?>"
+                        data-media-doc-embed="<?= e($previewUrl) ?>"
+                        data-media-open="<?= e($docUrl) ?>"
+                        data-media-label="ภาพปกเอกสาร · <?= e($catLabel) ?>"
+                        title="คลิกดูภาพปกขนาดใหญ่"
+                        aria-label="ดูภาพปก: <?= e($download['title']) ?>"
+                    >
+                        <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                        <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
+                        <span class="doc-cover-badge" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
+                    </button>
+                <?php else: ?>
+                    <div class="info-document-icon">
+                        <i data-lucide="<?= $isExternal ? 'external-link' : 'file-text' ?>" style="width:24px;height:24px" aria-hidden="true"></i>
+                    </div>
+                <?php endif; ?>
                 <div class="info-document-main">
                     <div class="info-document-meta">
+                        <span><?= e($catLabel) ?></span>
                         <span>
-                            <i data-lucide="file-text" style="width:14px;height:14px"></i>
-                            <?= e($download['file_type'] ?: 'เอกสาร') ?>
+                            <i data-lucide="file-text" style="width:14px;height:14px" aria-hidden="true"></i>
+                            <?= e($fileTypeBadge) ?>
                         </span>
+                        <?php if (!empty($download['created_at'])): ?>
                         <span>
-                            <i data-lucide="download" style="width:14px;height:14px"></i>
-                            <?= number_format((int)($download['download_count'] ?? 0)) ?> ครั้ง
+                            <i data-lucide="calendar" style="width:14px;height:14px" aria-hidden="true"></i>
+                            <?= e(thaiDateShort((string)$download['created_at'])) ?>
                         </span>
+                        <?php endif; ?>
+                        <?php if (!empty($download['file_size'])): ?>
+                        <span><?= e($download['file_size']) ?></span>
+                        <?php endif; ?>
                     </div>
                     <h3><?= e($download['title']) ?></h3>
-                    <p><?= e($download['description'] ?: 'เอกสารประกอบการใช้งานและข้อมูลหน่วยงาน') ?></p>
+                    <p><?= e(truncateText((string)($download['description'] ?: 'เอกสารประกอบการใช้งานและข้อมูลหน่วยงาน'), 150)) ?></p>
                 </div>
-                <a href="<?= e(getDownloadUrl($download)) ?>" class="info-document-action">
-                    ดาวน์โหลด
-                    <i data-lucide="arrow-right" style="width:16px;height:16px"></i>
-                </a>
+                <div class="proc-item-action" style="flex-shrink:0;">
+                    <?php if ($previewUrl !== ''): ?>
+                    <button
+                        type="button"
+                        class="proc-doc-btn"
+                        data-media-preview
+                        data-media-title="<?= e($download['title']) ?>"
+                        data-media-embed="<?= e($previewUrl) ?>"
+                        data-media-open="<?= e($docUrl) ?>"
+                        data-media-mode="doc"
+                        data-media-label="<?= e($catLabel) ?> (<?= e($fileTypeBadge) ?>)"
+                    >
+                        <i data-lucide="eye" style="width:14px;height:14px" aria-hidden="true"></i>
+                        <span>เปิดอ่าน</span>
+                    </button>
+                    <?php endif; ?>
+                    <a href="<?= e($docUrl) ?>" class="proc-doc-btn<?= $previewUrl !== '' ? ' is-secondary' : '' ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>>
+                        <i data-lucide="<?= $isExternal ? 'external-link' : 'download' ?>" style="width:14px;height:14px" aria-hidden="true"></i>
+                        <span><?= $isExternal ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?></span>
+                    </a>
+                </div>
             </article>
             <?php endforeach; ?>
         </div>
+        <?php if ($downloadCount > count($recentDownloads)): ?>
+        <div style="margin-top:24px;text-align:center;">
+            <a href="<?= BASE_URL ?>/downloads.php" class="site-action site-action-primary">
+                <i data-lucide="folder-search" aria-hidden="true"></i>
+                <span>ค้นหาและเปิดดูเอกสารทั้งหมด <?= number_format($downloadCount) ?> รายการ</span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+        <?php endif; ?>
         <?php else: ?>
-        <div class="population-empty fade-in">
-            <i data-lucide="folder-open" style="width:54px;height:54px"></i>
+        <div class="population-empty">
+            <i data-lucide="folder-open" style="width:54px;height:54px" aria-hidden="true"></i>
             <h4>ยังไม่มีเอกสารเผยแพร่</h4>
             <p>เพิ่มเอกสารดาวน์โหลดได้จากหลังบ้าน แล้วรายการจะมาแสดงที่หน้านี้อัตโนมัติ</p>
         </div>
         <?php endif; ?>
     </div>
 </section>
+</main>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

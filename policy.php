@@ -50,12 +50,22 @@ include __DIR__ . '/includes/header.php';
 
     <article class="policy-article" id="cookies">
         <h2>2. นโยบายการใช้คุกกี้ (Cookie Policy)</h2>
-        <p>เว็บไซต์นี้ใช้คุกกี้และพื้นที่จัดเก็บข้อมูลบนเบราว์เซอร์ (`localStorage`) เพื่อช่วยให้การใช้งานสะดวกรวดเร็วและรองรับการเข้าถึงอย่างเท่าเทียม:</p>
+        <p>เว็บไซต์นี้ใช้คุกกี้และพื้นที่จัดเก็บข้อมูลบนเบราว์เซอร์ (<code>localStorage</code>) เพื่อช่วยให้การใช้งานสะดวกรวดเร็วและรองรับการเข้าถึงอย่างเท่าเทียม:</p>
         <ul>
             <li><strong>คุกกี้ที่จำเป็นต่อการทำงานของเว็บไซต์ (Strictly Necessary):</strong> ใช้ป้องกันการส่งแบบฟอร์มซ้ำหรือปลอมแปลง (CSRF Token), การรักษาความปลอดภัยเซสชัน และการจดจำสถานะการยินยอมคุกกี้</li>
-            <li><strong>คุกกี้เพื่อการเข้าถึงและปรับแต่งการแสดงผล (Preference):</strong> ใช้จดจำขนาดตัวอักษร (`ก- / ก / ก+`), โหมดสีสำหรับผู้บกพร่องทางสายตา (ปกติ / ขาว-ดำ / เหลือง) และรายการโปรดในหน้า <a href="<?= BASE_URL ?>/hub/">ศูนย์บริการครู (Digital Hub)</a> ซึ่งเก็บเฉพาะในเครื่องของท่านเท่านั้น</li>
+            <li><strong>คุกกี้เพื่อการเข้าถึงและปรับแต่งการแสดงผล (Preference):</strong> ใช้จดจำขนาดตัวอักษร (<kbd>ก-</kbd> / <kbd>ก</kbd> / <kbd>ก+</kbd>), โหมดสีสำหรับผู้บกพร่องทางสายตา (ปกติ / ขาว-ดำ / เหลือง) และรายการโปรดในหน้า <a href="<?= BASE_URL ?>/hub/">ศูนย์บริการครู (Digital Hub)</a> ซึ่งเก็บเฉพาะในเครื่องของท่านเท่านั้น</li>
             <li><strong>สถิติการเข้าชมภาพรวม:</strong> เว็บไซต์เก็บยอดการเข้าชมแบบไม่ระบุตัวบุคคลเพื่อใช้ประเมินและพัฒนาเนื้อหาของหน่วยงาน</li>
         </ul>
+        <div class="policy-tools-row">
+            <button type="button" class="site-action site-action-secondary" data-cookie-reopen>
+                <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+                <span>จัดการการตั้งค่าคุกกี้</span>
+            </button>
+            <button type="button" class="site-action site-action-secondary" data-print-page>
+                <i data-lucide="printer" aria-hidden="true"></i>
+                <span>พิมพ์เอกสารนโยบาย</span>
+            </button>
+        </div>
     </article>
 
     <article class="policy-article" id="website">

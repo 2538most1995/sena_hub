@@ -9,11 +9,27 @@ $db = getDB();
 $types = monthlyReportMediaTypes();
 $selectedType = is_string($_GET['type'] ?? null) && isset($types[$_GET['type']]) ? $_GET['type'] : '';
 $query = is_string($_GET['q'] ?? null) ? trim(mb_substr(trim($_GET['q']), 0, 100)) : '';
-$items = getMonthlyReports($db, 100, $selectedType, $query, true);
+$allForCounts = getMonthlyReports($db, 200, '', $query, true);
+$mediaCounts = ['all' => count($allForCounts)];
+foreach ($types as $k => $_) {
+    $mediaCounts[$k] = 0;
+}
+foreach ($allForCounts as $row) {
+    $mt = strtolower(trim((string)($row['media_type'] ?? 'pdf')));
+    if (isset($mediaCounts[$mt])) {
+        $mediaCounts[$mt]++;
+    }
+}
+$items = $selectedType === ''
+    ? array_slice($allForCounts, 0, 100)
+    : getMonthlyReports($db, 100, $selectedType, $query, true);
 
 $pageTitle = 'รายงานผลการดำเนินงานประจำเดือน';
 $pageDescription = 'รวบรวมรายงานสรุปผลการดำเนินงานประจำเดือนในรูปแบบวิดีโอ E-Book เอกสาร PDF และลิงก์รายงานของ สกร.ระดับอำเภอเสนา';
 $pageCanonical = absoluteUrl(BASE_URL . '/monthly_reports.php');
+if ($query !== '' || $selectedType !== '') {
+    $pageRobots = 'noindex, follow';
+}
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -30,25 +46,49 @@ include __DIR__ . '/includes/header.php';
 </header>
 
 <main class="container gov-page-body">
-    <form class="news-category-controls" method="get" action="<?= BASE_URL ?>/monthly_reports.php" role="search">
-        <div class="news-search-field">
-            <label for="mrepSearch">ค้นหารายงาน</label>
-            <input id="mrepSearch" type="search" name="q" value="<?= e($query) ?>" placeholder="พิมพ์ชื่อรายงาน เดือน หรือปี พ.ศ." maxlength="100">
-        </div>
-        <div class="news-filter-field">
-            <label for="mrepType">ประเภทสื่อ</label>
-            <select id="mrepType" name="type">
-                <option value="">ทุกประเภทสื่อ</option>
-                <?php foreach ($types as $key => $info): ?>
-                    <option value="<?= e($key) ?>" <?= $selectedType === $key ? 'selected' : '' ?>><?= e($info['label']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
-        <?php if ($query !== '' || $selectedType !== ''): ?>
-            <a href="<?= BASE_URL ?>/monthly_reports.php">ล้างตัวกรอง</a>
-        <?php endif; ?>
-    </form>
+    <search aria-label="ค้นหารายงานผลการดำเนินงานประจำเดือน">
+        <form class="news-category-controls" method="get" action="<?= BASE_URL ?>/monthly_reports.php">
+            <div class="news-search-field">
+                <label for="mrepSearch">ค้นหารายงาน</label>
+                <input id="mrepSearch" type="search" name="q" value="<?= e($query) ?>" placeholder="พิมพ์ชื่อรายงาน เดือน หรือปี พ.ศ." maxlength="100">
+            </div>
+            <div class="news-filter-field">
+                <label for="mrepType">ประเภทสื่อ</label>
+                <select id="mrepType" name="type">
+                    <option value="">ทุกประเภทสื่อ (<?= number_format($mediaCounts['all']) ?>)</option>
+                    <?php foreach ($types as $key => $info): ?>
+                        <option value="<?= e($key) ?>" <?= $selectedType === $key ? 'selected' : '' ?>><?= e($info['label']) ?> (<?= number_format($mediaCounts[$key] ?? 0) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="site-action site-action-secondary"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
+            <?php if ($query !== '' || $selectedType !== ''): ?>
+                <a href="<?= BASE_URL ?>/monthly_reports.php">ล้างตัวกรอง</a>
+            <?php endif; ?>
+        </form>
+    </search>
+
+    <nav class="sena-pill-bar" aria-label="เลือกประเภทสื่อรายงานประจำเดือน">
+        <?php $mrepBase = $query !== '' ? '?' . http_build_query(['q' => $query]) : ''; ?>
+        <a class="sena-pill<?= $selectedType === '' ? ' is-active' : '' ?>" href="<?= e(BASE_URL . '/monthly_reports.php' . $mrepBase) ?>">
+            <i data-lucide="layers" aria-hidden="true"></i>
+            <span>ทั้งหมด</span>
+            <span class="pill-count">(<?= number_format($mediaCounts['all']) ?>)</span>
+        </a>
+        <?php foreach ($types as $key => $info): ?>
+            <?php
+            $mParams = ['type' => $key];
+            if ($query !== '') $mParams['q'] = $query;
+            ?>
+            <a class="sena-pill<?= $selectedType === $key ? ' is-active' : '' ?>" href="<?= e(BASE_URL . '/monthly_reports.php?' . http_build_query($mParams)) ?>">
+                <i data-lucide="<?= e($info['icon']) ?>" aria-hidden="true"></i>
+                <span><?= e($info['label']) ?></span>
+                <span class="pill-count">(<?= number_format($mediaCounts[$key] ?? 0) ?>)</span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+
+    <p class="news-archive-count" style="margin-bottom:16px;">แสดง <?= number_format(count($items)) ?> รายการ<?= $query !== '' ? ' สำหรับ “' . e($query) . '”' : '' ?></p>
 
     <?php if (!empty($items)): ?>
         <div class="mrep-grid is-archive">

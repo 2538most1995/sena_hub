@@ -76,7 +76,9 @@ function cmsRenderBasicPart(string $type, array $props, array $page, string $id,
                             <?php endif; ?>
                             <div class="basic-info-title-meta">
                                 <span><i data-lucide="calendar-clock" style="width:15px;height:15px"></i> อัปเดตล่าสุด <?= e(thaiDate($page['updated_at'])) ?></span>
+                                <?php if (!empty($page['highlights'])): ?>
                                 <span><i data-lucide="list-checks" style="width:15px;height:15px"></i> <?= count($page['highlights']) ?> ประเด็นสำคัญ</span>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
@@ -248,11 +250,11 @@ function cmsRenderReportPart(string $type, array $props, string $reportType, boo
             ?>
             <section class="report-list-section section-padding" id="<?= e($listingId) ?>">
                 <div class="container">
-                    <div class="section-title fade-in">
+                    <div class="section-title">
                         <h2<?= cmsPartField('title',$editing) ?>><?= e($props['title']) ?></h2>
                         <p<?= cmsPartField('text',$editing) ?>><?= e($props['text']) ?></p>
-                        <a class="report-teacher-entry" href="<?= e(buildAppUrl('admin/reports.php') . '?type=' . rawurlencode($reportType)) ?>">
-                            <i data-lucide="clipboard-pen-line" aria-hidden="true"></i> บันทึกรายงานสำหรับครู
+                        <a class="report-teacher-entry is-subtle-staff-link" href="<?= e(buildAppUrl('admin/reports.php') . '?type=' . rawurlencode($reportType)) ?>">
+                            <i data-lucide="lock" style="width:13px;height:13px" aria-hidden="true"></i> สำหรับครูผู้รับผิดชอบ: บันทึกรายงานผล
                         </a>
                     </div>
 

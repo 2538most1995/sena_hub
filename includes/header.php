@@ -63,6 +63,10 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
     <link rel="shortcut icon" href="<?= e($faviconUrl) ?>">
     <link rel="apple-touch-icon" href="<?= e($faviconUrl) ?>">
     
+    <!-- Google Fonts (Preconnect + swap, replacing render-blocking @import) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- CSS -->
     <link rel="stylesheet" href="<?= e(assetUrl('css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(assetUrl('css/site-ui.css')) ?>">
@@ -259,14 +263,6 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
                             </div>
                         </div>
 
-                        <div class="site-settings-section">
-                            <h2>เปลี่ยนภาษา (Language)</h2>
-                            <div class="site-language-controls" role="group" aria-label="เลือกภาษา">
-                                <button type="button" data-site-lang="th"><span aria-hidden="true">🇹🇭</span> TH</button>
-                                <button type="button" data-site-lang="en"><span aria-hidden="true">🇬🇧</span> EN</button>
-                            </div>
-                        </div>
-
                         <a href="<?= BASE_URL ?>/admin/login.php" class="site-login-button">
                             <i data-lucide="log-in" style="width:18px;height:18px" aria-hidden="true"></i>
                             เข้าสู่ระบบ
@@ -313,14 +309,6 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
                             <button type="button" data-theme-mode="normal">ปกติ</button>
                             <button type="button" data-theme-mode="bw">ขาว-ดำ</button>
                             <button type="button" data-theme-mode="yellow">เหลือง</button>
-                        </div>
-                    </div>
-
-                    <div class="site-settings-section">
-                        <h2>เปลี่ยนภาษา (Language)</h2>
-                        <div class="site-language-controls" role="group" aria-label="เลือกภาษา">
-                            <button type="button" data-site-lang="th"><span aria-hidden="true">🇹🇭</span> TH</button>
-                            <button type="button" data-site-lang="en"><span aria-hidden="true">🇬🇧</span> EN</button>
                         </div>
                     </div>
 

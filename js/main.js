@@ -117,20 +117,8 @@ function initSiteTools() {
         saveValue('theme', normalized);
     };
 
-    const applyLanguage = (lang) => {
-        const normalized = lang === 'en' ? 'en' : 'th';
-        root.lang = normalized;
-
-        document.querySelectorAll('[data-site-lang]').forEach((button) => {
-            button.classList.toggle('active', button.dataset.siteLang === normalized);
-        });
-
-        saveValue('language', normalized);
-    };
-
     applyFontScale(getSaved(fontScaleKey, '1'));
     applyTheme(getSaved('theme', 'normal'));
-    applyLanguage(getSaved('language', 'th'));
     setPanelOpen(false);
 
     settingsToggle.addEventListener('click', (event) => {
@@ -157,10 +145,6 @@ function initSiteTools() {
 
     document.querySelectorAll('[data-theme-mode]').forEach((button) => {
         button.addEventListener('click', () => applyTheme(button.dataset.themeMode));
-    });
-
-    document.querySelectorAll('[data-site-lang]').forEach((button) => {
-        button.addEventListener('click', () => applyLanguage(button.dataset.siteLang));
     });
 
     document.addEventListener('click', (event) => {
@@ -268,23 +252,51 @@ function initHomepageMediaEmbeds() {
     });
 }
 
-// ─── Scroll Animations (Intersection Observer) ───
+// ─── Scroll Animations (Progressive Enhancement, Reduced-Motion Safe) ───
 function initScrollAnimations() {
-    const elements = document.querySelectorAll('.fade-in, .fade-in-left, .fade-in-right');
+    const elements = Array.from(document.querySelectorAll('.fade-in, .fade-in-left, .fade-in-right'));
     if (elements.length === 0) return;
-    
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver !== 'function') {
+        elements.forEach((el) => el.classList.add('visible'));
+        return;
+    }
+
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const candidates = [];
+
+    elements.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        // Never hide above-the-fold content or tall blocks (>1.25x viewport) that fail threshold checks.
+        const inOrAboveViewport = rect.top < vh * 0.96;
+        const tooTall = rect.height > vh * 1.25;
+        if (inOrAboveViewport || tooTall) {
+            el.classList.add('visible');
+        } else {
+            el.classList.add('is-scroll-reveal');
+            candidates.push(el);
+        }
+    });
+
+    if (candidates.length === 0) return;
+    document.documentElement.classList.add('js-reveal-ready');
+
     const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry, index) => {
+        let batchIndex = 0;
+        entries.forEach((entry) => {
             if (entry.isIntersecting) {
-                setTimeout(() => {
+                const delay = Math.min(batchIndex, 4) * 45;
+                batchIndex += 1;
+                window.setTimeout(() => {
                     entry.target.classList.add('visible');
-                }, index * 100);
+                }, delay);
                 observer.unobserve(entry.target);
             }
         });
-    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-    
-    elements.forEach(el => observer.observe(el));
+    }, { threshold: 0.01, rootMargin: '0px 0px 80px 0px' });
+
+    candidates.forEach((el) => observer.observe(el));
 }
 
 // ─── Animated Counters ───
@@ -1181,10 +1193,44 @@ function initHomeAgencyBlocks() {
     });
 
     window.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !modal.hidden) {
+        if (modal.hidden) return;
+        if (event.key === 'Escape') {
             event.preventDefault();
             closeModal();
+            return;
         }
+        if (event.key === 'Tab') {
+            const focusables = Array.from(
+                modal.querySelectorAll('button:not([hidden]):not([disabled]), a[href]:not([hidden]), iframe:not([hidden])')
+            ).filter((el) => el.offsetParent !== null);
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    // Reopen cookie consent preferences from policy.php button
+    document.querySelectorAll('[data-cookie-reopen]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const banner = document.getElementById('senaCookieBanner');
+            if (!banner) return;
+            try { localStorage.removeItem('sena-cookie-consent-v1'); } catch (e) {}
+            banner.hidden = false;
+            banner.classList.add('is-visible');
+            banner.querySelector('button')?.focus();
+        });
+    });
+
+    // Print page triggers (CSP-safe without inline onclick)
+    document.querySelectorAll('[data-print-page]').forEach((btn) => {
+        btn.addEventListener('click', () => window.print());
     });
 }
 

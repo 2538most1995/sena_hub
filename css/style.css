@@ -2,8 +2,7 @@
    เว็บประชาสัมพันธ์ สกร.อำเภอเสนา - Modern Design
    ===================================================== */
 
-/* ─── Google Fonts ─── */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* ─── Google Fonts loaded via <link rel="preconnect"> in includes/header.php (avoids render-blocking CSS @import) ─── */
 
 /* ─── CSS Variables ─── */
 :root {
@@ -51,7 +50,7 @@
 html {
     scroll-behavior: smooth;
     font-size: calc(clamp(93.75%, 90% + .04vw, 96.875%) * var(--site-font-scale));
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 body {
@@ -59,7 +58,7 @@ body {
     color: var(--text-primary);
     background: var(--bg-light);
     line-height: 1.7;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -4682,38 +4681,39 @@ body.site-theme-yellow .hero-slide-bg {
     height: 100%;
 }
 
-/* ─── Scroll Animation ─── */
-.fade-in {
-    opacity: 0;
-    transform: translateY(30px);
-    transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.fade-in.visible {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.fade-in-left {
-    opacity: 0;
-    transform: translateX(-30px);
-    transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.fade-in-left.visible {
-    opacity: 1;
-    transform: translateX(0);
-}
-
+/* ─── Scroll Animation (Progressive Enhancement: always visible by default & under reduced-motion) ─── */
+.fade-in,
+.fade-in-left,
 .fade-in-right {
-    opacity: 0;
-    transform: translateX(30px);
-    transition: opacity 0.6s ease, transform 0.6s ease;
+    opacity: 1;
+    transform: none;
 }
 
-.fade-in-right.visible {
-    opacity: 1;
-    transform: translateX(0);
+@media (prefers-reduced-motion: no-preference) {
+    html.js-reveal-ready .fade-in.is-scroll-reveal {
+        opacity: 0;
+        transform: translateY(18px);
+        transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    html.js-reveal-ready .fade-in-left.is-scroll-reveal {
+        opacity: 0;
+        transform: translateX(-18px);
+        transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    html.js-reveal-ready .fade-in-right.is-scroll-reveal {
+        opacity: 0;
+        transform: translateX(18px);
+        transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    html.js-reveal-ready .fade-in.is-scroll-reveal.visible,
+    html.js-reveal-ready .fade-in-left.is-scroll-reveal.visible,
+    html.js-reveal-ready .fade-in-right.is-scroll-reveal.visible {
+        opacity: 1;
+        transform: none;
+    }
 }
 
 /* ─── Keyframes ─── */

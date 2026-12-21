@@ -546,6 +546,22 @@
   });
   window.addEventListener('beforeunload', event => { if (dirtyForm) { event.preventDefault(); event.returnValue = ''; } });
 
+  // Sync accessibility preferences (font scale & high-contrast mode) saved from main agency site
+  (function syncMainSiteA11y() {
+    try {
+      const prefix = 'sena-navbar-settings:';
+      const scale = parseFloat(localStorage.getItem(prefix + 'readingScale') || '1');
+      if (Number.isFinite(scale) && scale >= 0.9 && scale <= 1.25 && scale !== 1) {
+        document.documentElement.style.fontSize = (scale * 100).toFixed(1) + '%';
+      }
+      const theme = localStorage.getItem(prefix + 'theme') || 'normal';
+      if (theme === 'bw' || theme === 'yellow') {
+        document.documentElement.classList.add('site-theme-' + theme);
+        document.body.classList.add('site-theme-' + theme);
+      }
+    } catch {}
+  })();
+
   // Initialize Favorites UI on load
   renderFavoritesSection();
 })();

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /hub/admin/
+Disallow: /cache/
+Disallow: /config/
+Disallow: /sql/
+Disallow: /builder/
+Disallow: /frontend-audit/
+
+Sitemap: https://krumost.com/sena_hub/sitemap.php
