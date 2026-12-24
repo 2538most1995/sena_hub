@@ -223,8 +223,9 @@ try {
         aiPubJson([
             'ok' => true,
             'service' => 'SENA Digital Hub AI Auto-Publisher API',
-            'api_version' => '2.0',
+            'api_version' => '2.1',
             'supports_multipart' => true,
+            'supports_calendar_batch' => true,
             'drive_connected' => !empty($gdCfg['is_connected']),
             'upload_max_filesize' => (string)ini_get('upload_max_filesize'),
             'post_max_size' => (string)ini_get('post_max_size'),
@@ -539,45 +540,155 @@ try {
         ]);
     }
 
-    // ─── 6. PUBLISH CALENDAR EVENT (agency_calendar_events) ───
-    if ($action === 'publish_calendar') {
+    // ─── 6. PUBLISH OR UPDATE CALENDAR EVENT (agency_calendar_events) ───
+    if ($action === 'publish_calendar' || $action === 'update_calendar') {
         ensureAgencyCalendarTable($db);
-        $title = trim((string)($data['title'] ?? ''));
-        $startDate = trim((string)($data['start_date'] ?? ''));
-        $endDate = trim((string)($data['end_date'] ?? $startDate));
-        if ($title === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
-            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อกิจกรรม (title) และวันที่เริ่มต้น (start_date รูปแบบ YYYY-MM-DD)'], 422);
+        $eventId = (int)($data['id'] ?? 0);
+        $title = mb_substr(trim((string)($data['title'] ?? '')), 0, 255, 'UTF-8');
+        $startRaw = trim((string)($data['start_date'] ?? ($data['date'] ?? '')));
+        $startDate = agencyCalendarNormalizeDate($startRaw);
+        $endRaw = trim((string)($data['end_date'] ?? ''));
+        $endDate = $endRaw !== '' ? agencyCalendarNormalizeDate($endRaw) : $startDate;
+        if ($title === '' || $startDate === '') {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อกิจกรรม (title) และวันที่เริ่มต้น (start_date เช่น 2026-12-25 หรือ 25/12/2569)'], 422);
         }
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate) || $endDate < $startDate) {
+        if ($endDate === '' || $endDate < $startDate) {
             $endDate = $startDate;
         }
-        $category = trim((string)($data['category'] ?? 'other'));
-        if ($category === 'self_dev') $category = 'self_development';
-        if (!isset(agencyCalendarCategories()[$category])) {
-            $category = 'other';
-        }
-        $startTime = mb_substr(trim((string)($data['start_time'] ?? '')), 0, 10);
-        $endTime = mb_substr(trim((string)($data['end_time'] ?? '')), 0, 10);
-        $location = mb_substr(trim((string)($data['location'] ?? '')), 0, 255);
+        $catRaw = trim((string)($data['category'] ?? 'other'));
+        if ($catRaw === 'self_dev') $catRaw = 'self_development';
+        $category = agencyCalendarNormalizeCategory($catRaw);
+        $startTime = agencyCalendarNormalizeTime((string)($data['start_time'] ?? ''));
+        $endTime = agencyCalendarNormalizeTime((string)($data['end_time'] ?? ''));
+        $location = mb_substr(trim((string)($data['location'] ?? '')), 0, 255, 'UTF-8');
         $description = trim((string)($data['description'] ?? ''));
         $url = $resolveDriveViewUrl($data, 'drive_file_id', 'url');
+        $storageUsed = $url !== '' ? 'gdrive' : 'none';
 
-        $stmt = $db->prepare(
-            "INSERT INTO agency_calendar_events (title, category, start_date, end_date, start_time, end_time, location, description, url, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
-        );
-        $stmt->execute([$title, $category, $startDate, $endDate, $startTime, $endTime, $location, $description, $url]);
-        $newId = (int)$db->lastInsertId();
+        if (!empty($_FILES['file']['name'])) {
+            $up = $uploadAttachedFile($_FILES['file'], 'downloads', 'ทั่วไป', 'documents', false, $title);
+            $storageUsed = (string)($up['storage'] ?? 'local');
+            $url = $storageUsed === 'gdrive'
+                ? (string)$up['view_url']
+                : ($siteBaseUrl . '/' . ltrim((string)$up['path'], '/'));
+        }
+
+        // Optional idempotent upsert when adding without explicit id
+        if ($eventId <= 0 && !empty($data['upsert'])) {
+            $dupStmt = $db->prepare('SELECT id FROM agency_calendar_events WHERE title = ? AND start_date = ? AND end_date = ? LIMIT 1');
+            $dupStmt->execute([$title, $startDate, $endDate]);
+            $foundId = (int)$dupStmt->fetchColumn();
+            if ($foundId > 0) {
+                $eventId = $foundId;
+            }
+        }
+
+        $saved = agencyCalendarSaveSingleEvent($db, [
+            'id' => $eventId,
+            'title' => $title,
+            'category' => $category,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'location' => $location,
+            'description' => $description,
+            'url' => $url,
+        ]);
+        if (empty($saved['ok'])) {
+            aiPubJson(['ok' => false, 'error' => (string)($saved['message'] ?? 'บันทึกกิจกรรมไม่สำเร็จ')], 422);
+        }
+        $ev = $saved['event'] ?? [];
 
         aiPubJson([
             'ok' => true,
             'module' => 'calendar',
-            'id' => $newId,
-            'title' => $title,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
+            'id' => (int)($ev['id'] ?? $eventId),
+            'updated' => $eventId > 0,
+            'storage' => $storageUsed,
+            'title' => (string)($ev['title'] ?? $title),
+            'category' => (string)($ev['category'] ?? $category),
+            'category_label' => (string)($ev['category_label'] ?? ''),
+            'start_date' => (string)($ev['start_date'] ?? $startDate),
+            'end_date' => (string)($ev['end_date'] ?? $endDate),
+            'drive_url' => $url,
             'web_url' => $siteBaseUrl . '/calendar.php',
-            'message' => 'เพิ่มกิจกรรมลงปฏิทินเรียบร้อยแล้ว',
+            'home_url' => $siteBaseUrl . '/#calendar',
+            'message' => (string)($saved['message'] ?? 'เพิ่มกิจกรรมลงปฏิทินเรียบร้อยแล้ว'),
+        ]);
+    }
+
+    // ─── 6B. BATCH IMPORT CALENDAR EVENTS (agency_calendar_events) ───
+    if ($action === 'publish_calendar_batch') {
+        ensureAgencyCalendarTable($db);
+        $mode = trim((string)($data['mode'] ?? 'merge'));
+        if (!in_array($mode, ['merge', 'replace'], true)) {
+            $mode = 'merge';
+        }
+
+        $attachedUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'url');
+        $storageUsed = $attachedUrl !== '' ? 'gdrive' : 'none';
+        if (!empty($_FILES['file']['name'])) {
+            $batchTitle = trim((string)($data['title'] ?? 'กำหนดการปฏิทินกิจกรรม'));
+            $up = $uploadAttachedFile($_FILES['file'], 'downloads', 'ทั่วไป', 'documents', false, $batchTitle);
+            $storageUsed = (string)($up['storage'] ?? 'local');
+            $attachedUrl = $storageUsed === 'gdrive'
+                ? (string)$up['view_url']
+                : ($siteBaseUrl . '/' . ltrim((string)$up['path'], '/'));
+        }
+
+        $rawEvents = null;
+        if (!empty($_FILES['json_file']['tmp_name']) && is_uploaded_file($_FILES['json_file']['tmp_name'])) {
+            $rawJson = (string)file_get_contents($_FILES['json_file']['tmp_name']);
+            $decoded = json_decode($rawJson, true);
+            if (is_array($decoded)) {
+                $rawEvents = array_is_list($decoded) ? $decoded : ($decoded['events'] ?? ($decoded['items'] ?? null));
+            }
+        } elseif (isset($data['events']) && is_array($data['events'])) {
+            $rawEvents = $data['events'];
+        } elseif (!empty($data['events_json']) && is_string($data['events_json'])) {
+            $decoded = json_decode($data['events_json'], true);
+            if (is_array($decoded)) {
+                $rawEvents = array_is_list($decoded) ? $decoded : ($decoded['events'] ?? null);
+            }
+        }
+
+        if (!is_array($rawEvents) || empty($rawEvents)) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุรายการกิจกรรมใน events (array)'], 422);
+        }
+
+        if ($attachedUrl !== '') {
+            foreach ($rawEvents as &$evItem) {
+                if (is_array($evItem) && empty($evItem['url']) && empty($evItem['link'])) {
+                    $evItem['url'] = $attachedUrl;
+                }
+            }
+            unset($evItem);
+        }
+
+        $importRes = agencyCalendarImportJson(
+            $db,
+            json_encode(['events' => $rawEvents], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $mode
+        );
+        if (empty($importRes['ok'])) {
+            aiPubJson(['ok' => false, 'error' => (string)($importRes['message'] ?? 'นำเข้าปฏิทินไม่สำเร็จ'), 'errors' => $importRes['errors'] ?? []], 422);
+        }
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'calendar',
+            'mode' => $mode,
+            'storage' => $storageUsed,
+            'imported' => (int)($importRes['imported'] ?? 0),
+            'updated' => (int)($importRes['updated'] ?? 0),
+            'skipped' => (int)($importRes['skipped'] ?? 0),
+            'total' => (int)($importRes['total'] ?? 0),
+            'errors' => $importRes['errors'] ?? [],
+            'drive_url' => $attachedUrl,
+            'web_url' => $siteBaseUrl . '/calendar.php',
+            'home_url' => $siteBaseUrl . '/#calendar',
+            'message' => (string)($importRes['message'] ?? 'นำเข้ากิจกรรมปฏิทินเรียบร้อยแล้ว'),
         ]);
     }
 

@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 """
-SENA Digital Hub — AI Auto-Publisher CLI Helper (v2.0)
+SENA Digital Hub — AI Auto-Publisher CLI Helper (v3.0)
 
-Standalone, zero-dependency Python 3 script compatible with Gemini Desktop App Skills,
-Antigravity, and macOS/Linux Terminal.
+Standalone, zero-dependency Python 3 script compatible with Antigravity,
+Gemini Desktop App, Claude Desktop, Codex, and macOS/Linux Terminal.
 
-Preferred 1-step workflow (no `gdrive` CLI required):
-  python3 sena_publish.py upload-publish publish_document --file /path/doc.pdf --data '{"title":"...","doc_category":"คำสั่ง"}'
-  python3 sena_publish.py upload-publish publish_news --cover /path/1.jpg --gallery /path/2.jpg /path/3.jpg --data '{"title":"..."}'
+Ultra-simple 1-step shortcuts (no confirmation gates, no gdrive CLI needed):
+  python3 sena_publish.py cal add --title "ประชุมประจำเดือน" --date "25/12/2569" --time "09:00-12:00" --cat "อื่นๆ" --location "ห้องประชุม สกร.เสนา"
+  python3 sena_publish.py cal batch --data '[{"title":"...","date":"15 ม.ค. 2570","category":"เพื่อคุณวุฒิ"}]'
+  python3 sena_publish.py doc --file "order.pdf" --title "คำสั่ง..." --cat "คำสั่ง"
+  python3 sena_publish.py news --title "ข่าวกิจกรรม..." --cover "1.jpg" --gallery "2.jpg" "3.jpg" --content "..."
+  python3 sena_publish.py proc --file "winner.pdf" --title "ประกาศผู้ชนะ..." --type winner --ref "15/2569" --budget 45000
+  python3 sena_publish.py report --title "รายงานประจำเดือน..." --month "ธันวาคม 2569" --file "report.pdf"
 
-Credentials are loaded in priority order:
+Also supports full legacy v2.0 commands: ping, upload-publish, publish, upload-file,
+upload-drive, list, delete, find, setup.
+
+Credentials are loaded automatically in priority order:
   1. CLI flags (--url, --token)
   2. Environment variables (SENA_API_URL, SENA_API_TOKEN)
-  3. Bundled skill config.env (next to SKILL.md)
+  3. Bundled config.json / config.env inside this skill folder
   4. User global config (~/.config/sena-hub/config.env)
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import mimetypes
 import os
@@ -74,6 +82,206 @@ MIME_FALLBACK = {
     ".gif": "image/gif",
 }
 
+THAI_MONTHS = {
+    "ม.ค.": 1, "มค": 1, "มกราคม": 1, "jan": 1, "january": 1,
+    "ก.พ.": 2, "กพ": 2, "กุมภาพันธ์": 2, "กุมภาพันธ": 2, "feb": 2, "february": 2,
+    "มี.ค.": 3, "มีค": 3, "มีนาคม": 3, "mar": 3, "march": 3,
+    "เม.ย.": 4, "เมย": 4, "เมษายน": 4, "apr": 4, "april": 4,
+    "พ.ค.": 5, "พค": 5, "พฤษภาคม": 5, "may": 5,
+    "มิ.ย.": 6, "มิย": 6, "มิถุนายน": 6, "jun": 6, "june": 6,
+    "ก.ค.": 7, "กค": 7, "กรกฎาคม": 7, "jul": 7, "july": 7,
+    "ส.ค.": 8, "สค": 8, "สิงหาคม": 8, "aug": 8, "august": 8,
+    "ก.ย.": 9, "กย": 9, "กันยายน": 9, "sep": 9, "sept": 9, "september": 9,
+    "ต.ค.": 10, "ตค": 10, "ตุลาคม": 10, "oct": 10, "october": 10,
+    "พ.ย.": 11, "พย": 11, "พฤศจิกายน": 11, "nov": 11, "november": 11,
+    "ธ.ค.": 12, "ธค": 12, "ธันวาคม": 12, "dec": 12, "december": 12,
+}
+
+THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+
+
+def to_arabic_digits(text: str) -> str:
+    return text.translate(THAI_DIGITS)
+
+
+def normalize_year(year: int) -> int:
+    if year < 100:
+        # 2-digit Thai Buddhist year (e.g. 68, 69, 70 -> 2568-543=2025) vs CE (e.g. 26 -> 2026)
+        return (2500 + year - 543) if year >= 50 else (2000 + year)
+    if 2400 <= year <= 2700:
+        return year - 543
+    return year
+
+
+def normalize_thai_date(raw: str | None) -> str:
+    """Convert Gregorian or Thai Buddhist dates (YYYY-MM-DD, DD/MM/YYYY, '25 ธ.ค. 69', etc.) to YYYY-MM-DD."""
+    if not raw:
+        return ""
+    s = to_arabic_digits(str(raw)).strip()
+    if not s:
+        return ""
+    s = re.sub(r"พ\.?ศ\.?\s*", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+
+    y = m = d = 0
+    # YYYY-MM-DD or YYYY/MM/DD (supports BE 2569-12-25)
+    match = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$", s)
+    if match:
+        y, m, d = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    else:
+        # DD/MM/YYYY or DD-MM-YY
+        match = re.match(r"^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$", s)
+        if match:
+            d, m, y = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        else:
+            # Thai or English textual month: "25 ธ.ค. 2569", "25 ธันวาคม 69", "15 Jan 2027"
+            match = re.match(r"^(\d{1,2})\s+([ก-๙a-zA-Z.]+)\s*(\d{2,4})?$", s)
+            if match:
+                d = int(match.group(1))
+                mon_key = match.group(2).strip().lower()
+                m = THAI_MONTHS.get(mon_key) or THAI_MONTHS.get(mon_key.rstrip(".")) or 0
+                if match.group(3):
+                    y = int(match.group(3))
+                else:
+                    y = datetime.date.today().year
+    if not (y and m and d):
+        return ""
+    y = normalize_year(y)
+    try:
+        return datetime.date(y, m, d).isoformat()
+    except ValueError:
+        return ""
+
+
+def normalize_time_single(raw: str | None) -> str:
+    if not raw:
+        return ""
+    s = to_arabic_digits(str(raw)).strip()
+    s = re.sub(r"\s*น\.?$", "", s).strip()
+    m = re.match(r"^(\d{1,2})[:.](\d{2})(?::\d{2})?$", s)
+    if not m:
+        return ""
+    hh, mm = int(m.group(1)), int(m.group(2))
+    if 0 <= hh <= 23 and 0 <= mm <= 59:
+        return f"{hh:02d}:{mm:02d}"
+    return ""
+
+
+def split_time_range(time_expr: str | None, start_time: str = "", end_time: str = "") -> tuple[str, str]:
+    st = normalize_time_single(start_time)
+    et = normalize_time_single(end_time)
+    if time_expr:
+        cleaned = to_arabic_digits(str(time_expr)).strip()
+        parts = re.split(r"\s*(?:-|–|—|ถึง)\s*", cleaned, maxsplit=1)
+        if parts:
+            st = st or normalize_time_single(parts[0])
+        if len(parts) > 1:
+            et = et or normalize_time_single(parts[1])
+    return st, et
+
+
+def normalize_calendar_category(raw: str | None) -> str:
+    s = str(raw or "").strip().lower()
+    if not s:
+        return "other"
+    direct = {
+        "qualification": "qualification",
+        "1": "qualification",
+        "education": "qualification",
+        "degree": "qualification",
+        "basic": "qualification",
+        "formal": "qualification",
+        "การเรียนรู้เพื่อคุณวุฒิ": "qualification",
+        "เพื่อคุณวุฒิ": "qualification",
+        "คุณวุฒิ": "qualification",
+        "self_development": "self_development",
+        "self_dev": "self_development",
+        "self-development": "self_development",
+        "self development": "self_development",
+        "2": "self_development",
+        "development": "self_development",
+        "career": "self_development",
+        "การเรียนรู้เพื่อการพัฒนาตนเอง": "self_development",
+        "เพื่อการพัฒนาตนเอง": "self_development",
+        "พัฒนาตนเอง": "self_development",
+        "lifelong": "lifelong",
+        "life-long": "lifelong",
+        "life_long": "lifelong",
+        "3": "lifelong",
+        "informal": "lifelong",
+        "library": "lifelong",
+        "การเรียนรู้ตลอดชีวิต": "lifelong",
+        "ตลอดชีวิต": "lifelong",
+        "other": "other",
+        "others": "other",
+        "4": "other",
+        "general": "other",
+        "misc": "other",
+        "อื่นๆ": "other",
+        "อื่น ๆ": "other",
+        "อื่น": "other",
+        "ทั่วไป": "other",
+    }
+    if s in direct:
+        return direct[s]
+    if any(k in s for k in ("คุณวุฒิ", "สอบปลายภาค", "เทียบระดับ", "สอบเทียบ", "นักศึกษา", "ปฐมนิเทศ")):
+        return "qualification"
+    if any(k in s for k in ("พัฒนาตนเอง", "พัฒนาตน", "อาชีพ", "ทักษะ", "อบรมอาชีพ")):
+        return "self_development"
+    if any(k in s for k in ("ตลอดชีวิต", "อัธยาศัย", "ห้องสมุด", "ส่งเสริมการอ่าน", "รักการอ่าน")):
+        return "lifelong"
+    return "other"
+
+
+def normalize_calendar_event_dict(item: dict) -> dict:
+    """Normalize flexible Thai/English calendar event fields into strict API payload format."""
+    def pick(*keys: str) -> str:
+        for k in keys:
+            val = item.get(k)
+            if val is not None and str(val).strip():
+                return str(val).strip()
+        return ""
+
+    title = pick("title", "name", "summary", "subject", "ชื่อกิจกรรม", "กิจกรรม", "เรื่อง")
+    start_raw = pick("start_date", "date", "start", "startDate", "วันที่", "วันเริ่มต้น")
+    end_raw = pick("end_date", "end", "endDate", "วันสิ้นสุด")
+    start_date = normalize_thai_date(start_raw)
+    end_date = normalize_thai_date(end_raw) if end_raw else start_date
+    if start_date and (not end_date or end_date < start_date):
+        end_date = start_date
+
+    time_expr = pick("time", "เวลา")
+    start_time, end_time = split_time_range(
+        time_expr,
+        pick("start_time", "startTime", "เวลาเริ่ม"),
+        pick("end_time", "endTime", "เวลาสิ้นสุด"),
+    )
+
+    cat_raw = pick("category", "category_label", "type", "group", "หมวดหมู่", "หมวด")
+    category = normalize_calendar_category(cat_raw or title)
+
+    out: dict = {
+        "title": title,
+        "category": category,
+        "start_date": start_date,
+        "end_date": end_date,
+        "start_time": start_time,
+        "end_time": end_time,
+        "location": pick("location", "place", "venue", "สถานที่"),
+        "description": pick("description", "detail", "details", "note", "notes", "รายละเอียด"),
+        "url": pick("url", "link", "ลิงก์"),
+    }
+    if item.get("id"):
+        try:
+            out["id"] = int(item["id"])
+        except (ValueError, TypeError):
+            pass
+    if item.get("drive_file_id"):
+        out["drive_file_id"] = str(item["drive_file_id"]).strip()
+    if item.get("upsert"):
+        out["upsert"] = True
+    return out
+
 
 def load_env_file(path: Path) -> dict:
     env = {}
@@ -85,9 +293,7 @@ def load_env_file(path: Path) -> dict:
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            k = k.strip()
-            v = v.strip().strip('"').strip("'")
-            env[k] = v
+            env[k.strip()] = v.strip().strip('"').strip("'")
     except OSError:
         return env
     return env
@@ -203,7 +409,7 @@ def call_api(url: str, token: str, payload: dict) -> dict:
             "Content-Type": "application/json; charset=UTF-8",
             "Accept": "application/json",
             "X-Sena-Api-Key": token,
-            "User-Agent": "SenaWebPublisher/2.0",
+            "User-Agent": "SenaWebPublisher/3.0",
         },
     )
     return send_http_request(req, timeout=90)
@@ -255,7 +461,7 @@ def call_api_multipart(url: str, token: str, payload: dict, files: list[tuple[st
             "Content-Length": str(len(body)),
             "Accept": "application/json",
             "X-Sena-Api-Key": token,
-            "User-Agent": "SenaWebPublisher/2.0",
+            "User-Agent": "SenaWebPublisher/3.0",
         },
     )
     return send_http_request(req, timeout=180)
@@ -267,7 +473,7 @@ def run_gdrive(cmd_args: list[str], max_retries: int = 8) -> tuple[bool, str]:
         try:
             proc = subprocess.run(["gdrive"] + cmd_args, capture_output=True, text=True, timeout=180)
         except FileNotFoundError:
-            return False, "ไม่พบคำสั่ง gdrive CLI ในระบบ — กรุณาใช้คำสั่ง upload-publish หรือ upload-file แทน (ไม่ต้องใช้ gdrive CLI)"
+            return False, "ไม่พบคำสั่ง gdrive CLI ในระบบ"
         out = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
         if proc.returncode == 0:
             return True, out
@@ -321,8 +527,6 @@ def resolve_target_folder_id(action: str, payload: dict) -> str:
 
 
 def mirror_drive_url_to_sena_hub(raw_url: str, action: str, payload: dict) -> tuple[str, str]:
-    """Server-to-server copy a Google Drive file into the user's owned sena_hub folder via gdrive CLI.
-    Returns (owned_drive_file_id, size_text). Falls back to original Drive ID if gdrive CLI cannot copy."""
     src_id = extract_drive_id_from_url(raw_url)
     if not src_id:
         return "", ""
@@ -331,7 +535,7 @@ def mirror_drive_url_to_sena_hub(raw_url: str, action: str, payload: dict) -> tu
     size_text = ""
     orig_name = ""
 
-    ok_info, out_info = run_gdrive(["readonly", "info", src_id], max_retries=3)
+    ok_info, out_info = run_gdrive(["readonly", "info", src_id], max_retries=2)
     if ok_info:
         m_name = re.search(r"^Name:\s*(.+)$", out_info, re.MULTILINE)
         if m_name:
@@ -345,15 +549,13 @@ def mirror_drive_url_to_sena_hub(raw_url: str, action: str, payload: dict) -> tu
     if not Path(desired_name).suffix:
         desired_name += ".pdf"
 
-    ok_cp, out_cp = run_gdrive(["mutate", "cp", src_id, desired_name, "--parent", folder_id], max_retries=4)
+    ok_cp, out_cp = run_gdrive(["mutate", "cp", src_id, desired_name, "--parent", folder_id], max_retries=3)
     if ok_cp:
         new_id = extract_drive_id(out_cp)
         if new_id:
-            # Ensure public reader permission (inherits from sena_hub, also explicit safe share if needed)
             print(f"☁️ สำเนาจาก Google Drive เข้าคลัง sena_hub แล้ว: {desired_name} (ID: {new_id})", file=sys.stderr)
             return new_id, size_text
 
-    print(f"⚠️ สำเนาเข้าคลังไม่ได้ ({out_cp[:120]}) — ใช้ลิงก์ Drive ต้นทางแทน (ID: {src_id})", file=sys.stderr)
     return src_id, size_text
 
 
@@ -395,7 +597,6 @@ def _rank_candidate(p: Path, home: Path) -> tuple[int, float]:
         mtime = p.stat().st_mtime
     except OSError:
         mtime = 0.0
-    # Lower tier first, newer mtime first
     return (tier, -mtime)
 
 
@@ -403,7 +604,6 @@ COPY_SUFFIX_RE = re.compile(r"(?:[ _-]\d{1,2}|\s*\(\d{1,2}\)|\s+copy(?:\s+\d+)?|
 
 
 def strip_copy_suffix(basename: str) -> str:
-    """'กำหนดการ ปี 69_2.pdf' -> 'กำหนดการ ปี 69.pdf', 'IMG (1).jpg' -> 'IMG.jpg' (AI apps add these to duplicate attachments)."""
     p = Path(basename)
     stem = COPY_SUFFIX_RE.sub("", p.stem).strip()
     if not stem or stem == p.stem:
@@ -412,7 +612,6 @@ def strip_copy_suffix(basename: str) -> str:
 
 
 def auto_find_local_file(raw_path: str, search_dir: str | None = None) -> Path | None:
-    """Auto-locate a file by filename (handles /path/to/ placeholders and AI-added copy suffixes like _2 or (1))."""
     found = _auto_find_exact(raw_path, search_dir)
     if found is not None:
         return found
@@ -443,7 +642,6 @@ def _auto_find_exact(raw_path: str, search_dir: str | None = None) -> Path | Non
         elif target_stem and len(target_stem) >= 4 and _norm_name(p.stem) == target_stem:
             stem_candidates[str(p)] = p
 
-    # Pass 1: Fast shallow scan of preferred directory + common user folders (depth <= 3)
     roots: list[Path] = []
     if search_dir:
         roots.append(Path(search_dir).expanduser())
@@ -476,7 +674,6 @@ def _auto_find_exact(raw_path: str, search_dir: str | None = None) -> Path | Non
                 if fn_norm == target_norm or (target_stem and len(target_stem) >= 4 and _norm_name(Path(fn).stem) == target_stem):
                     consider(cur / fn)
 
-    # Pass 2: macOS Spotlight mdfind (instant whole-disk lookup including LINE / iCloud / nested folders)
     if not candidates and sys.platform == "darwin":
         escaped = basename.replace("\\", "\\\\").replace('"', '\\"')
         queries = [
@@ -497,11 +694,9 @@ def _auto_find_exact(raw_path: str, search_dir: str | None = None) -> Path | Non
                 continue
 
     if candidates:
-        ranked = sorted(candidates.values(), key=lambda p: _rank_candidate(p, home))
-        return ranked[0]
+        return sorted(candidates.values(), key=lambda p: _rank_candidate(p, home))[0]
     if stem_candidates:
-        ranked = sorted(stem_candidates.values(), key=lambda p: _rank_candidate(p, home))
-        return ranked[0]
+        return sorted(stem_candidates.values(), key=lambda p: _rank_candidate(p, home))[0]
     return None
 
 
@@ -545,7 +740,7 @@ def resolve_existing_file(raw_path: str, search_dir: str | None = None) -> Path:
         json.dumps(
             {
                 "ok": False,
-                "error": f"ไม่พบไฟล์ '{raw_path}' ในเครื่อง (ค้นหาใน Downloads/Desktop/Documents/Pictures/Spotlight แล้ว) — ลองระบุ --dir <โฟลเดอร์> หรือใช้ --pick เพื่อเลือกไฟล์จาก Finder",
+                "error": f"ไม่พบไฟล์ '{raw_path}' ในเครื่อง (ค้นหาใน Downloads/Desktop/Documents/Pictures/Spotlight แล้ว) — ลองระบุ --dir <โฟลเดอร์> หรือใช้ --pick",
             },
             ensure_ascii=False,
         )
@@ -553,7 +748,7 @@ def resolve_existing_file(raw_path: str, search_dir: str | None = None) -> Path:
     sys.exit(1)
 
 
-def load_json_payload(args) -> dict:
+def load_json_payload(args):
     if getattr(args, "data_file", None):
         return json.loads(Path(args.data_file).expanduser().read_text(encoding="utf-8"))
     if getattr(args, "data", None):
@@ -563,6 +758,239 @@ def load_json_payload(args) -> dict:
         if raw:
             return json.loads(raw)
     return {}
+
+
+def upload_helper_file_for_url(url: str, token: str, raw_file: str, title: str, search_dir: str | None = None) -> tuple[str, str]:
+    """Resolve a local file or Google Drive/HTTPS URL into (drive_file_id, url_string) for calendar attachments."""
+    if not raw_file:
+        return "", ""
+    s = raw_file.strip()
+    drive_src_id = extract_drive_id_from_url(s)
+    if drive_src_id:
+        mirrored_id, _ = mirror_drive_url_to_sena_hub(s, "publish_document", {"title": title, "doc_category": "ทั่วไป"})
+        fid = mirrored_id or drive_src_id
+        return fid, f"https://drive.google.com/file/d/{fid}/view?usp=sharing"
+    if s.lower().startswith(("http://", "https://")):
+        return "", s
+    fpath = resolve_existing_file(s, search_dir=search_dir)
+    up = call_api_multipart(
+        url,
+        token,
+        {"action": "upload_file", "module": "downloads", "doc_category": "ทั่วไป", "title": title or fpath.stem},
+        [("file", fpath)],
+    )
+    if not up.get("ok"):
+        print(json.dumps(up, ensure_ascii=False, indent=2))
+        sys.exit(1)
+    return str(up.get("drive_file_id") or ""), str(up.get("view_url") or "")
+
+
+def execute_calendar_single(url: str, token: str, event_payload: dict, attach_file: str | None = None, search_dir: str | None = None) -> dict:
+    norm = normalize_calendar_event_dict(event_payload)
+    if not norm.get("title") or not norm.get("start_date"):
+        return {
+            "ok": False,
+            "error": "กรุณาระบุชื่อกิจกรรม (--title) และวันที่ (--date เช่น 2026-12-25 หรือ 25/12/2569 หรือ 25 ธ.ค. 69)",
+        }
+    if attach_file:
+        fid, attached_url = upload_helper_file_for_url(url, token, attach_file, norm["title"], search_dir=search_dir)
+        if fid:
+            norm["drive_file_id"] = fid
+        elif attached_url:
+            norm["url"] = attached_url
+
+    norm["action"] = "update_calendar" if norm.get("id") else "publish_calendar"
+    res = call_api(url, token, norm)
+    # Graceful fallback if live server is still on API v2.0 (no update_calendar action yet)
+    if not res.get("ok") and norm["action"] == "update_calendar" and "ไม่รองรับ action" in str(res.get("error", "")):
+        norm["action"] = "publish_calendar"
+        res = call_api(url, token, norm)
+    return res
+
+
+def execute_calendar_batch(
+    url: str,
+    token: str,
+    raw_input,
+    mode: str = "merge",
+    attach_file: str | None = None,
+    search_dir: str | None = None,
+) -> dict:
+    if isinstance(raw_input, list):
+        items = raw_input
+    elif isinstance(raw_input, dict):
+        items = raw_input.get("events") or raw_input.get("items") or raw_input.get("data") or []
+    else:
+        items = []
+
+    if not isinstance(items, list) or not items:
+        return {"ok": False, "error": "ไม่พบรายการกิจกรรม (events) สำหรับอัปโหลด"}
+
+    attached_url = ""
+    if attach_file:
+        _, attached_url = upload_helper_file_for_url(url, token, attach_file, "กำหนดการปฏิทินกิจกรรม", search_dir=search_dir)
+
+    normalized: list[dict] = []
+    skipped_errors: list[str] = []
+    for idx, raw in enumerate(items, 1):
+        if not isinstance(raw, dict):
+            skipped_errors.append(f"รายการที่ {idx}: ไม่ใช่ JSON object")
+            continue
+        ev = normalize_calendar_event_dict(raw)
+        if not ev.get("title") or not ev.get("start_date"):
+            skipped_errors.append(f"รายการที่ {idx}: ขาดชื่อกิจกรรมหรือวันที่ถูกต้อง")
+            continue
+        if attached_url and not ev.get("url"):
+            ev["url"] = attached_url
+        normalized.append(ev)
+
+    if not normalized:
+        return {"ok": False, "error": "ไม่มีกิจกรรมที่ถูกต้องสำหรับบันทึก", "errors": skipped_errors}
+
+    # Try v2.1 atomic batch endpoint first
+    res = call_api(
+        url,
+        token,
+        {
+            "action": "publish_calendar_batch",
+            "mode": mode,
+            "events": normalized,
+        },
+    )
+    if res.get("ok") or "ไม่รองรับ action" not in str(res.get("error", "")):
+        if skipped_errors and isinstance(res, dict):
+            res.setdefault("client_skipped", skipped_errors)
+        return res
+
+    # Seamless fallback for v2.0 servers (before git pull): deduplicate against recent events + insert one by one
+    existing_keys: set[tuple[str, str, str]] = set()
+    if mode == "merge":
+        ls = call_api(url, token, {"action": "list_recent", "module": "calendar", "limit": 30})
+        for row in ls.get("items") or []:
+            existing_keys.add((
+                str(row.get("title", "")).strip(),
+                str(row.get("start_date", "")).strip(),
+                str(row.get("end_date", "")).strip(),
+            ))
+
+    imported = 0
+    skipped = len(skipped_errors)
+    created_ids: list[int] = []
+    errors = list(skipped_errors)
+    web_url = ""
+
+    for ev in normalized:
+        key = (ev["title"], ev["start_date"], ev["end_date"])
+        if mode == "merge" and key in existing_keys:
+            skipped += 1
+            continue
+        single_payload = dict(ev)
+        single_payload["action"] = "publish_calendar"
+        r = call_api(url, token, single_payload)
+        if r.get("ok"):
+            imported += 1
+            existing_keys.add(key)
+            if r.get("id"):
+                created_ids.append(int(r["id"]))
+            web_url = web_url or str(r.get("web_url") or "")
+        else:
+            errors.append(f"{ev['title']}: {r.get('error', 'failed')}")
+
+    return {
+        "ok": imported > 0 or (skipped > 0 and not errors),
+        "module": "calendar",
+        "mode": mode,
+        "fallback_v2": True,
+        "imported": imported,
+        "updated": 0,
+        "skipped": skipped,
+        "total": imported,
+        "ids": created_ids,
+        "errors": errors,
+        "drive_url": attached_url,
+        "web_url": web_url or url.rsplit("/api/", 1)[0] + "/calendar.php",
+        "message": f"นำเข้าปฏิทินสำเร็จ {imported} รายการ" + (f" (ข้ามซ้ำ {skipped} รายการ)" if skipped else ""),
+    }
+
+
+def execute_upload_publish(
+    url: str,
+    token: str,
+    action: str,
+    payload: dict,
+    file_arg: str | None = None,
+    cover_arg: str | None = None,
+    gallery_args: list[str] | None = None,
+    search_dir: str | None = None,
+    pick: bool = False,
+) -> dict:
+    if action == "publish_calendar":
+        return execute_calendar_single(url, token, payload, attach_file=file_arg, search_dir=search_dir)
+    if action == "publish_calendar_batch":
+        return execute_calendar_batch(
+            url,
+            token,
+            payload,
+            mode=str(payload.get("mode") or "merge"),
+            attach_file=file_arg,
+            search_dir=search_dir,
+        )
+
+    payload = dict(payload)
+    payload["action"] = action
+    if action == "publish_procurement" and payload.get("published_date"):
+        norm_pd = normalize_thai_date(str(payload["published_date"]))
+        if norm_pd:
+            payload["published_date"] = norm_pd
+
+    files: list[tuple[str, Path]] = []
+    if pick and not (file_arg or cover_arg or gallery_args):
+        is_news_type = action in ("publish_news", "publish_newsletter", "publish_article")
+        picked = pick_files_macos(
+            "เลือกรูปภาพทั้งหมด (รูปแรกจะเป็นรูปปก)" if is_news_type else "เลือกไฟล์เอกสารที่ต้องการอัปโหลด",
+            multiple=is_news_type,
+        )
+        if not picked:
+            return {"ok": False, "error": "ยกเลิกการเลือกไฟล์"}
+        if is_news_type:
+            files.append(("image", picked[0]))
+            for extra in picked[1:]:
+                files.append(("gallery[]", extra))
+        else:
+            files.append(("file", picked[0]))
+    else:
+        if file_arg:
+            drive_src_id = extract_drive_id_from_url(file_arg)
+            if drive_src_id:
+                mirrored_id, mirrored_size = mirror_drive_url_to_sena_hub(file_arg, action, payload)
+                if mirrored_id:
+                    payload["drive_file_id"] = mirrored_id
+                    if mirrored_size and not payload.get("file_size"):
+                        payload["file_size"] = mirrored_size
+            elif file_arg.strip().lower().startswith(("http://", "https://")):
+                if action == "publish_procurement":
+                    payload.setdefault("external_url", file_arg.strip())
+                elif action == "publish_monthly_report":
+                    payload.setdefault("media_url", file_arg.strip())
+                else:
+                    payload.setdefault("file_url", file_arg.strip())
+            else:
+                files.append(("file", resolve_existing_file(file_arg, search_dir=search_dir)))
+        if cover_arg:
+            cover_field = "image" if action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
+            files.append((cover_field, resolve_existing_file(cover_arg, search_dir=search_dir)))
+        if gallery_args:
+            used = {str(f[1]) for f in files}
+            for g in gallery_args:
+                gp = resolve_existing_file(g, search_dir=search_dir)
+                if str(gp) in used:
+                    continue
+                used.add(str(gp))
+                files.append(("gallery[]", gp))
+
+    if files:
+        return call_api_multipart(url, token, payload, files)
+    return call_api(url, token, payload)
 
 
 def cmd_upload_drive(args):
@@ -632,20 +1060,92 @@ def cmd_setup(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description="SENA Digital Hub AI Auto-Publisher CLI (v2.0)")
+    p = argparse.ArgumentParser(description="SENA Digital Hub AI Auto-Publisher CLI (v3.0)")
     p.add_argument("--target", choices=["prod", "local"], default="prod", help="Target site: prod (krumost.com) or local (MAMP)")
     p.add_argument("--url", help="Override API endpoint URL")
     p.add_argument("--token", help="Override API token")
     sub = p.add_subparsers(dest="command", required=True)
 
+    # ─── SIMPLE 1-COMMAND SHORTCUTS (NEW IN v3.0) ───
+    p_cal = sub.add_parser("cal", aliases=["calendar"], help="Quick calendar add, batch import, list, or delete")
+    cal_sub = p_cal.add_subparsers(dest="cal_action", required=True)
+
+    p_cal_add = cal_sub.add_parser("add", help="Add or update a single calendar event (supports Thai dates & categories)")
+    p_cal_add.add_argument("--title", required=True, help="Event title")
+    p_cal_add.add_argument("--date", "--start-date", dest="start_date", required=True, help="Start date (YYYY-MM-DD, DD/MM/2569, or '25 ธ.ค. 69')")
+    p_cal_add.add_argument("--end", "--end-date", dest="end_date", default="", help="Optional end date for multi-day events")
+    p_cal_add.add_argument("--time", default="", help="Time range e.g. '09:00-16:00' or '08.30 น.'")
+    p_cal_add.add_argument("--start-time", default="", help="Explicit start time HH:MM")
+    p_cal_add.add_argument("--end-time", default="", help="Explicit end time HH:MM")
+    p_cal_add.add_argument("--cat", "--category", dest="category", default="", help="Category (เพื่อคุณวุฒิ / พัฒนาตนเอง / ตลอดชีวิต / อื่นๆ or English key)")
+    p_cal_add.add_argument("--location", default="", help="Event venue / location")
+    p_cal_add.add_argument("--desc", "--description", dest="description", default="", help="Event description")
+    p_cal_add.add_argument("--link", dest="event_url", default="", help="Optional external link")
+    p_cal_add.add_argument("--file", dest="attach_file", default="", help="Optional schedule PDF/image/Drive URL to attach")
+    p_cal_add.add_argument("--id", type=int, default=0, help="Existing event ID to update")
+    p_cal_add.add_argument("--upsert", action="store_true", help="Update existing event if title + dates match")
+    p_cal_add.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search for attached file")
+
+    p_cal_batch = cal_sub.add_parser("batch", help="Bulk import multiple calendar events at once (JSON array or file)")
+    p_cal_batch.add_argument("--data", help="JSON array of events or {\"events\":[...]}")
+    p_cal_batch.add_argument("--data-file", help="Path to JSON file containing events")
+    p_cal_batch.add_argument("--mode", choices=["merge", "replace"], default="merge", help="merge (default, skip/update duplicates) or replace")
+    p_cal_batch.add_argument("--file", dest="attach_file", default="", help="Optional schedule PDF/image/Drive URL attached to events")
+    p_cal_batch.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search for attached file")
+
+    p_cal_ls = cal_sub.add_parser("list", help="List recent calendar events")
+    p_cal_ls.add_argument("--limit", type=int, default=15)
+
+    p_cal_del = cal_sub.add_parser("delete", help="Delete a calendar event by ID")
+    p_cal_del.add_argument("id", type=int)
+
+    p_doc = sub.add_parser("doc", help="Quick 1-step document upload & publish")
+    p_doc.add_argument("--file", "--link", dest="file", required=True, help="Local file path/filename, Google Drive URL, or public URL")
+    p_doc.add_argument("--title", required=True, help="Document title")
+    p_doc.add_argument("--cat", "--category", dest="doc_category", default="ทั่วไป", help="Document category")
+    p_doc.add_argument("--desc", default="", help="Short description")
+    p_doc.add_argument("--file-type", default="", help="Optional explicit type: PDF, DOC, XLS, PPT, WEB")
+    p_doc.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+
+    p_news = sub.add_parser("news", help="Quick 1-step PR news / newsletter / article publish")
+    p_news.add_argument("--title", required=True, help="News headline")
+    p_news.add_argument("--content", default="", help="News body paragraphs")
+    p_news.add_argument("--excerpt", default="", help="Short 1-2 line summary")
+    p_news.add_argument("--cat", dest="category_name", default="ข่าวกิจกรรม", help="Category name")
+    p_news.add_argument("--type", dest="pub_type", choices=["news", "newsletter", "article"], default="news")
+    p_news.add_argument("--cover", help="Cover image path or bare filename")
+    p_news.add_argument("--gallery", nargs="+", help="Extra activity photo paths or filenames")
+    p_news.add_argument("--pin", action="store_true", help="Pin news item")
+    p_news.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+
+    p_proc = sub.add_parser("proc", help="Quick 1-step procurement notice upload & publish")
+    p_proc.add_argument("--title", required=True, help="Procurement notice title")
+    p_proc.add_argument("--file", "--link", dest="file", help="Local PDF/file path, Google Drive URL, or e-GP URL")
+    p_proc.add_argument("--type", dest="notice_type", default="invitation", help="invitation, winner, plan, median, summary, or Thai label")
+    p_proc.add_argument("--ref", dest="reference_no", default="", help="Reference number e.g. 15/2569")
+    p_proc.add_argument("--year", dest="fiscal_year", default="", help="Thai fiscal year e.g. 2569")
+    p_proc.add_argument("--budget", dest="budget_amount", default="", help="Budget amount (numeric)")
+    p_proc.add_argument("--date", dest="published_date", default="", help="Published date (YYYY-MM-DD or Thai date)")
+    p_proc.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+
+    p_rep = sub.add_parser("report", help="Quick 1-step monthly report upload & publish")
+    p_rep.add_argument("--title", required=True, help="Monthly report title")
+    p_rep.add_argument("--month", dest="report_month", default="", help="Report month label e.g. ธันวาคม 2569")
+    p_rep.add_argument("--type", dest="media_type", choices=["pdf", "video", "ebook", "link"], default="pdf")
+    p_rep.add_argument("--file", "--link", dest="file", help="PDF file path, Google Drive URL, or external media URL")
+    p_rep.add_argument("--cover", help="Optional cover image path or filename")
+    p_rep.add_argument("--summary", default="", help="Short summary")
+    p_rep.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
+
+    # ─── STANDARD / FULL COMMANDS (100% BACKWARD COMPATIBLE) ───
     sub.add_parser("ping", help="Verify API connectivity, multipart support, Drive status, and categories")
 
     p_find = sub.add_parser("find", help="Test auto-locating one or more filenames on this Mac")
     p_find.add_argument("files", nargs="+", help="Filenames or placeholder paths to resolve")
     p_find.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
 
-    p_uf = sub.add_parser("upload-file", help="Upload 1 local file directly via SENA API into Google Drive (no gdrive CLI needed)")
-    p_uf.add_argument("file", help="Path or filename to upload (auto-found on Mac if only filename given)")
+    p_uf = sub.add_parser("upload-file", help="Upload 1 local file directly via SENA API into Google Drive")
+    p_uf.add_argument("file", help="Path or filename to upload")
     p_uf.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
     p_uf.add_argument("--module", default="downloads", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "editor"])
     p_uf.add_argument("--doc-category", default="", help="Document category name (for downloads)")
@@ -660,18 +1160,19 @@ def main():
         "publish_article",
         "publish_monthly_report",
         "publish_calendar",
+        "publish_calendar_batch",
     ]
 
     p_upub = sub.add_parser(
         "upload-publish",
-        help="1-step direct file upload to Google Drive + publish to SENA website (auto-finds files by filename on Mac)",
+        help="1-step direct file upload to Google Drive + publish to SENA website",
     )
     p_upub.add_argument("action", choices=publish_actions)
-    p_upub.add_argument("--file", help="Primary file path or bare filename (auto-found on Mac)")
-    p_upub.add_argument("--cover", help="Cover image path or bare filename (auto-found on Mac)")
-    p_upub.add_argument("--gallery", nargs="+", help="One or more activity photo paths or bare filenames (auto-found on Mac)")
+    p_upub.add_argument("--file", help="Primary file path, bare filename, or Drive/HTTPS URL")
+    p_upub.add_argument("--cover", help="Cover image path or bare filename")
+    p_upub.add_argument("--gallery", nargs="+", help="One or more activity photo paths or bare filenames")
     p_upub.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
-    p_upub.add_argument("--pick", action="store_true", help="Open macOS Finder picker to select file(s) interactively")
+    p_upub.add_argument("--pick", action="store_true", help="Open macOS Finder picker to select file(s)")
     p_upub.add_argument("--data", help="JSON string metadata payload")
     p_upub.add_argument("--data-file", help="Path to JSON metadata payload file")
 
@@ -680,10 +1181,10 @@ def main():
     p_pub.add_argument("--data", help="JSON string payload")
     p_pub.add_argument("--data-file", help="Path to JSON payload file")
 
-    p_up = sub.add_parser("upload-drive", help="Optional: upload large file (>25 MB) via gdrive CLI")
+    p_up = sub.add_parser("upload-drive", help="Optional: upload very large file via gdrive CLI")
     p_up.add_argument("file", help="Path to local file")
     p_up.add_argument("--folder-id", help="Exact Google Drive folder ID")
-    p_up.add_argument("--category", help="Category or module key (e.g. procurement, news, คู่มือ/แนวทาง สกร.)")
+    p_up.add_argument("--category", help="Category or module key")
     p_up.add_argument("--name", help="Desired filename on Google Drive")
     p_up.add_argument("--mime-type", help="Optional explicit MIME type")
 
@@ -698,7 +1199,7 @@ def main():
     p_set = sub.add_parser("setup", help="Save endpoint URL and API token to config.env")
     p_set.add_argument("--url", required=True)
     p_set.add_argument("--token", required=True)
-    p_set.add_argument("--local-skill", action="store_true", help="Save into this skill folder's config.env instead of ~/.config/sena-hub/")
+    p_set.add_argument("--local-skill", action="store_true", help="Save into this skill folder's config.env")
 
     args = p.parse_args()
 
@@ -724,12 +1225,100 @@ def main():
         return
 
     url, token = resolve_credentials(args)
+
     if args.command == "ping":
         res = call_api(url, token, {"action": "ping"})
     elif args.command == "list":
         res = call_api(url, token, {"action": "list_recent", "module": args.module, "limit": args.limit})
     elif args.command == "delete":
         res = call_api(url, token, {"action": "delete_item", "module": args.module, "id": args.id})
+    elif args.command in ("cal", "calendar"):
+        if args.cal_action == "list":
+            res = call_api(url, token, {"action": "list_recent", "module": "calendar", "limit": args.limit})
+        elif args.cal_action == "delete":
+            res = call_api(url, token, {"action": "delete_item", "module": "calendar", "id": args.id})
+        elif args.cal_action == "add":
+            st, et = split_time_range(args.time, args.start_time, args.end_time)
+            res = execute_calendar_single(
+                url,
+                token,
+                {
+                    "id": args.id,
+                    "title": args.title,
+                    "category": args.category or args.title,
+                    "start_date": args.start_date,
+                    "end_date": args.end_date or args.start_date,
+                    "start_time": st,
+                    "end_time": et,
+                    "location": args.location,
+                    "description": args.description,
+                    "url": args.event_url,
+                    "upsert": bool(args.upsert),
+                },
+                attach_file=args.attach_file or None,
+                search_dir=args.search_dir,
+            )
+        elif args.cal_action == "batch":
+            raw_payload = load_json_payload(args)
+            res = execute_calendar_batch(
+                url,
+                token,
+                raw_payload,
+                mode=args.mode,
+                attach_file=args.attach_file or None,
+                search_dir=args.search_dir,
+            )
+        else:
+            res = {"ok": False, "error": "Unknown calendar subcommand"}
+    elif args.command == "doc":
+        payload = {"title": args.title, "doc_category": args.doc_category, "description": args.desc}
+        if args.file_type:
+            payload["file_type"] = args.file_type
+        res = execute_upload_publish(url, token, "publish_document", payload, file_arg=args.file, search_dir=args.search_dir)
+    elif args.command == "news":
+        action_map = {"news": "publish_news", "newsletter": "publish_newsletter", "article": "publish_article"}
+        payload = {
+            "title": args.title,
+            "content": args.content,
+            "excerpt": args.excerpt,
+            "category_name": args.category_name,
+            "is_pinned": bool(args.pin),
+        }
+        res = execute_upload_publish(
+            url,
+            token,
+            action_map[args.pub_type],
+            payload,
+            cover_arg=args.cover,
+            gallery_args=args.gallery,
+            search_dir=args.search_dir,
+        )
+    elif args.command == "proc":
+        payload = {
+            "title": args.title,
+            "notice_type": args.notice_type,
+            "reference_no": args.reference_no,
+            "fiscal_year": args.fiscal_year,
+            "budget_amount": args.budget_amount,
+            "published_date": args.published_date,
+        }
+        res = execute_upload_publish(url, token, "publish_procurement", payload, file_arg=args.file, search_dir=args.search_dir)
+    elif args.command == "report":
+        payload = {
+            "title": args.title,
+            "report_month": args.report_month,
+            "media_type": args.media_type,
+            "summary": args.summary,
+        }
+        res = execute_upload_publish(
+            url,
+            token,
+            "publish_monthly_report",
+            payload,
+            file_arg=args.file,
+            cover_arg=args.cover,
+            search_dir=args.search_dir,
+        )
     elif args.command == "upload-file":
         fpath = resolve_existing_file(args.file, search_dir=args.search_dir)
         payload = {
@@ -742,61 +1331,27 @@ def main():
         res = call_api_multipart(url, token, payload, [("file", fpath)])
     elif args.command == "upload-publish":
         payload = load_json_payload(args)
-        payload["action"] = args.action
-        search_dir = getattr(args, "search_dir", None)
-        files: list[tuple[str, Path]] = []
-        if getattr(args, "pick", False) and not (args.file or args.cover or args.gallery):
-            is_news_type = args.action in ("publish_news", "publish_newsletter", "publish_article")
-            picked = pick_files_macos(
-                "เลือกรูปภาพทั้งหมด (รูปแรกจะเป็นรูปปก)" if is_news_type else "เลือกไฟล์เอกสารที่ต้องการอัปโหลด",
-                multiple=is_news_type,
-            )
-            if not picked:
-                print(json.dumps({"ok": False, "error": "ยกเลิกการเลือกไฟล์"}, ensure_ascii=False))
-                sys.exit(1)
-            if is_news_type:
-                files.append(("image", picked[0]))
-                for extra in picked[1:]:
-                    files.append(("gallery[]", extra))
-            else:
-                files.append(("file", picked[0]))
-        else:
-            if args.file:
-                drive_src_id = extract_drive_id_from_url(args.file)
-                if drive_src_id:
-                    mirrored_id, mirrored_size = mirror_drive_url_to_sena_hub(args.file, args.action, payload)
-                    if mirrored_id:
-                        payload["drive_file_id"] = mirrored_id
-                        if mirrored_size and not payload.get("file_size"):
-                            payload["file_size"] = mirrored_size
-                elif args.file.strip().lower().startswith(("http://", "https://")):
-                    if args.action == "publish_procurement":
-                        payload.setdefault("external_url", args.file.strip())
-                    elif args.action == "publish_monthly_report":
-                        payload.setdefault("media_url", args.file.strip())
-                    else:
-                        payload.setdefault("file_url", args.file.strip())
-                else:
-                    files.append(("file", resolve_existing_file(args.file, search_dir=search_dir)))
-            if args.cover:
-                cover_field = "image" if args.action in ("publish_news", "publish_newsletter", "publish_article") else "cover"
-                files.append((cover_field, resolve_existing_file(args.cover, search_dir=search_dir)))
-            if args.gallery:
-                used = {str(f[1]) for f in files}
-                for g in args.gallery:
-                    gp = resolve_existing_file(g, search_dir=search_dir)
-                    if str(gp) in used:
-                        continue  # skip duplicate attachment (e.g. photo_2.jpg resolved to photo.jpg)
-                    used.add(str(gp))
-                    files.append(("gallery[]", gp))
-        if files:
-            res = call_api_multipart(url, token, payload, files)
-        else:
-            res = call_api(url, token, payload)
+        res = execute_upload_publish(
+            url,
+            token,
+            args.action,
+            payload if isinstance(payload, dict) else {"events": payload},
+            file_arg=args.file,
+            cover_arg=args.cover,
+            gallery_args=args.gallery,
+            search_dir=args.search_dir,
+            pick=bool(args.pick),
+        )
     elif args.command == "publish":
         payload = load_json_payload(args)
-        payload["action"] = args.action
-        res = call_api(url, token, payload)
+        if args.action == "publish_calendar":
+            res = execute_calendar_single(url, token, payload if isinstance(payload, dict) else {})
+        elif args.action == "publish_calendar_batch":
+            res = execute_calendar_batch(url, token, payload)
+        else:
+            payload = dict(payload) if isinstance(payload, dict) else {}
+            payload["action"] = args.action
+            res = call_api(url, token, payload)
     else:
         res = {"ok": False, "error": "Unknown command"}
 
