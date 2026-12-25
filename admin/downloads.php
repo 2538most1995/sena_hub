@@ -9,6 +9,7 @@ requireLogin();
 
 $adminTitle = 'จัดการเอกสาร/ดาวน์โหลด';
 $db = getDB();
+ensureDownloadsCoverColumn($db);
 ensureSenaOfficialDocsSeeded($db);
 $action = $_GET['action'] ?? 'list';
 $id = intval($_GET['id'] ?? 0);
@@ -25,6 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $file_url = normalizeUrlValue($_POST['file_url'] ?? '');
     if ($file_url === '#') {
         $file_url = '';
+    }
+    $cover_url = trim((string)($_POST['cover_url'] ?? ''));
+    if ($cover_url !== '' && preg_match('#^https?://#i', $cover_url)) {
+        $cover_url = normalizeUrlValue($cover_url);
+        if ($cover_url === '#') {
+            $cover_url = '';
+        }
     }
     $file_type = strtoupper(trim($_POST['file_type'] ?? 'PDF'));
     $doc_category = trim($_POST['doc_category'] ?? 'ทั่วไป');
@@ -83,9 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$hasNewUpload && isValidDownloadExternalUrl($file_url)) {
         if ($currentFilePath !== '') {
             deleteStoredUploadFile($currentFilePath);
+            $file_size = '';
         }
         $file_path = '';
-        $file_size = '';
     }
 
     if (!$hasNewUpload && $file_url !== '' && !isValidDownloadExternalUrl($file_url)) {
@@ -111,17 +119,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
     $driveSuffix = $uploadedToDrive ? ' (จัดเก็บบน Google Drive เรียบร้อย)' : ($uploadNotice !== '' ? ' · ' . $uploadNotice : '');
+    $coverUrlVal = $cover_url !== '' ? $cover_url : null;
     if ($_POST['form_action'] === 'add') {
-        $stmt = $db->prepare("INSERT INTO downloads (title, description, file_path, file_url, file_type, file_size, doc_category, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$title, $description, $file_path, $file_url, $file_type, $file_size, $doc_category, $sort_order, $is_active]);
+        $stmt = $db->prepare("INSERT INTO downloads (title, description, file_path, file_url, cover_url, file_type, file_size, doc_category, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$title, $description, $file_path, $file_url, $coverUrlVal, $file_type, $file_size, $doc_category, $sort_order, $is_active]);
         $_SESSION['message'] = 'เพิ่มเอกสารเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
         $oldStmt = $db->prepare("SELECT file_url FROM downloads WHERE id = ?");
         $oldStmt->execute([intval($_POST['id'] ?? 0)]);
         $oldUrl = (string)($oldStmt->fetchColumn() ?: '');
-        $stmt = $db->prepare("UPDATE downloads SET title=?, description=?, file_path=?, file_url=?, file_type=?, file_size=?, doc_category=?, sort_order=?, is_active=? WHERE id=?");
-        $stmt->execute([$title, $description, $file_path, $file_url, $file_type, $file_size, $doc_category, $sort_order, $is_active, $_POST['id']]);
+        $stmt = $db->prepare("UPDATE downloads SET title=?, description=?, file_path=?, file_url=?, cover_url=?, file_type=?, file_size=?, doc_category=?, sort_order=?, is_active=? WHERE id=?");
+        $stmt->execute([$title, $description, $file_path, $file_url, $coverUrlVal, $file_type, $file_size, $doc_category, $sort_order, $is_active, $_POST['id']]);
         $trashedOld = ($oldUrl !== '' && $oldUrl !== $file_url) ? gdriveTrashUrlsIfUnused($db, [$oldUrl]) : 0;
         $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? ' · ย้ายไฟล์เดิมใน Drive ลงถังขยะแล้ว' : '');
         $_SESSION['message_type'] = 'success';
@@ -209,14 +218,22 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <?php
                     $sourceType = getDownloadSourceType($n);
                     $isDriveDoc = $sourceType === 'external' && gdriveIsUrl((string)($n['file_url'] ?? ''));
+                    $adminCover = senaResolveDocumentCoverUrls($n, 120, 400)['thumb'];
                 ?>
                 <tr data-sortable-id="<?= (int)$n['id'] ?>">
                     <td data-sequence-cell><span class="drag-handle"><i data-lucide="grip-vertical" style="width:16px;height:16px"></i><?= $i+1 ?></span></td>
                     <td>
-                        <?= e(truncateText($n['title'], 72)) ?>
-                        <?php if ($sourceType === 'external' && !empty($n['file_url'])): ?>
-                            <a href="<?= e($n['file_url']) ?>" target="_blank" rel="noopener noreferrer" title="เปิดลิงก์เอกสาร" style="margin-left:4px;color:#2563eb;"><i data-lucide="external-link" style="width:13px;height:13px;vertical-align:middle"></i></a>
-                        <?php endif; ?>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <?php if ($adminCover !== ''): ?>
+                                <img src="<?= e($adminCover) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:32px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;flex-shrink:0;" onerror="this.remove();">
+                            <?php endif; ?>
+                            <span>
+                                <?= e(truncateText($n['title'], 72)) ?>
+                                <?php if ($sourceType === 'external' && !empty($n['file_url'])): ?>
+                                    <a href="<?= e($n['file_url']) ?>" target="_blank" rel="noopener noreferrer" title="เปิดลิงก์เอกสาร" style="margin-left:4px;color:#2563eb;"><i data-lucide="external-link" style="width:13px;height:13px;vertical-align:middle"></i></a>
+                                <?php endif; ?>
+                            </span>
+                        </div>
                     </td>
                     <td><span class="badge badge-secondary"><?= e($n['doc_category'] ?? 'ทั่วไป') ?></span></td>
                     <td><span class="badge badge-info"><?= e($n['file_type']) ?></span></td>
@@ -299,6 +316,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 ]); ?>
             </div>
             <div class="form-group"><label>หรือ วางลิงก์ Google Drive / URL เอกสารโดยตรง</label><input type="text" name="file_url" class="form-control" value="<?= e($item['file_url'] ?? '') ?>" placeholder="https://drive.google.com/file/d/.../view"></div>
+            <div class="form-group">
+                <label>ลิงก์ภาพปกเอกสาร (cover_url · ไม่บังคับ)</label>
+                <input type="text" name="cover_url" class="form-control" value="<?= e($item['cover_url'] ?? '') ?>" placeholder="https://... หรือ http://pattana.dole.go.th/site/uploads/book/....jpg (เว้นว่างเพื่อดึงปกจาก Google Drive อัตโนมัติ)">
+                <?php if (!empty($item)): $editCover = senaResolveDocumentCoverUrls($item, 180, 600)['thumb']; if ($editCover !== ''): ?>
+                    <div style="margin-top:8px;"><img src="<?= e($editCover) ?>" alt="ตัวอย่างภาพปก" loading="lazy" referrerpolicy="no-referrer" style="height:96px;border-radius:6px;border:1px solid #cbd5e1;" onerror="this.remove();"></div>
+                <?php endif; endif; ?>
+            </div>
             <div class="form-row">
                 <div class="form-group"><label>ลำดับ</label><input type="number" name="sort_order" class="form-control" value="<?= e($item['sort_order'] ?? 0) ?>"></div>
             </div>

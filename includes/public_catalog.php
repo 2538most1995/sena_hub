@@ -227,7 +227,10 @@ function publicDocumentResults(PDO $db, string $category, string $query, int $re
     };
     $rows = [];
     if ($total > 0) {
-        $stmt = $db->prepare("SELECT id, title, description, doc_category, file_path, file_url, file_type, file_size, created_at, download_count
+        if (function_exists('ensureDownloadsCoverColumn')) {
+            ensureDownloadsCoverColumn($db);
+        }
+        $stmt = $db->prepare("SELECT id, title, description, doc_category, file_path, file_url, cover_url, file_type, file_size, created_at, download_count
             FROM downloads WHERE $conditions ORDER BY $orderBy LIMIT $perPage OFFSET $offset");
         $stmt->execute($params);
         $rows = $stmt->fetchAll();

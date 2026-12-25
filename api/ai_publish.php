@@ -15,6 +15,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_official_docs_library.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
 require_once __DIR__ . '/../includes/agency_calendar.php';
@@ -246,6 +247,7 @@ try {
 
     // ─── 2. PUBLISH DOCUMENT (downloads) ───
     if ($action === 'publish_document') {
+        ensureDownloadsCoverColumn($db);
         $title = trim((string)($data['title'] ?? ''));
         if ($title === '' || mb_strlen($title) > 500) {
             aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อเอกสาร (title)'], 422);
@@ -257,6 +259,7 @@ try {
             gdriveAddCustomDocCategory($db, $docCategory);
         }
         $fileUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'file_url');
+        $coverUrl = $resolveDriveImageUrl($data, 'drive_cover_id', 'cover_url');
         $filePath = '';
         $fileSize = trim((string)($data['file_size'] ?? ''));
         $fileType = strtoupper(trim((string)($data['file_type'] ?? 'PDF')));
@@ -277,6 +280,10 @@ try {
             $upExt = strtoupper((string)($up['ext'] ?? ''));
             if (isset($extMap[$upExt])) $fileType = $extMap[$upExt];
         }
+        if (!empty($_FILES['cover']['name'])) {
+            $upCov = $uploadAttachedFile($_FILES['cover'], 'downloads', $docCategory, 'documents', true, 'cover_' . $title);
+            $coverUrl = (($upCov['storage'] ?? '') === 'gdrive') ? (string)$upCov['image_url'] : (string)$upCov['path'];
+        }
 
         if ($fileUrl === '' && $filePath === '') {
             aiPubJson(['ok' => false, 'error' => 'กรุณาแนบไฟล์ (file) หรือระบุ drive_file_id / file_url'], 422);
@@ -288,10 +295,10 @@ try {
         $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
 
         $stmt = $db->prepare(
-            "INSERT INTO downloads (title, description, file_path, file_url, file_type, file_size, doc_category, sort_order, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO downloads (title, description, file_path, file_url, cover_url, file_type, file_size, doc_category, sort_order, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$title, $description, $filePath, $fileUrl, $fileType, $fileSize, $docCategory, $sortOrder, $isActive]);
+        $stmt->execute([$title, $description, $filePath, $fileUrl, $coverUrl !== '' ? $coverUrl : null, $fileType, $fileSize, $docCategory, $sortOrder, $isActive]);
         $newId = (int)$db->lastInsertId();
 
         aiPubJson([
@@ -303,10 +310,115 @@ try {
             'doc_category' => $docCategory,
             'file_path' => $filePath,
             'drive_url' => $fileUrl,
+            'cover_url' => $coverUrl,
             'preview_url' => gdrivePreviewUrl($fileUrl),
             'web_url' => $siteBaseUrl . '/downloads.php?' . http_build_query(['category' => $docCategory]),
             'home_url' => $siteBaseUrl . '/#procurement',
             'message' => 'เผยแพร่เอกสารเรียบร้อยแล้ว',
+        ]);
+    }
+
+    // ─── 2B. UPDATE DOCUMENT / BATCH UPDATE COVERS (downloads) ───
+    if ($action === 'update_document') {
+        ensureDownloadsCoverColumn($db);
+        $docId = (int)($data['id'] ?? 0);
+        if ($docId <= 0) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุ id ของเอกสารที่ต้องการแก้ไข'], 422);
+        }
+        $sets = [];
+        $params = [];
+        if (array_key_exists('title', $data) && trim((string)$data['title']) !== '') {
+            $sets[] = 'title = ?';
+            $params[] = mb_substr(trim((string)$data['title']), 0, 500, 'UTF-8');
+        }
+        if (array_key_exists('description', $data)) {
+            $sets[] = 'description = ?';
+            $params[] = trim((string)$data['description']);
+        }
+        if (array_key_exists('doc_category', $data) && trim((string)$data['doc_category']) !== '') {
+            $dc = trim((string)$data['doc_category']);
+            if (!in_array($dc, getDocCategories(), true)) {
+                gdriveAddCustomDocCategory($db, $dc);
+            }
+            $sets[] = 'doc_category = ?';
+            $params[] = $dc;
+        }
+        if (array_key_exists('file_url', $data) || array_key_exists('drive_file_id', $data)) {
+            $newFileUrl = $resolveDriveViewUrl($data, 'drive_file_id', 'file_url');
+            if ($newFileUrl !== '') {
+                $sets[] = 'file_url = ?';
+                $params[] = $newFileUrl;
+            }
+        }
+        if (array_key_exists('cover_url', $data) || array_key_exists('drive_cover_id', $data)) {
+            $newCoverUrl = $resolveDriveImageUrl($data, 'drive_cover_id', 'cover_url');
+            $sets[] = 'cover_url = ?';
+            $params[] = $newCoverUrl !== '' ? $newCoverUrl : null;
+        }
+        if (array_key_exists('file_size', $data)) {
+            $sets[] = 'file_size = ?';
+            $params[] = trim((string)$data['file_size']);
+        }
+        if (array_key_exists('file_type', $data)) {
+            $ft = strtoupper(trim((string)$data['file_type']));
+            if (in_array($ft, ['PDF', 'DOC', 'XLS', 'PPT', 'WEB'], true)) {
+                $sets[] = 'file_type = ?';
+                $params[] = $ft;
+            }
+        }
+        if (array_key_exists('is_active', $data)) {
+            $sets[] = 'is_active = ?';
+            $params[] = !empty($data['is_active']) ? 1 : 0;
+        }
+        if (empty($sets)) {
+            aiPubJson(['ok' => false, 'error' => 'ไม่พบฟิลด์ที่ต้องการอัปเดต'], 422);
+        }
+        $params[] = $docId;
+        $stmt = $db->prepare('UPDATE downloads SET ' . implode(', ', $sets) . ' WHERE id = ?');
+        $stmt->execute($params);
+        aiPubJson([
+            'ok' => true,
+            'module' => 'downloads',
+            'id' => $docId,
+            'updated_rows' => $stmt->rowCount(),
+            'web_url' => $siteBaseUrl . '/downloads.php',
+            'message' => 'อัปเดตข้อมูลเอกสารเรียบร้อยแล้ว',
+        ]);
+    }
+
+    if ($action === 'batch_update_document_covers') {
+        ensureDownloadsCoverColumn($db);
+        $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+        if (empty($items)) {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุ items (array ของ {id, cover_url})'], 422);
+        }
+        $stmt = $db->prepare('UPDATE downloads SET cover_url = ? WHERE id = ?');
+        $updated = 0;
+        $skipped = 0;
+        $db->beginTransaction();
+        try {
+            foreach ($items as $entry) {
+                $docId = (int)($entry['id'] ?? 0);
+                $cov = $resolveDriveImageUrl((array)$entry, 'drive_cover_id', 'cover_url');
+                if ($docId <= 0 || $cov === '') {
+                    $skipped++;
+                    continue;
+                }
+                $stmt->execute([$cov, $docId]);
+                $updated++;
+            }
+            $db->commit();
+        } catch (Throwable $txErr) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $txErr;
+        }
+        aiPubJson([
+            'ok' => true,
+            'module' => 'downloads',
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'web_url' => $siteBaseUrl . '/downloads.php',
+            'message' => "อัปเดตภาพปกเอกสารสำเร็จ {$updated} รายการ",
         ]);
     }
 
@@ -696,8 +808,9 @@ try {
     if ($action === 'list_recent') {
         $module = trim((string)($data['module'] ?? 'downloads'));
         $limit = max(1, min(30, (int)($data['limit'] ?? 10)));
+        ensureDownloadsCoverColumn($db);
         $sqlMap = [
-            'downloads' => "SELECT id, title, doc_category, file_type, file_url, is_active, created_at FROM downloads ORDER BY id DESC LIMIT {$limit}",
+            'downloads' => "SELECT id, title, doc_category, file_type, file_url, cover_url, is_active, created_at FROM downloads ORDER BY id DESC LIMIT {$limit}",
             'procurement' => "SELECT id, title, notice_type, reference_no, budget_amount, published_date, external_url, is_active FROM procurement_notices ORDER BY id DESC LIMIT {$limit}",
             'news' => "SELECT id, title, image, is_pinned, is_active, created_at FROM news ORDER BY id DESC LIMIT {$limit}",
             'newsletters' => "SELECT id, title, image, is_active, created_at FROM newsletters ORDER BY id DESC LIMIT {$limit}",

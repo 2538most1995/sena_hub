@@ -765,7 +765,7 @@ function renderAdminMediaPickerModal() {
  */
 function getDownloads($limit = 10) {
     $db = getDB();
-    $limit = normalizeQueryLimit($limit, 10, 300);
+    $limit = normalizeQueryLimit($limit, 10, 600);
     $fetchLimit = max($limit * 2, 20);
 
     $stmt = $db->prepare("SELECT * FROM downloads WHERE is_active = 1 ORDER BY sort_order ASC, id DESC LIMIT ?");

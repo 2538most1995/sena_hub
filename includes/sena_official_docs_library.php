@@ -59,6 +59,20 @@ function senaDocumentEmbedPreviewUrl(string $url): string {
     return '';
 }
 
+function ensureDownloadsCoverColumn(PDO $db): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $stmt = $db->query("SHOW COLUMNS FROM downloads LIKE 'cover_url'");
+        if (!$stmt || !$stmt->fetch()) {
+            $db->exec("ALTER TABLE downloads ADD COLUMN cover_url VARCHAR(500) NULL AFTER file_url");
+        }
+    } catch (Throwable $e) {
+        error_log('ensureDownloadsCoverColumn skipped: ' . $e->getMessage());
+    }
+}
+
 function senaDocumentCoverThumbUrl(string $url, int $width = 320): string {
     $url = trim($url);
     if ($url === '') return '';
@@ -70,9 +84,61 @@ function senaDocumentCoverThumbUrl(string $url, int $width = 320): string {
     } elseif (preg_match('~drive\.google\.com/(?:thumbnail|uc|open)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})~i', $url, $m)) {
         $id = $m[1];
     }
-    if ($id === '') return '';
-    $w = max(120, min(1600, $width));
-    return 'https://lh3.googleusercontent.com/d/' . $id . '=w' . $w;
+    if ($id !== '') {
+        $w = max(120, min(1600, $width));
+        return 'https://lh3.googleusercontent.com/d/' . $id . '=w' . $w;
+    }
+    if (preg_match('#^https://[^\s]+\.(?:jpe?g|png|webp|gif)(?:\?[^\s]*)?$#i', $url)) {
+        return $url;
+    }
+    if (!str_starts_with($url, 'http') && preg_match('#\.(?:jpe?g|png|webp|gif)$#i', $url)) {
+        return BASE_URL . '/' . ltrim($url, '/');
+    }
+    return '';
+}
+
+function senaResolveDocumentCoverUrls(array $row, int $thumbWidth = 240, int $largeWidth = 1200): array {
+    $coverUrl = trim((string)($row['cover_url'] ?? ''));
+    $rowId = (int)($row['id'] ?? 0);
+
+    if ($coverUrl !== '') {
+        // 1. Google Drive / lh3 cover URL -> high-res resized Google thumbnail
+        $driveThumb = senaDocumentCoverThumbUrl($coverUrl, $thumbWidth);
+        if ($driveThumb !== '' && (str_contains($coverUrl, 'drive.google.com') || str_contains($coverUrl, 'lh3.googleusercontent.com'))) {
+            return [
+                'thumb' => $driveThumb,
+                'large' => senaDocumentCoverThumbUrl($coverUrl, $largeWidth),
+            ];
+        }
+        // 2. Local uploaded image path
+        if (!preg_match('#^https?://#i', $coverUrl)) {
+            $localUrl = BASE_URL . '/' . ltrim($coverUrl, '/');
+            return ['thumb' => $localUrl, 'large' => $localUrl];
+        }
+        // 3. Direct HTTPS image URL
+        if (str_starts_with(strtolower($coverUrl), 'https://')) {
+            return ['thumb' => $coverUrl, 'large' => $coverUrl];
+        }
+        // 4. HTTP-only external image (e.g. http://pattana.dole.go.th/...) -> route through HTTPS cached proxy
+        if (str_starts_with(strtolower($coverUrl), 'http://')) {
+            $proxyUrl = $rowId > 0 ? (BASE_URL . '/doc_cover.php?id=' . $rowId) : $coverUrl;
+            return ['thumb' => $proxyUrl, 'large' => $proxyUrl];
+        }
+    }
+
+    // Fallback: derive cover thumbnail from Google Drive document URL
+    $sourceUrl = trim((string)($row['file_url'] ?? ($row['source_url'] ?? '')));
+    if ($sourceUrl !== '') {
+        $thumb = senaDocumentCoverThumbUrl($sourceUrl, $thumbWidth);
+        if ($thumb !== '') {
+            return [
+                'thumb' => $thumb,
+                'large' => senaDocumentCoverThumbUrl($sourceUrl, $largeWidth),
+            ];
+        }
+    }
+
+    return ['thumb' => '', 'large' => ''];
 }
 
 function getSenaOfficialDocsSeed(): array {

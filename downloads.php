@@ -168,8 +168,9 @@ include __DIR__ . '/includes/header.php';
                 $previewUrl = $isLocalPdf
                     ? BASE_URL . '/' . ltrim((string)$row['file_path'], '/')
                     : ($isExternal ? senaDocumentEmbedPreviewUrl($externalUrl) : '');
-                $coverThumb = $isExternal ? senaDocumentCoverThumbUrl($externalUrl, 240) : '';
-                $coverLarge = $isExternal ? senaDocumentCoverThumbUrl($externalUrl, 1200) : '';
+                $resolvedCover = senaResolveDocumentCoverUrls($row, 240, 1200);
+                $coverThumb = $resolvedCover['thumb'];
+                $coverLarge = $resolvedCover['large'];
                 $fileTypeBadge = strtoupper(trim((string)($row['file_type'] ?? 'PDF'))) ?: 'PDF';
                 $catLabel = trim((string)$row['doc_category']) ?: 'ทั่วไป';
                 ?>

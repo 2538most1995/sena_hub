@@ -549,10 +549,13 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
         }
     }
 
-    // Pull active official documents (คู่มือ สกร. / นโยบาย / พ.ร.บ. / วPA / พนักงานราชการ / คำสั่ง / หนังสือราชการ)
+    // Pull active official documents (คู่มือ สกร. / นโยบาย / พ.ร.บ. / วPA / พนักงานราชการ / คำสั่ง / หนังสือราชการ / หนังสือเรียน)
     $docRows = [];
     try {
-        $downloads = function_exists('getDownloads') ? getDownloads(260) : [];
+        if (function_exists('ensureDownloadsCoverColumn')) {
+            ensureDownloadsCoverColumn($db);
+        }
+        $downloads = function_exists('getDownloads') ? getDownloads(500) : [];
         foreach ($downloads as $dl) {
             $url = function_exists('getDownloadUrl') ? getDownloadUrl($dl) : '';
             $cls = classifyDownloadBucket($dl);
@@ -565,6 +568,7 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 ? BASE_URL . '/' . ltrim((string)$dl['file_path'], '/')
                 : ($externalUrl !== '' ? senaDocumentEmbedPreviewUrl($externalUrl) : '');
             $docRows[] = [
+                'id' => (int)($dl['id'] ?? 0),
                 'bucket' => $cls['bucket'],
                 'badge_label' => $cls['label'],
                 'badge_tone' => $cls['tone'],
@@ -577,6 +581,7 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 'file_meta' => $fType . ($fSize !== '' ? ' · ' . $fSize : ''),
                 'url' => $url,
                 'source_url' => $externalUrl,
+                'cover_url' => trim((string)($dl['cover_url'] ?? '')),
                 'preview_url' => $previewUrl,
                 'external' => $externalUrl !== '',
                 'is_pdf' => $isLocalPdf || $previewUrl !== '',
@@ -698,9 +703,16 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 $hidden = !$matchesDefault || $shownInitial >= $initialVisibleLimit;
                 if ($matchesDefault && !$hidden) $shownInitial++;
                 $previewHref = (string)($row['preview_url'] ?? ($row['is_pdf'] ? $row['url'] : ''));
-                $coverSource = (string)($row['source_url'] ?? '') ?: ($previewHref !== '' ? $previewHref : (string)$row['url']);
-                $coverThumb = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 240) : '';
-                $coverLarge = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 1200) : '';
+                $resolvedCover = function_exists('senaResolveDocumentCoverUrls')
+                    ? senaResolveDocumentCoverUrls($row, 240, 1200)
+                    : ['thumb' => '', 'large' => ''];
+                $coverThumb = $resolvedCover['thumb'];
+                $coverLarge = $resolvedCover['large'];
+                if ($coverThumb === '') {
+                    $coverSource = (string)($row['source_url'] ?? '') ?: ($previewHref !== '' ? $previewHref : (string)$row['url']);
+                    $coverThumb = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 240) : '';
+                    $coverLarge = $coverSource !== '' ? senaDocumentCoverThumbUrl($coverSource, 1200) : '';
+                }
                 $docExt = 'PDF';
                 if (!empty($row['file_meta']) && preg_match('/\b(PDF|DOCX?|XLSX?|PPTX?|WEB)\b/i', (string)$row['file_meta'], $em)) {
                     $docExt = strtoupper(substr($em[1], 0, 3));

@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/sena_official_docs_library.php';
 $pageTitle = 'สารสนเทศ';
 $pageDescription = 'ระบบสารสนเทศ ลิงก์บริการดิจิทัล และเอกสารเผยแพร่ล่าสุดของศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอเสนา';
 $pageCanonical = absoluteUrl(BASE_URL . '/information.php');
+ensureDownloadsCoverColumn(getDB());
 $quickLinks = getQuickLinks();
 $downloads = getAllDownloads();
 $downloadCount = count($downloads);
@@ -118,8 +119,9 @@ include __DIR__ . '/includes/header.php';
                 $previewUrl = $isLocalPdf
                     ? BASE_URL . '/' . ltrim((string)$download['file_path'], '/')
                     : ($isExternal ? senaDocumentEmbedPreviewUrl($extUrl) : '');
-                $coverThumb = $isExternal ? senaDocumentCoverThumbUrl($extUrl, 220) : '';
-                $coverLarge = $isExternal ? senaDocumentCoverThumbUrl($extUrl, 1200) : '';
+                $resolvedCover = senaResolveDocumentCoverUrls($download, 220, 1200);
+                $coverThumb = $resolvedCover['thumb'];
+                $coverLarge = $resolvedCover['large'];
                 $fileTypeBadge = strtoupper(trim((string)($download['file_type'] ?? 'PDF'))) ?: 'PDF';
                 $catLabel = trim((string)($download['doc_category'] ?? '')) ?: 'เอกสารหน่วยงาน';
             ?>
