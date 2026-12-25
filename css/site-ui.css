@@ -8491,10 +8491,628 @@ body.site-theme-yellow :is(.sena-pill.is-active, .service-stepper li.is-current,
     .site-action,
     .service-type-card,
     .gov-card,
-    .proc-item {
+    .proc-item,
+    .age-modal-trigger,
+    .age-modal,
+    .age-band-card,
+    .age-stage-pill {
         border: 1px solid CanvasText;
     }
     :where(a, button, select, input, textarea):focus-visible {
         outline: 2px solid Highlight;
     }
+}
+
+/* ==========================================================================
+   Population Stats: Compact Trigger & Modern Native <dialog> Age Breakdown Popup
+   ========================================================================== */
+.population-table .age-detail-cell {
+    min-width: 132px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.age-modal-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #ddd6fe;
+    background: #f5f3ff;
+    color: #5b21b6;
+    font: 700 0.82rem/1.2 var(--font-thai, inherit);
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.age-modal-trigger:hover {
+    background: var(--site-brand-primary, #6d28d9);
+    border-color: var(--site-brand-primary, #6d28d9);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(109, 40, 217, 0.22);
+}
+
+.age-modal-trigger:focus-visible {
+    outline: 2px solid var(--site-brand-primary, #6d28d9);
+    outline-offset: 2px;
+}
+
+/* Native modal dialog: never set display unconditionally; scope to [open] */
+dialog.age-modal {
+    width: min(780px, calc(100vw - 24px));
+    max-width: 780px;
+    max-height: min(88vh, 840px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    background: #ffffff;
+    color: var(--site-ink, #0f172a);
+    box-shadow: 0 28px 70px -16px rgba(15, 23, 42, 0.36), 0 8px 20px -8px rgba(15, 23, 42, 0.14);
+    overflow: hidden;
+    font-family: var(--font-thai, inherit);
+}
+
+dialog.age-modal[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog.age-modal:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.age-modal::backdrop {
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog.age-modal[open] {
+        animation: ageModalIn 190ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes ageModalIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px) scale(0.97);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+}
+
+.age-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px 16px;
+    background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+.age-modal-head-copy {
+    min-width: 0;
+}
+
+.age-modal-kicker {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(109, 40, 217, 0.1);
+    color: #5b21b6;
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.age-modal-title {
+    margin: 0;
+    font-size: clamp(1.06rem, 2.2vw, 1.3rem);
+    font-weight: 800;
+    line-height: 1.35;
+    color: #0f172a;
+}
+
+.age-modal-close-form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.age-modal-close {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.age-modal-close:hover {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.age-modal-body {
+    padding: 20px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* KPI Strip */
+.age-modal-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.age-modal-kpi {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.age-modal-kpi span {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.age-modal-kpi strong {
+    font-size: clamp(1.25rem, 2.6vw, 1.65rem);
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+}
+
+.age-modal-kpi small {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.age-modal-kpi.is-total {
+    background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%);
+    border-color: #5b21b6;
+}
+
+.age-modal-kpi.is-total span,
+.age-modal-kpi.is-total small {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.age-modal-kpi.is-total strong {
+    color: #ffffff;
+}
+
+.age-modal-kpi.is-male {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.age-modal-kpi.is-male strong {
+    color: #1d4ed8;
+}
+
+.age-modal-kpi.is-female {
+    background: #fdf2f8;
+    border-color: #fbcfe8;
+}
+
+.age-modal-kpi.is-female strong {
+    color: #be185d;
+}
+
+.age-modal-ratio-wrap {
+    margin-top: -6px;
+}
+
+.age-modal-ratio-legend {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: #475569;
+}
+
+.age-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    vertical-align: middle;
+    margin-right: 4px;
+}
+
+.age-dot.is-male { background: #2563eb; }
+.age-dot.is-female { background: #ec4899; }
+
+/* Sections */
+.age-modal-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.age-modal-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.age-modal-sec-head h2 {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+/* 4 Life Stages */
+.age-modal-stages {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.age-stage-pill {
+    padding: 11px 12px;
+    border-radius: 13px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.age-stage-pill.is-sky { background: #f0f9ff; border-color: #bae6fd; }
+.age-stage-pill.is-teal { background: #f0fdfa; border-color: #99f6e4; }
+.age-stage-pill.is-violet { background: #f5f3ff; border-color: #ddd6fe; }
+.age-stage-pill.is-amber { background: #fffbeb; border-color: #fde68a; }
+
+.age-stage-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.age-stage-top small {
+    font-weight: 500;
+    color: #64748b;
+    font-size: 0.72rem;
+}
+
+.age-stage-pill strong {
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+}
+
+.age-stage-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 0.72rem;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+/* View Switch Tabs */
+.age-modal-view-tabs {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    gap: 2px;
+}
+
+.age-view-tab {
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #475569;
+    font: 700 0.78rem/1.2 var(--font-thai, inherit);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.age-view-tab.is-active {
+    background: #ffffff;
+    color: #5b21b6;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+/* Detailed Age Band Visual Bar Cards */
+.age-modal-bands[hidden],
+.age-modal-table-wrap[hidden] {
+    display: none !important;
+}
+
+.age-modal-bands {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.age-band-card {
+    padding: 13px 15px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.age-band-card:hover {
+    border-color: #c4b5fd;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+}
+
+.age-band-card.is-peak {
+    border-color: #a78bfa;
+    background: linear-gradient(180deg, #faf5ff 0%, #ffffff 100%);
+}
+
+.age-band-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.age-band-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.age-band-label strong {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.age-peak-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #6d28d9;
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.age-band-pct {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #5b21b6;
+    background: #f5f3ff;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.age-band-total {
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.age-band-total small {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.age-band-track {
+    height: 9px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    overflow: hidden;
+}
+
+.age-band-bar {
+    display: flex;
+    height: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    transition: width 260ms ease;
+}
+
+.age-band-bar .is-male { background: #3b82f6; }
+.age-band-bar .is-female { background: #ec4899; }
+
+.age-band-gender {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Modal Table View */
+.age-modal-table-wrap {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.age-modal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.age-modal-table th,
+.age-modal-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.age-modal-table thead th {
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+}
+
+.age-modal-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.age-modal-table tbody tr.is-total-row td {
+    background: #f5f3ff;
+    color: #4c1d95;
+    border-bottom: 0;
+}
+
+/* Footer */
+.age-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 24px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    flex-shrink: 0;
+}
+
+.age-modal-source {
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.age-modal-foot-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.age-modal-foot-actions form {
+    margin: 0;
+}
+
+.age-modal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 7px 16px;
+    border-radius: 10px;
+    font: 700 0.84rem/1.2 var(--font-thai, inherit);
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.age-modal-btn.is-primary {
+    background: var(--site-brand-primary, #6d28d9);
+    color: #ffffff;
+}
+
+.age-modal-btn.is-primary:hover {
+    background: var(--site-brand-primary-dark, #5b21b6);
+}
+
+.age-modal-btn.is-secondary {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #1e293b;
+}
+
+.age-modal-btn.is-secondary:hover {
+    border-color: var(--site-brand-primary, #6d28d9);
+    color: var(--site-brand-primary, #6d28d9);
+}
+
+/* Responsive Mobile Modal */
+@media (max-width: 640px) {
+    dialog.age-modal {
+        width: calc(100vw - 16px);
+        max-height: 92vh;
+        border-radius: 18px;
+    }
+    .age-modal-head,
+    .age-modal-body,
+    .age-modal-foot {
+        padding-inline: 16px;
+    }
+    .age-modal-kpi-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    .age-modal-stages {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .age-modal-bands {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* High-Contrast Yellow Mode Parity */
+body.site-theme-yellow dialog.age-modal,
+body.site-theme-yellow .age-modal-head,
+body.site-theme-yellow .age-modal-foot,
+body.site-theme-yellow .age-modal-kpi,
+body.site-theme-yellow .age-stage-pill,
+body.site-theme-yellow .age-band-card,
+body.site-theme-yellow .age-modal-trigger,
+body.site-theme-yellow .age-modal-close,
+body.site-theme-yellow .age-modal-btn.is-secondary,
+body.site-theme-yellow .age-modal-table th,
+body.site-theme-yellow .age-modal-table td {
+    background: #0b0b0b !important;
+    color: #ffe84d !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow :is(.age-modal-title, .age-modal-sec-head h2, .age-modal-kpi strong, .age-stage-pill strong, .age-band-label strong, .age-band-total) {
+    color: #ffe84d !important;
+}
+
+body.site-theme-yellow :is(.age-modal-trigger:hover, .age-modal-btn.is-primary, .age-peak-badge, .age-view-tab.is-active) {
+    background: #ffd400 !important;
+    color: #050505 !important;
 }

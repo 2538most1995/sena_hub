@@ -527,19 +527,35 @@ include __DIR__ . '/includes/header.php';
                             <td class="number"><?= number_format($row['age_summary']['25_59']['total'] ?? 0) ?></td>
                             <td class="number"><?= number_format($row['age_summary']['60_plus']['total'] ?? 0) ?></td>
                             <td class="age-detail-cell">
-                                <details class="age-breakdown">
-                                    <summary>ดูช่วงอายุ</summary>
-                                    <div class="age-breakdown-grid">
-                                        <?php foreach (($row['age_bands'] ?? []) as $band): ?>
-                                        <div class="age-breakdown-item">
-                                            <strong><?= e($band['label']) ?> ปี</strong>
-                                            <span>ชาย <?= number_format($band['male']) ?></span>
-                                            <span>หญิง <?= number_format($band['female']) ?></span>
-                                            <span>รวม <?= number_format($band['total']) ?></span>
-                                        </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                </details>
+                                <?php
+                                    $areaParts = array_values(array_filter([
+                                        $row['village_name'] ?? '',
+                                        $row['subdistrict_name'] ?? '',
+                                        $row['district_name'] ?? '',
+                                        $row['province_name'] ?? '',
+                                    ], static fn($v) => trim((string)$v) !== ''));
+                                    $modalRowPayload = [
+                                        'title' => $areaParts ? implode(' · ', $areaParts) : 'รายละเอียดพื้นที่',
+                                        'date_label' => $selectedDateLabel,
+                                        'level_label' => $levelLabels[$level] ?? '',
+                                        'male' => (int)($row['male'] ?? 0),
+                                        'female' => (int)($row['female'] ?? 0),
+                                        'total' => (int)($row['total'] ?? 0),
+                                        'age_summary' => $row['age_summary'] ?? [],
+                                        'age_bands' => $row['age_bands'] ?? [],
+                                    ];
+                                    $modalPayloadJson = json_encode($modalRowPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                ?>
+                                <button
+                                    type="button"
+                                    class="age-modal-trigger"
+                                    data-age-modal-open
+                                    data-age-row="<?= e((string)$modalPayloadJson) ?>"
+                                    aria-label="ดูรายละเอียดช่วงอายุของ <?= e($modalRowPayload['title']) ?>"
+                                >
+                                    <i data-lucide="bar-chart-3" style="width:15px;height:15px" aria-hidden="true"></i>
+                                    <span>ดูช่วงอายุ</span>
+                                </button>
                             </td>
                             <?php endif; ?>
                         </tr>
@@ -593,31 +609,351 @@ include __DIR__ . '/includes/header.php';
     </div>
 </main>
 
+<?php if ($type === 'age'): ?>
+<dialog id="ageBreakdownDialog" class="age-modal" closedby="any" aria-labelledby="ageModalTitle">
+    <div class="age-modal-head">
+        <div class="age-modal-head-copy">
+            <span class="age-modal-kicker" id="ageModalKicker">รายละเอียดรายช่วงอายุ</span>
+            <h1 id="ageModalTitle" class="age-modal-title">ข้อมูลประชากรรายช่วงอายุ</h1>
+        </div>
+        <form method="dialog" class="age-modal-close-form">
+            <button type="submit" class="age-modal-close" aria-label="ปิดหน้าต่างรายละเอียดช่วงอายุ" autofocus>
+                <i data-lucide="x" style="width:18px;height:18px" aria-hidden="true"></i>
+            </button>
+        </form>
+    </div>
+
+    <div class="age-modal-body" id="ageModalBody">
+        <section class="age-modal-kpi-grid" aria-label="สรุปจำนวนประชากรแยกเพศ">
+            <div class="age-modal-kpi is-total">
+                <span>ประชากรรวม</span>
+                <strong id="ageModalTotal">0</strong>
+                <small>คน</small>
+            </div>
+            <div class="age-modal-kpi is-male">
+                <span>ประชากรชาย</span>
+                <strong id="ageModalMale">0</strong>
+                <small id="ageModalMalePct">0%</small>
+            </div>
+            <div class="age-modal-kpi is-female">
+                <span>ประชากรหญิง</span>
+                <strong id="ageModalFemale">0</strong>
+                <small id="ageModalFemalePct">0%</small>
+            </div>
+        </section>
+
+        <div class="age-modal-ratio-wrap" aria-label="สัดส่วนประชากรชายและหญิง">
+            <div class="pop-ratio-bar">
+                <div class="pop-ratio-male" id="ageModalRatioMale" style="width:50%;"></div>
+                <div class="pop-ratio-female" id="ageModalRatioFemale" style="width:50%;"></div>
+            </div>
+            <div class="age-modal-ratio-legend">
+                <span><i class="age-dot is-male" aria-hidden="true"></i> ชาย <strong id="ageModalLegendMale">0%</strong></span>
+                <span><i class="age-dot is-female" aria-hidden="true"></i> หญิง <strong id="ageModalLegendFemale">0%</strong></span>
+            </div>
+        </div>
+
+        <section class="age-modal-section" aria-label="สรุป 4 กลุ่มวัยหลัก">
+            <div class="age-modal-sec-head">
+                <h2>สรุป 4 กลุ่มวัยหลัก</h2>
+            </div>
+            <div class="age-modal-stages" id="ageModalStages"></div>
+        </section>
+
+        <section class="age-modal-section" aria-label="รายละเอียดแยกตามช่วงอายุ">
+            <div class="age-modal-sec-head">
+                <h2>รายละเอียดแยกตามช่วงอายุ</h2>
+                <div class="age-modal-view-tabs" role="tablist" aria-label="รูปแบบการแสดงผลช่วงอายุ">
+                    <button type="button" class="age-view-tab is-active" role="tab" aria-selected="true" data-age-view="cards">การ์ดกราฟ</button>
+                    <button type="button" class="age-view-tab" role="tab" aria-selected="false" data-age-view="table">ตารางตัวเลข</button>
+                </div>
+            </div>
+            <div class="age-modal-bands" id="ageModalBandsCards"></div>
+            <div class="age-modal-table-wrap" id="ageModalBandsTableWrap" hidden>
+                <table class="age-modal-table">
+                    <thead>
+                        <tr>
+                            <th>ช่วงอายุ</th>
+                            <th class="num">ชาย</th>
+                            <th class="num">หญิง</th>
+                            <th class="num">รวม</th>
+                            <th class="num">สัดส่วน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ageModalBandsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="age-modal-foot">
+        <span class="age-modal-source" id="ageModalSource">สำนักบริหารการทะเบียน</span>
+        <div class="age-modal-foot-actions">
+            <button type="button" class="age-modal-btn is-secondary" id="ageModalExportBtn">
+                <i data-lucide="download" style="width:15px;height:15px" aria-hidden="true"></i>
+                <span>ส่งออก CSV พื้นที่นี้</span>
+            </button>
+            <form method="dialog">
+                <button type="submit" class="age-modal-btn is-primary">ปิดหน้าต่าง</button>
+            </form>
+        </div>
+    </div>
+</dialog>
+<?php endif; ?>
+
 <script>
 window.populationAreaHierarchy = <?= json_encode($areaHierarchy, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 document.addEventListener('DOMContentLoaded', function () {
+    const fmt = new Intl.NumberFormat('th-TH');
+    const escHtml = function (str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    };
+
+    // Table CSV export
     const btn = document.getElementById('popExportCsvBtn');
     const table = document.querySelector('.population-table');
-    if (!btn || !table) return;
-    btn.addEventListener('click', function () {
-        const csvRows = [];
-        table.querySelectorAll('tr').forEach(function (tr) {
-            const cells = Array.from(tr.children).map(function (cell) {
-                if (cell.classList.contains('age-detail-cell')) return null;
-                const text = (cell.textContent || '').replace(/\s+/g, ' ').trim();
-                return '"' + text.replace(/"/g, '""') + '"';
-            }).filter(function (v) { return v !== null; });
-            if (cells.length) csvRows.push(cells.join(','));
+    if (btn && table) {
+        btn.addEventListener('click', function () {
+            const csvRows = [];
+            table.querySelectorAll('tr').forEach(function (tr) {
+                const cells = Array.from(tr.children).map(function (cell) {
+                    if (cell.classList.contains('age-detail-cell')) return null;
+                    const text = (cell.textContent || '').replace(/\s+/g, ' ').trim();
+                    return '"' + text.replace(/"/g, '""') + '"';
+                }).filter(function (v) { return v !== null; });
+                if (cells.length) csvRows.push(cells.join(','));
+            });
+            const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'sena-population-stats.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         });
-        const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'sena-population-stats.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    // Native <dialog> Age Breakdown Popup
+    const dialog = document.getElementById('ageBreakdownDialog');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+
+    const titleEl = document.getElementById('ageModalTitle');
+    const kickerEl = document.getElementById('ageModalKicker');
+    const sourceEl = document.getElementById('ageModalSource');
+    const totalEl = document.getElementById('ageModalTotal');
+    const maleEl = document.getElementById('ageModalMale');
+    const femaleEl = document.getElementById('ageModalFemale');
+    const malePctEl = document.getElementById('ageModalMalePct');
+    const femalePctEl = document.getElementById('ageModalFemalePct');
+    const ratioMaleEl = document.getElementById('ageModalRatioMale');
+    const ratioFemaleEl = document.getElementById('ageModalRatioFemale');
+    const legendMaleEl = document.getElementById('ageModalLegendMale');
+    const legendFemaleEl = document.getElementById('ageModalLegendFemale');
+    const stagesEl = document.getElementById('ageModalStages');
+    const cardsEl = document.getElementById('ageModalBandsCards');
+    const tableWrapEl = document.getElementById('ageModalBandsTableWrap');
+    const tableBodyEl = document.getElementById('ageModalBandsTableBody');
+    const exportBtn = document.getElementById('ageModalExportBtn');
+    const viewTabs = Array.from(dialog.querySelectorAll('[data-age-view]'));
+    let currentRowData = null;
+
+    const stageMeta = [
+        { key: '0_14', label: '0–14 ปี', sub: 'วัยเด็ก', tone: 'is-sky' },
+        { key: '15_24', label: '15–24 ปี', sub: 'วัยเยาวชน', tone: 'is-teal' },
+        { key: '25_59', label: '25–59 ปี', sub: 'วัยทำงาน', tone: 'is-violet' },
+        { key: '60_plus', label: '60+ ปี', sub: 'ผู้สูงอายุ', tone: 'is-amber' }
+    ];
+
+    function setAgeView(mode) {
+        const isTable = mode === 'table';
+        cardsEl.hidden = isTable;
+        tableWrapEl.hidden = !isTable;
+        viewTabs.forEach(function (tab) {
+            const active = tab.dataset.ageView === mode;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+    }
+
+    viewTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            setAgeView(tab.dataset.ageView || 'cards');
+        });
+    });
+
+    function openAgeModal(data) {
+        currentRowData = data;
+        const total = Number(data.total || 0);
+        const male = Number(data.male || 0);
+        const female = Number(data.female || 0);
+        const mPct = total > 0 ? ((male / total) * 100) : 0;
+        const fPct = total > 0 ? Math.max(0, 100 - mPct) : 0;
+
+        kickerEl.textContent = 'สถิติรายช่วงอายุ · ' + (data.date_label || '');
+        titleEl.textContent = data.title || 'รายละเอียดช่วงอายุ';
+        sourceEl.textContent = 'สำนักบริหารการทะเบียน · ' + [data.level_label, data.date_label].filter(Boolean).join(' · ');
+        totalEl.textContent = fmt.format(total);
+        maleEl.textContent = fmt.format(male);
+        femaleEl.textContent = fmt.format(female);
+        malePctEl.textContent = mPct.toFixed(1) + '%';
+        femalePctEl.textContent = fPct.toFixed(1) + '%';
+        ratioMaleEl.style.width = mPct.toFixed(2) + '%';
+        ratioFemaleEl.style.width = fPct.toFixed(2) + '%';
+        legendMaleEl.textContent = mPct.toFixed(1) + '%';
+        legendFemaleEl.textContent = fPct.toFixed(1) + '%';
+
+        // 4 life stages
+        const summaryObj = data.age_summary || {};
+        stagesEl.innerHTML = stageMeta.map(function (st) {
+            const g = summaryObj[st.key] || { total: 0, male: 0, female: 0 };
+            const stTotal = Number(g.total || 0);
+            const pct = total > 0 ? ((stTotal / total) * 100).toFixed(1) : '0.0';
+            return (
+                '<div class="age-stage-pill ' + st.tone + '">' +
+                    '<div class="age-stage-top"><span>' + st.label + '</span><small>' + st.sub + '</small></div>' +
+                    '<strong>' + fmt.format(stTotal) + '</strong>' +
+                    '<div class="age-stage-foot"><span>' + pct + '%</span><span>ช ' + fmt.format(Number(g.male || 0)) + ' · ญ ' + fmt.format(Number(g.female || 0)) + '</span></div>' +
+                '</div>'
+            );
+        }).join('');
+
+        // Detailed age bands
+        const bands = Array.isArray(data.age_bands) ? data.age_bands : [];
+        let maxBandTotal = 0;
+        bands.forEach(function (b) {
+            const bt = Number(b.total || 0);
+            if (bt > maxBandTotal) maxBandTotal = bt;
+        });
+
+        cardsEl.innerHTML = bands.map(function (b) {
+            const bTotal = Number(b.total || 0);
+            const bMale = Number(b.male || 0);
+            const bFemale = Number(b.female || 0);
+            const sharePct = total > 0 ? ((bTotal / total) * 100).toFixed(1) : '0.0';
+            const relWidth = maxBandTotal > 0 ? Math.max(bTotal > 0 ? 4 : 0, (bTotal / maxBandTotal) * 100) : 0;
+            const maleShare = bTotal > 0 ? ((bMale / bTotal) * 100) : 50;
+            const femaleShare = bTotal > 0 ? Math.max(0, 100 - maleShare) : 50;
+            const isPeak = maxBandTotal > 0 && bTotal === maxBandTotal;
+
+            return (
+                '<article class="age-band-card' + (isPeak ? ' is-peak' : '') + '">' +
+                    '<div class="age-band-head">' +
+                        '<div class="age-band-label">' +
+                            '<strong>' + escHtml(b.label) + ' ปี</strong>' +
+                            (isPeak ? '<span class="age-peak-badge">กลุ่มใหญ่ที่สุด</span>' : '') +
+                        '</div>' +
+                        '<span class="age-band-pct">' + sharePct + '%</span>' +
+                    '</div>' +
+                    '<div class="age-band-total">' + fmt.format(bTotal) + ' <small>คน</small></div>' +
+                    '<div class="age-band-track" aria-hidden="true">' +
+                        '<div class="age-band-bar" style="width:' + relWidth.toFixed(1) + '%;">' +
+                            '<span class="is-male" style="width:' + maleShare.toFixed(1) + '%;"></span>' +
+                            '<span class="is-female" style="width:' + femaleShare.toFixed(1) + '%;"></span>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="age-band-gender">' +
+                        '<span><i class="age-dot is-male" aria-hidden="true"></i> ชาย ' + fmt.format(bMale) + '</span>' +
+                        '<span><i class="age-dot is-female" aria-hidden="true"></i> หญิง ' + fmt.format(bFemale) + '</span>' +
+                    '</div>' +
+                '</article>'
+            );
+        }).join('');
+
+        tableBodyEl.innerHTML = bands.map(function (b) {
+            const bTotal = Number(b.total || 0);
+            const pct = total > 0 ? ((bTotal / total) * 100).toFixed(1) : '0.0';
+            return (
+                '<tr>' +
+                    '<td><strong>' + escHtml(b.label) + ' ปี</strong></td>' +
+                    '<td class="num">' + fmt.format(Number(b.male || 0)) + '</td>' +
+                    '<td class="num">' + fmt.format(Number(b.female || 0)) + '</td>' +
+                    '<td class="num"><strong>' + fmt.format(bTotal) + '</strong></td>' +
+                    '<td class="num">' + pct + '%</td>' +
+                '</tr>'
+            );
+        }).join('') + (
+            '<tr class="is-total-row">' +
+                '<td><strong>รวมทั้งหมด</strong></td>' +
+                '<td class="num"><strong>' + fmt.format(male) + '</strong></td>' +
+                '<td class="num"><strong>' + fmt.format(female) + '</strong></td>' +
+                '<td class="num"><strong>' + fmt.format(total) + '</strong></td>' +
+                '<td class="num"><strong>100.0%</strong></td>' +
+            '</tr>'
+        );
+
+        setAgeView('cards');
+        const bodyEl = document.getElementById('ageModalBody');
+        if (bodyEl) bodyEl.scrollTop = 0;
+        dialog.showModal();
+    }
+
+    document.addEventListener('click', function (e) {
+        const trigger = e.target.closest('[data-age-modal-open]');
+        if (!trigger) return;
+        try {
+            const parsed = JSON.parse(trigger.getAttribute('data-age-row') || '{}');
+            openAgeModal(parsed);
+        } catch (err) {
+            // Ignore malformed row data
+        }
+    });
+
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+            if (!currentRowData) return;
+            const bands = Array.isArray(currentRowData.age_bands) ? currentRowData.age_bands : [];
+            const total = Number(currentRowData.total || 0);
+            const lines = ['"ช่วงอายุ","ชาย","หญิง","รวม","ร้อยละ"'];
+            bands.forEach(function (b) {
+                const bt = Number(b.total || 0);
+                const pct = total > 0 ? ((bt / total) * 100).toFixed(1) : '0.0';
+                lines.push([
+                    '"' + String(b.label || '').replace(/"/g, '""') + ' ปี"',
+                    Number(b.male || 0),
+                    Number(b.female || 0),
+                    bt,
+                    '"' + pct + '%"'
+                ].join(','));
+            });
+            lines.push(['"รวมทั้งหมด"', Number(currentRowData.male || 0), Number(currentRowData.female || 0), total, '"100.0%"'].join(','));
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'age-breakdown-' + (currentRowData.title || 'area').replace(/[^\wก-๙-]+/g, '-').slice(0, 40) + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        });
+    }
+
+    // Light-dismiss fallback for Safari where <dialog closedby="any"> is not yet supported
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const isOutside = function (e) {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', function (e) {
+            pressedOutside = isOutside(e);
+        });
+        dialog.addEventListener('pointerup', function (e) {
+            if (pressedOutside && isOutside(e)) {
+                dialog.close();
+            }
+            pressedOutside = false;
+        });
+    }
+
+    dialog.addEventListener('close', function () {
+        dialog.returnValue = '';
     });
 });
 </script>
