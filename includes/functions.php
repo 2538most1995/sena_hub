@@ -591,7 +591,7 @@ function getActiveBanners() {
  */
 function getQuickLinks() {
     $db = getDB();
-    $stmt = $db->query("SELECT * FROM quick_links WHERE is_active = 1 ORDER BY sort_order ASC");
+    $stmt = $db->query("SELECT * FROM quick_links WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
     return $stmt->fetchAll();
 }
 

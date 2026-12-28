@@ -152,30 +152,65 @@ function smartSidebarContext(?array $menus = null, ?array $executives = null, ?a
 function smartSidebarSyncQuickLinksNode(array $node, array $quickLinkNodes): array {
     if (($node['type'] ?? '') === 'home_quick_links') {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-        $present = [];
-        $presentIds = [];
+        $existingByKey = [];
+        $customChildren = [];
+        $usedIds = [];
+
         foreach ($children as $child) {
-            $sk = (string)($child['props']['sourceKey'] ?? '');
-            if ($sk !== '') {
-                $present[$sk] = true;
+            if (!is_array($child)) {
+                continue;
             }
-            $cid = (string)($child['id'] ?? '');
-            if ($cid !== '') {
-                $presentIds[$cid] = true;
+            $sk = (string)($child['props']['sourceKey'] ?? '');
+            if ($sk !== '' && str_starts_with($sk, 'quick-') && !isset($existingByKey[$sk])) {
+                $existingByKey[$sk] = $child;
+            } else {
+                $customChildren[] = $child;
             }
         }
+
+        // Order all active DB-backed quick links strictly by backend sort_order ASC, id ASC,
+        // while preserving any existing Smart CMS node styling/props overrides.
+        $ordered = [];
         foreach ($quickLinkNodes as $freshNode) {
             $sk = (string)($freshNode['props']['sourceKey'] ?? '');
-            $fid = (string)($freshNode['id'] ?? '');
-            if ($sk !== '' && !isset($present[$sk]) && ($fid === '' || !isset($presentIds[$fid]))) {
-                $children[] = $freshNode;
-                $present[$sk] = true;
-                if ($fid !== '') {
-                    $presentIds[$fid] = true;
-                }
+            if ($sk === '') {
+                continue;
             }
+            $picked = $existingByKey[$sk] ?? $freshNode;
+            $pid = (string)($picked['id'] ?? '');
+            if ($pid !== '' && isset($usedIds[$pid])) {
+                continue;
+            }
+            if ($pid !== '') {
+                $usedIds[$pid] = true;
+            }
+            $ordered[] = $picked;
+            unset($existingByKey[$sk]);
         }
-        $node['children'] = $children;
+
+        // Keep manual/non-DB links and any deactivated DB nodes intact at the tail.
+        foreach ($customChildren as $child) {
+            $cid = (string)($child['id'] ?? '');
+            if ($cid !== '' && isset($usedIds[$cid])) {
+                continue;
+            }
+            if ($cid !== '') {
+                $usedIds[$cid] = true;
+            }
+            $ordered[] = $child;
+        }
+        foreach ($existingByKey as $staleChild) {
+            $cid = (string)($staleChild['id'] ?? '');
+            if ($cid !== '' && isset($usedIds[$cid])) {
+                continue;
+            }
+            if ($cid !== '') {
+                $usedIds[$cid] = true;
+            }
+            $ordered[] = $staleChild;
+        }
+
+        $node['children'] = $ordered;
         return $node;
     }
     if (!empty($node['children']) && is_array($node['children'])) {
