@@ -142,11 +142,53 @@ function smartSidebarContext(?array $menus = null, ?array $executives = null, ?a
     $defaults['home_nav'][''] ??= ['title'=>'เมนูนำทาง','icon'=>'menu'];
     $defaults['home_categories'][''] ??= ['title'=>'หมวดหมู่ข่าว','icon'=>'tag'];
     $defaults['home_quick_links'][''] ??= ['title'=>'ลิงก์รูปภาพ','icon'=>'link'];
-    return $cached = compact('roots','defaults','sourceRows');
+    $quickLinkNodes = $buttons;
+    return $cached = compact('roots','defaults','sourceRows','quickLinkNodes');
+}
+
+function smartSidebarSyncQuickLinksNode(array $node, array $quickLinkNodes): array {
+    if (($node['type'] ?? '') === 'home_quick_links') {
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $present = [];
+        foreach ($children as $child) {
+            $sk = (string)($child['props']['sourceKey'] ?? '');
+            if ($sk !== '') {
+                $present[$sk] = true;
+            }
+        }
+        foreach ($quickLinkNodes as $freshNode) {
+            $sk = (string)($freshNode['props']['sourceKey'] ?? '');
+            if ($sk !== '' && !isset($present[$sk])) {
+                $children[] = $freshNode;
+                $present[$sk] = true;
+            }
+        }
+        $node['children'] = $children;
+        return $node;
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as $idx => $child) {
+            if (is_array($child)) {
+                $node['children'][$idx] = smartSidebarSyncQuickLinksNode($child, $quickLinkNodes);
+            }
+        }
+    }
+    return $node;
 }
 
 function smartSidebarHydrate(array $document): array {
-    if (!isset($document['regions'])) $document['regions'] = smartSidebarContext()['roots'];
+    $ctx = smartSidebarContext();
+    if (!isset($document['regions'])) {
+        $document['regions'] = $ctx['roots'];
+        return $document;
+    }
+    if (!empty($ctx['quickLinkNodes']) && is_array($document['regions'])) {
+        foreach ($document['regions'] as $side => $regionNode) {
+            if (is_array($regionNode)) {
+                $document['regions'][$side] = smartSidebarSyncQuickLinksNode($regionNode, $ctx['quickLinkNodes']);
+            }
+        }
+    }
     return $document;
 }
 
@@ -254,6 +296,11 @@ function smartRenderSidebarNode(array $node, callable $render, callable $attribu
             .$edit('title',$title).'</div><div data-smart-grid-content>'.$output($menuDepth+1).'</div></div>';
     }
     if ($type === 'home_executives' || $type === 'home_categories' || $type === 'home_quick_links') {
+        if ($type === 'home_quick_links' && !empty($context['quickLinkNodes'])) {
+            $syncedNode = smartSidebarSyncQuickLinksNode($node, $context['quickLinkNodes']);
+            $children = $syncedNode['children'];
+            $output = fn(int $depth): string => implode('',array_map(fn(array $child): string => $render($child,$depth),$children));
+        }
         [$wrap,$list,$fallback] = match($type) {
             'home_executives' => ['sidebar-executives-widget','sidebar-executives-list','award'],
             'home_categories' => ['sidebar-categories','sidebar-cat-list','tag'],
