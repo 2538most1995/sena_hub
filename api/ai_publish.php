@@ -19,6 +19,7 @@ require_once __DIR__ . '/../includes/sena_official_docs_library.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
 require_once __DIR__ . '/../includes/agency_calendar.php';
+require_once __DIR__ . '/../includes/favicon_fetcher.php';
 
 function aiPubJson(array $payload, int $status = 200): never {
     http_response_code($status);
@@ -224,9 +225,10 @@ try {
         aiPubJson([
             'ok' => true,
             'service' => 'SENA Digital Hub AI Auto-Publisher API',
-            'api_version' => '2.1',
+            'api_version' => '2.2',
             'supports_multipart' => true,
             'supports_calendar_batch' => true,
+            'supports_links' => true,
             'drive_connected' => !empty($gdCfg['is_connected']),
             'upload_max_filesize' => (string)ini_get('upload_max_filesize'),
             'post_max_size' => (string)ini_get('post_max_size'),
@@ -804,6 +806,100 @@ try {
         ]);
     }
 
+    // ─── 6C. PUBLISH OR UPDATE QUICK LINK (quick_links) ───
+    if ($action === 'publish_link' || $action === 'update_link') {
+        $linkId = (int)($data['id'] ?? 0);
+        $title = mb_substr(trim((string)($data['title'] ?? '')), 0, 255, 'UTF-8');
+        $rawLinkUrl = trim((string)($data['url'] ?? ($data['link'] ?? '')));
+        if ($rawLinkUrl !== '' && !str_starts_with($rawLinkUrl, '/') && !preg_match('#^[a-z][a-z0-9+.-]*://#i', $rawLinkUrl)) {
+            $rawLinkUrl = 'https://' . ltrim($rawLinkUrl, '/');
+        }
+        $linkUrl = normalizeUrlValue($rawLinkUrl);
+        if ($title === '' || $linkUrl === '' || $linkUrl === '#') {
+            aiPubJson(['ok' => false, 'error' => 'กรุณาระบุชื่อลิงก์ (title) และ URL ให้ถูกต้อง'], 422);
+        }
+
+        $icon = normalizeLucideIconName((string)($data['icon'] ?? 'link'), 'link');
+        $color = normalizeHexColor((string)($data['color'] ?? '#3b82f6'), '#3b82f6');
+        $sortOrder = (int)($data['sort_order'] ?? 0);
+        $isActive = array_key_exists('is_active', $data) ? ((int)!empty($data['is_active'])) : 1;
+        $requestedIconType = strtolower(trim((string)($data['icon_type'] ?? '')));
+        $autoFavicon = array_key_exists('auto_favicon', $data) ? !empty($data['auto_favicon']) : ($requestedIconType !== 'lucide');
+
+        $imageUrl = '';
+        $faviconAutoFetched = false;
+        $iconFileKey = !empty($_FILES['icon_file']['name']) ? 'icon_file'
+            : (!empty($_FILES['image']['name']) ? 'image'
+            : (!empty($_FILES['file']['name']) ? 'file' : ''));
+
+        if ($iconFileKey !== '') {
+            $upIcon = senaSaveUploadedQuickLinkIcon($_FILES[$iconFileKey]);
+            if (empty($upIcon['success'])) {
+                aiPubJson(['ok' => false, 'error' => (string)($upIcon['message'] ?? 'อัปโหลดรูปไอคอนไม่สำเร็จ')], 422);
+            }
+            $imageUrl = (string)$upIcon['path'];
+        } else {
+            $explicitImg = $resolveDriveImageUrl($data, 'drive_image_id', 'image_url');
+            if ($explicitImg !== '') {
+                $imageUrl = $explicitImg;
+            } elseif (!empty($data['image_url']) && is_string($data['image_url'])) {
+                $imageUrl = sanitizeQuickLinkImageUrl($data['image_url']);
+            }
+        }
+
+        // Auto-fetch website favicon when using image/default mode and no custom image supplied
+        if ($imageUrl === '' && $autoFavicon && preg_match('#^https?://#i', $linkUrl)) {
+            $favRes = senaFetchAndCacheWebsiteFavicon($linkUrl);
+            if (!empty($favRes['success']) && !empty($favRes['favicon'])) {
+                $imageUrl = (string)$favRes['favicon'];
+                $faviconAutoFetched = true;
+            }
+        }
+
+        $iconType = ($requestedIconType === 'lucide') ? 'lucide' : ($imageUrl !== '' ? 'image' : 'lucide');
+
+        // Optional idempotent upsert by URL when adding without explicit id
+        if ($linkId <= 0 && !empty($data['upsert'])) {
+            $dupSt = $db->prepare('SELECT id FROM quick_links WHERE url = ? LIMIT 1');
+            $dupSt->execute([$linkUrl]);
+            $foundId = (int)$dupSt->fetchColumn();
+            if ($foundId > 0) {
+                $linkId = $foundId;
+            }
+        }
+
+        if ($linkId > 0) {
+            $stmt = $db->prepare(
+                'UPDATE quick_links SET title = ?, url = ?, icon_type = ?, image_url = ?, icon = ?, color = ?, sort_order = ?, is_active = ? WHERE id = ?'
+            );
+            $stmt->execute([$title, $linkUrl, $iconType, $imageUrl !== '' ? $imageUrl : null, $icon, $color, $sortOrder, $isActive, $linkId]);
+            $savedId = $linkId;
+            $msg = 'อัปเดตลิงก์ด่วนเรียบร้อยแล้ว';
+        } else {
+            $stmt = $db->prepare(
+                'INSERT INTO quick_links (title, url, icon_type, image_url, icon, color, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([$title, $linkUrl, $iconType, $imageUrl !== '' ? $imageUrl : null, $icon, $color, $sortOrder, $isActive]);
+            $savedId = (int)$db->lastInsertId();
+            $msg = 'เพิ่มลิงก์ด่วนเรียบร้อยแล้ว';
+        }
+
+        aiPubJson([
+            'ok' => true,
+            'module' => 'quick_links',
+            'id' => $savedId,
+            'updated' => $linkId > 0,
+            'title' => $title,
+            'url' => $linkUrl,
+            'icon_type' => $iconType,
+            'image_url' => $imageUrl,
+            'favicon_auto_fetched' => $faviconAutoFetched,
+            'web_url' => $siteBaseUrl . '/information.php',
+            'home_url' => $siteBaseUrl . '/',
+            'message' => $msg,
+        ]);
+    }
+
     // ─── 7. LIST RECENT ITEMS ───
     if ($action === 'list_recent') {
         $module = trim((string)($data['module'] ?? 'downloads'));
@@ -817,6 +913,8 @@ try {
             'articles' => "SELECT id, title, image, is_active, created_at FROM articles ORDER BY id DESC LIMIT {$limit}",
             'monthly_reports' => "SELECT id, title, report_month, media_type, media_url, cover_image, is_active FROM monthly_reports ORDER BY id DESC LIMIT {$limit}",
             'calendar' => "SELECT id, title, category, start_date, end_date, location, is_active FROM agency_calendar_events ORDER BY id DESC LIMIT {$limit}",
+            'links' => "SELECT id, title, url, icon_type, image_url, icon, color, sort_order, is_active FROM quick_links ORDER BY sort_order ASC, id DESC LIMIT {$limit}",
+            'quick_links' => "SELECT id, title, url, icon_type, image_url, icon, color, sort_order, is_active FROM quick_links ORDER BY sort_order ASC, id DESC LIMIT {$limit}",
         ];
         if (!isset($sqlMap[$module])) {
             aiPubJson(['ok' => false, 'error' => 'ไม่รองรับ module: ' . $module], 422);
@@ -885,6 +983,10 @@ try {
             }
         } elseif ($module === 'calendar') {
             $st = $db->prepare('DELETE FROM agency_calendar_events WHERE id = ?');
+            $st->execute([$id]);
+            $deleted = $st->rowCount() > 0;
+        } elseif ($module === 'links' || $module === 'quick_links') {
+            $st = $db->prepare('DELETE FROM quick_links WHERE id = ?');
             $st->execute([$id]);
             $deleted = $st->rowCount() > 0;
         } else {

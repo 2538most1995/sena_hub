@@ -3,6 +3,7 @@
  * Admin - จัดการลิงก์ด่วน
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/favicon_fetcher.php';
 requireLogin();
 
 if (!function_exists('sanitizeQuickLinkImageUrl')) {
@@ -25,7 +26,8 @@ $db = getDB();
 $action = $_GET['action'] ?? 'list';
 $id = (int)($_GET['id'] ?? 0);
 $message = $_SESSION['message'] ?? '';
-unset($_SESSION['message']);
+$messageType = $_SESSION['message_type'] ?? 'success';
+unset($_SESSION['message'], $_SESSION['message_type']);
 
 $icons = [
     'link', 'mail', 'database', 'calculator', 'wallet', 'book-open', 'folder',
@@ -43,12 +45,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $iconType = (($_POST['icon_type'] ?? 'lucide') === 'image') ? 'image' : 'lucide';
     $imageUrl = sanitizeQuickLinkImageUrl($_POST['image_url'] ?? '');
+
+    // Allow administrator to upload a custom Favorite Icon image directly
+    if (!empty($_FILES['icon_file']['name'])) {
+        $uploadRes = senaSaveUploadedQuickLinkIcon($_FILES['icon_file']);
+        if (!empty($uploadRes['success'])) {
+            $imageUrl = (string)$uploadRes['path'];
+            $iconType = 'image';
+        } else {
+            $_SESSION['message'] = (string)($uploadRes['message'] ?? 'อัปโหลดรูปไอคอนไม่สำเร็จ');
+            $_SESSION['message_type'] = 'danger';
+            $redirect = BASE_URL . '/admin/links.php?action=' . ($_POST['form_action'] === 'edit' ? 'edit&id=' . (int)($_POST['id'] ?? 0) : 'add');
+            header('Location: ' . $redirect);
+            exit;
+        }
+    }
+
     if ($iconType === 'image' && $imageUrl === '') {
         $iconType = 'lucide';
     }
 
     if ($title === '' || $url === '#') {
         $_SESSION['message'] = 'กรุณากรอกชื่อและ URL ให้ครบถ้วน';
+        $_SESSION['message_type'] = 'danger';
         $redirect = BASE_URL . '/admin/links.php?action=' . ($_POST['form_action'] === 'edit' ? 'edit&id=' . (int)($_POST['id'] ?? 0) : 'add');
         header('Location: ' . $redirect);
         exit;
@@ -108,8 +127,8 @@ include __DIR__ . '/includes/admin_sidebar.php';
 ?>
 
 <?php if ($message): ?>
-    <div class="alert alert-success">
-        <i data-lucide="check-circle" style="width:18px;height:18px;flex-shrink:0"></i>
+    <div class="alert alert-<?= e($messageType) ?>">
+        <i data-lucide="<?= $messageType === 'danger' ? 'alert-circle' : 'check-circle' ?>" style="width:18px;height:18px;flex-shrink:0"></i>
         <?= e($message) ?>
     </div>
 <?php endif; ?>
@@ -192,7 +211,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         </a>
     </div>
     <div class="card-body">
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= (int)$item['id'] ?>"><?php endif; ?>
             <input type="hidden" name="image_url" id="imageUrlInput" value="<?= e($itemImageUrl) ?>">
@@ -219,12 +238,21 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <div class="quick-link-icon-mode">
                     <label>
                         <input type="radio" name="icon_type" value="image" <?= $itemIconType === 'image' ? 'checked' : '' ?>>
-                        ใช้ Favorite Icon จากเว็บไซต์
+                        ใช้ Favorite Icon / รูปไอคอนที่อัปโหลดเอง
                     </label>
                     <label>
                         <input type="radio" name="icon_type" value="lucide" <?= $itemIconType === 'lucide' ? 'checked' : '' ?>>
                         เลือกไอคอนเอง
                     </label>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
+                    <label class="btn btn-sm btn-outline" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                        <i data-lucide="upload" style="width:14px;height:14px"></i>
+                        <span>อัปโหลดรูปไอคอนเอง</span>
+                        <input type="file" name="icon_file" id="iconFileInput" accept=".png,.jpg,.jpeg,.webp,.gif,.ico,.svg,image/*" style="display:none;">
+                    </label>
+                    <span class="quick-link-help" style="margin:0;">รองรับ PNG, JPG, WEBP, GIF, ICO, SVG (ไม่เกิน 2 MB) หรือกดปุ่ม "ดึง Favicon" ด้านบน</span>
                 </div>
 
                 <div class="quick-link-favicon-preview <?= $itemImageUrl !== '' ? '' : 'is-hidden' ?>" id="faviconPreviewWrap">
@@ -283,6 +311,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     const urlInput = document.getElementById('quickLinkUrlInput');
     const fetchButton = document.getElementById('fetchFaviconBtn');
     const imageUrlInput = document.getElementById('imageUrlInput');
+    const iconFileInput = document.getElementById('iconFileInput');
     const previewWrap = document.getElementById('faviconPreviewWrap');
     const previewImage = document.getElementById('faviconPreviewImage');
     const statusBox = document.getElementById('faviconStatus');
@@ -293,6 +322,8 @@ include __DIR__ . '/includes/admin_sidebar.php';
     if (!iconTypeRadios.length) {
         return;
     }
+
+    let hasUploadedLocalPreview = false;
 
     const resolveQuickLinkImageSrc = (path) => {
         path = String(path || '').trim();
@@ -328,7 +359,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 
     const updateIconModeUI = () => {
         const mode = getIconType();
-        const hasImage = !!(imageUrlInput && imageUrlInput.value);
+        const hasImage = !!(imageUrlInput && imageUrlInput.value) || hasUploadedLocalPreview;
 
         if (manualIconWrap) {
             manualIconWrap.style.display = mode === 'lucide' ? '' : 'none';
@@ -346,11 +377,48 @@ include __DIR__ . '/includes/admin_sidebar.php';
     };
 
     iconTypeRadios.forEach((radio) => {
-        radio.addEventListener('change', updateIconModeUI);
+        radio.addEventListener('change', () => {
+            updateIconModeUI();
+            if (radio.checked && radio.value === 'image' && (!imageUrlInput || !imageUrlInput.value) && !hasUploadedLocalPreview && urlInput && urlInput.value.trim() && fetchButton) {
+                fetchButton.click();
+            }
+        });
     });
+
+    if (iconFileInput) {
+        iconFileInput.addEventListener('change', () => {
+            const file = iconFileInput.files && iconFileInput.files[0];
+            if (!file) {
+                return;
+            }
+            if (file.size > 2 * 1024 * 1024) {
+                setStatus('error', 'ไฟล์ไอคอนต้องมีขนาดไม่เกิน 2 MB');
+                iconFileInput.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                hasUploadedLocalPreview = true;
+                if (previewImage && ev.target && ev.target.result) {
+                    previewImage.src = String(ev.target.result);
+                }
+                const imageMode = document.querySelector('input[name="icon_type"][value="image"]');
+                if (imageMode) {
+                    imageMode.checked = true;
+                }
+                updateIconModeUI();
+                setStatus('success', 'เลือกไฟล์ไอคอน "' + file.name + '" แล้ว กดปุ่มบันทึกเพื่อใช้งาน');
+            };
+            reader.readAsDataURL(file);
+        });
+    }
 
     if (clearButton) {
         clearButton.addEventListener('click', () => {
+            hasUploadedLocalPreview = false;
+            if (iconFileInput) {
+                iconFileInput.value = '';
+            }
             if (imageUrlInput) {
                 imageUrlInput.value = '';
             }
@@ -362,7 +430,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 manualMode.checked = true;
             }
             updateIconModeUI();
-            setStatus('warning', 'ลบรูปไอคอนแล้ว กรุณาเลือกไอคอนเอง');
+            setStatus('warning', 'ลบรูปไอคอนแล้ว สามารถอัปโหลดใหม่ ดึง Favicon หรือเลือกไอคอนเองได้');
         });
     }
 

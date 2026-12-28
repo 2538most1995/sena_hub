@@ -2,9 +2,9 @@
 name: sena-web-publisher
 description: >-
   อัปโหลดและเผยแพร่เอกสาร หนังสือราชการ ประกาศจัดซื้อจัดจ้าง ข่าวพร้อมอัลบั้มภาพ
-  จดหมายข่าว บทความ รายงานผลประจำเดือน และกิจกรรมปฏิทิน (เดี่ยว/ทั้งเดือน/แก้ไข/ลบ)
-  ขึ้นเว็บไซต์ สกร.ระดับอำเภอเสนา (krumost.com/sena_hub/) ทันทีใน 1 ขั้นตอน
-  ใช้เมื่อผู้ใช้แนบไฟล์ ส่งลิงก์ หรือพิมพ์กำหนดการแล้วสั่งให้อัปขึ้นเว็บ ลงข่าว หรือลงปฏิทิน
+  จดหมายข่าว บทความ รายงานผลประจำเดือน ลิงก์ด่วนสารสนเทศ (ดึง Favicon อัตโนมัติหรืออัปโหลดไอคอนเอง)
+  และกิจกรรมปฏิทิน (เดี่ยว/ทั้งเดือน/แก้ไข/ลบ) ขึ้นเว็บไซต์ สกร.ระดับอำเภอเสนา
+  (krumost.com/sena_hub/) ทันทีใน 1 ขั้นตอน ใช้เมื่อผู้ใช้แนบไฟล์ ส่งลิงก์ หรือพิมพ์กำหนดการแล้วสั่งให้อัปขึ้นเว็บ ลงข่าว ลงลิงก์ด่วน หรือลงปฏิทิน
 ---
 
 # SENA Web Publisher — อัปขึ้นเว็บและปฏิทินทันทีใน 1 ขั้นตอน
@@ -140,11 +140,30 @@ python3 <skill_dir>/scripts/sena_publish.py report \
 
 ---
 
-## 6. ดูรายการล่าสุด / ลบรายการ / แก้ไขปัญหา
+## 6. ลิงก์ด่วน / ระบบสารสนเทศ (`link`) — ดึง Favicon อัตโนมัติ หรืออัปโหลดรูปไอคอนเอง
 
 ```bash
-python3 <skill_dir>/scripts/sena_publish.py list <downloads|procurement|news|newsletters|articles|monthly_reports|calendar> --limit 10
-python3 <skill_dir>/scripts/sena_publish.py delete <downloads|procurement|news|newsletters|articles|monthly_reports|calendar> <ID>
+python3 <skill_dir>/scripts/sena_publish.py link add \
+  --title "DLOE office" \
+  --href "https://sso.dole.go.th/sso/login" \
+  --color "#3b82f6"
+```
+- ระบบจะ **ดึง Favorite Icon จาก URL ปลายทางให้อัตโนมัติ** (รองรับเว็บพาธย่อย เช่น `/sso/login`)
+- ถ้าผู้ใช้แนบไฟล์รูปโลโก้/ไอคอนมาด้วย ให้ใส่ `--icon-file "logo.png"` (รองรับ PNG/JPG/WEBP/GIF/ICO/SVG)
+- ใส่ `--id <ID>` เพื่อแก้ไขลิงก์เดิม หรือ `--upsert` เพื่ออัปเดตลิงก์ที่ URL ซ้ำโดยไม่สร้างใหม่
+- ดูรายการ / ลบลิงก์ด่วน:
+  ```bash
+  python3 <skill_dir>/scripts/sena_publish.py link list --limit 20
+  python3 <skill_dir>/scripts/sena_publish.py link delete <ID>
+  ```
+
+---
+
+## 7. ดูรายการล่าสุด / ลบรายการ / แก้ไขปัญหา
+
+```bash
+python3 <skill_dir>/scripts/sena_publish.py list <downloads|procurement|news|newsletters|articles|monthly_reports|calendar|links> --limit 10
+python3 <skill_dir>/scripts/sena_publish.py delete <downloads|procurement|news|newsletters|articles|monthly_reports|calendar|links> <ID>
 python3 <skill_dir>/scripts/sena_publish.py ping
 ```
 - ทดสอบบนเครื่อง MAMP ใช้ `--target local` วางไว้หน้าคำสั่ง (ค่าเริ่มต้นคือ `prod` = `https://krumost.com/sena_hub/`)

@@ -80,6 +80,8 @@ MIME_FALLBACK = {
     ".png": "image/png",
     ".webp": "image/webp",
     ".gif": "image/gif",
+    ".ico": "image/x-icon",
+    ".svg": "image/svg+xml",
 }
 
 THAI_MONTHS = {
@@ -1137,6 +1139,28 @@ def main():
     p_rep.add_argument("--summary", default="", help="Short summary")
     p_rep.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search first")
 
+    p_link = sub.add_parser("link", aliases=["links"], help="Quick links / information portal add, update, list, or delete")
+    link_sub = p_link.add_subparsers(dest="link_action", required=True)
+
+    p_link_add = link_sub.add_parser("add", help="Add or update a quick link (auto-fetches website favicon or uploads custom icon)")
+    p_link_add.add_argument("--title", required=True, help="Quick link display title")
+    p_link_add.add_argument("--href", "--link", dest="link_url", required=True, help="Target URL (e.g. https://sso.dole.go.th/sso/login)")
+    p_link_add.add_argument("--icon-file", dest="icon_file", default="", help="Optional custom icon file (PNG/JPG/WEBP/ICO/SVG) to upload")
+    p_link_add.add_argument("--icon-url", dest="image_url", default="", help="Optional explicit icon image URL")
+    p_link_add.add_argument("--icon", default="link", help="Fallback Lucide icon name (e.g. globe, book-open, database, link)")
+    p_link_add.add_argument("--color", default="#3b82f6", help="Hex accent color (e.g. #3b82f6)")
+    p_link_add.add_argument("--order", dest="sort_order", type=int, default=0, help="Sort order")
+    p_link_add.add_argument("--no-favicon", action="store_true", help="Disable automatic favicon fetch and use Lucide icon only")
+    p_link_add.add_argument("--id", type=int, default=0, help="Existing quick link ID to update")
+    p_link_add.add_argument("--upsert", action="store_true", help="Update existing link if URL matches")
+    p_link_add.add_argument("--dir", dest="search_dir", help="Optional preferred folder to search for --icon-file")
+
+    p_link_ls = link_sub.add_parser("list", help="List quick links")
+    p_link_ls.add_argument("--limit", type=int, default=20)
+
+    p_link_del = link_sub.add_parser("delete", help="Delete a quick link by ID")
+    p_link_del.add_argument("id", type=int)
+
     # ─── STANDARD / FULL COMMANDS (100% BACKWARD COMPATIBLE) ───
     sub.add_parser("ping", help="Verify API connectivity, multipart support, Drive status, and categories")
 
@@ -1161,6 +1185,8 @@ def main():
         "publish_monthly_report",
         "publish_calendar",
         "publish_calendar_batch",
+        "publish_link",
+        "update_link",
     ]
 
     p_upub = sub.add_parser(
@@ -1189,11 +1215,11 @@ def main():
     p_up.add_argument("--mime-type", help="Optional explicit MIME type")
 
     p_ls = sub.add_parser("list", help="List recent items for a module")
-    p_ls.add_argument("module", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "calendar"])
+    p_ls.add_argument("module", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "calendar", "links"])
     p_ls.add_argument("--limit", type=int, default=10)
 
     p_del = sub.add_parser("delete", help="Delete an item by module and ID (also trashes unused Drive files)")
-    p_del.add_argument("module", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "calendar"])
+    p_del.add_argument("module", choices=["downloads", "procurement", "news", "newsletters", "articles", "monthly_reports", "calendar", "links"])
     p_del.add_argument("id", type=int)
 
     p_set = sub.add_parser("setup", help="Save endpoint URL and API token to config.env")
@@ -1270,6 +1296,34 @@ def main():
             )
         else:
             res = {"ok": False, "error": "Unknown calendar subcommand"}
+    elif args.command in ("link", "links"):
+        if args.link_action == "list":
+            res = call_api(url, token, {"action": "list_recent", "module": "links", "limit": args.limit})
+        elif args.link_action == "delete":
+            res = call_api(url, token, {"action": "delete_item", "module": "links", "id": args.id})
+        elif args.link_action == "add":
+            payload = {
+                "action": "update_link" if args.id > 0 else "publish_link",
+                "title": args.title,
+                "url": args.link_url,
+                "icon": args.icon,
+                "color": args.color,
+                "sort_order": args.sort_order,
+                "auto_favicon": not bool(args.no_favicon),
+                "icon_type": "lucide" if args.no_favicon else "image",
+                "upsert": bool(args.upsert),
+            }
+            if args.id > 0:
+                payload["id"] = args.id
+            if args.image_url:
+                payload["image_url"] = args.image_url
+            if args.icon_file:
+                icon_path = resolve_existing_file(args.icon_file, search_dir=args.search_dir)
+                res = call_api_multipart(url, token, payload, [("icon_file", icon_path)])
+            else:
+                res = call_api(url, token, payload)
+        else:
+            res = {"ok": False, "error": "Unknown link subcommand"}
     elif args.command == "doc":
         payload = {"title": args.title, "doc_category": args.doc_category, "description": args.desc}
         if args.file_type:
