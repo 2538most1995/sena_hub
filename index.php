@@ -97,40 +97,41 @@ $managedSidebars = !empty($smartHome['document']['regions']);
 <?php endif; ?>
 
 <!-- ════════ Citizen Quick Services Strip ════════ -->
-<section class="citizen-services-wrap container" aria-label="บริการด่วนสำหรับประชาชนและนักศึกษา">
+<?php
+require_once __DIR__ . '/includes/citizen_services.php';
+$citizenServices = getCitizenServicesConfig($settings ?? null);
+$citizenServiceItems = array_values(array_filter(
+    $citizenServices['items'] ?? [],
+    static fn(array $tile): bool => !empty($tile['is_active'])
+));
+?>
+<?php if (!empty($citizenServices['enabled']) && (!empty($citizenServiceItems) || !empty($citizenServices['show_search']))): ?>
+<section class="citizen-services-wrap container" aria-label="<?= e($citizenServices['title']) ?>">
     <div class="citizen-services-strip">
         <div class="citizen-services-head">
-            <span class="citizen-services-kicker"><i data-lucide="landmark" style="width:14px;height:14px" aria-hidden="true"></i> บริการด่วนสำหรับประชาชนและนักศึกษา</span>
-            <a href="<?= BASE_URL ?>/search.php" class="citizen-search-pill"><i data-lucide="search" style="width:14px;height:14px" aria-hidden="true"></i> ค้นหาทั้งเว็บไซต์</a>
+            <span class="citizen-services-kicker"><i data-lucide="<?= e($citizenServices['icon']) ?>" style="width:14px;height:14px" aria-hidden="true"></i> <?= e($citizenServices['title']) ?></span>
+            <?php if (!empty($citizenServices['show_search'])): ?>
+                <?php $citizenSearchHref = resolveUrl($citizenServices['search_url']); ?>
+                <a href="<?= e($citizenSearchHref) ?>" class="citizen-search-pill"><i data-lucide="search" style="width:14px;height:14px" aria-hidden="true"></i> <?= e($citizenServices['search_label']) ?></a>
+            <?php endif; ?>
         </div>
-        <div class="citizen-services-grid">
-            <a href="<?= BASE_URL ?>/qualification_learning.php" class="citizen-tile tone-blue">
-                <span class="citizen-tile-icon"><i data-lucide="graduation-cap" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>สมัครเรียน / คุณวุฒิ</strong><small>ประถม · ม.ต้น · ม.ปลาย</small></span>
-            </a>
-            <a href="<?= BASE_URL ?>/services.php" class="citizen-tile tone-emerald">
-                <span class="citizen-tile-icon"><i data-lucide="clipboard-check" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>ศูนย์บริการประชาชน</strong><small>ยื่นคำร้อง · ติดตามสถานะ</small></span>
-            </a>
-            <a href="<?= BASE_URL ?>/services.php?type=complaint#service-submit" class="citizen-tile tone-rose">
-                <span class="citizen-tile-icon"><i data-lucide="shield-alert" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>แจ้งเบาะแส / ร้องเรียน</strong><small>ป้องกันการทุจริต (ITA)</small></span>
-            </a>
-            <a href="<?= BASE_URL ?>/ita.php" class="citizen-tile tone-indigo">
-                <span class="citizen-tile-icon"><i data-lucide="file-check-2" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>ศูนย์ข้อมูล ITA / OIT</strong><small>เปิดเผยข้อมูลสาธารณะ</small></span>
-            </a>
-            <a href="<?= BASE_URL ?>/subdistricts.php" class="citizen-tile tone-amber">
-                <span class="citizen-tile-icon"><i data-lucide="map-pinned" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>ศกร.ระดับตำบล</strong><small>ครบทั้ง 17 ตำบล อ.เสนา</small></span>
-            </a>
-            <a href="<?= BASE_URL ?>/downloads.php" class="citizen-tile tone-slate">
-                <span class="citizen-tile-icon"><i data-lucide="folder-down" aria-hidden="true"></i></span>
-                <span class="citizen-tile-copy"><strong>คลังเอกสาร / คู่มือ</strong><small>แบบฟอร์มและประกาศ</small></span>
-            </a>
+        <?php if (!empty($citizenServiceItems)): ?>
+        <div class="citizen-services-grid" style="--citizen-cols:<?= (int)senaCitizenServicesColumnCount(count($citizenServiceItems)) ?>;">
+            <?php foreach ($citizenServiceItems as $tile): ?>
+                <?php
+                $tileHref = resolveUrl($tile['url']);
+                $tileBlank = ($tile['target'] ?? '_self') === '_blank' && !preg_match('/^(?:mailto:|tel:|sms:)/i', $tileHref);
+                ?>
+                <a href="<?= e($tileHref) ?>"<?= $tileBlank ? ' target="_blank" rel="noopener noreferrer"' : '' ?> class="citizen-tile tone-<?= e($tile['tone']) ?>">
+                    <span class="citizen-tile-icon"><i data-lucide="<?= e($tile['icon']) ?>" aria-hidden="true"></i></span>
+                    <span class="citizen-tile-copy"><strong><?= e($tile['title']) ?></strong><?php if (($tile['subtitle'] ?? '') !== ''): ?><small><?= e($tile['subtitle']) ?></small><?php endif; ?></span>
+                </a>
+            <?php endforeach; ?>
         </div>
+        <?php endif; ?>
     </div>
 </section>
+<?php endif; ?>
 
 <!-- 3-Column Homepage Layout -->
 <div class="homepage-layout">

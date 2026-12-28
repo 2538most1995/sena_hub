@@ -1279,7 +1279,7 @@ body.mobile-nav-open {
 
 .citizen-services-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--citizen-cols, 6), minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -1346,6 +1346,8 @@ body.mobile-nav-open {
 .citizen-tile.tone-indigo { --tile-accent: #4f46e5; --tile-bg: #e0e7ff; }
 .citizen-tile.tone-amber { --tile-accent: #b45309; --tile-bg: #fef3c7; }
 .citizen-tile.tone-slate { --tile-accent: #334155; --tile-bg: #e2e8f0; }
+.citizen-tile.tone-purple { --tile-accent: #7c3aed; --tile-bg: #f3e8ff; }
+.citizen-tile.tone-teal { --tile-accent: #0f766e; --tile-bg: #ccfbf1; }
 
 @media (max-width: 1200px) {
     .citizen-services-wrap { padding-inline: 16px; }

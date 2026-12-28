@@ -27,6 +27,7 @@ $navGroups = [
         ['cms_builder', 'แก้ไขหน้าแรก', 'layout-template', 'โครงสร้าง จัดวาง ตั้งค่า ฟอนต์ Smart CMS', ['smart_builder', 'smart_settings'], '?slug=home'],
         ['sidebar_builder', 'จัดการ Sidebar', 'panel-left', 'แถบข้าง เทมเพลต วิดเจ็ต', [], '?slug=home'],
         ['banners', 'แบนเนอร์', 'image', 'ภาพสไลด์ banner'],
+        ['citizen_services', 'บริการด่วนประชาชน', 'landmark', 'บริการด่วน ประชาชน นักศึกษา สมัครเรียน ศูนย์บริการ แถบหน้าแรก citizen quick services'],
         ['cms_media', 'คลังสื่อ', 'gallery-horizontal-end', 'media library รูปภาพ อัปโหลด'],
         ['downloads', 'เอกสารและดาวน์โหลด', 'download', 'ไฟล์ download'],
         ['gdrive_storage', 'คลังเก็บไฟล์ Google Drive', 'cloud-upload', 'google drive พื้นที่เซิร์ฟเวอร์ สำรองไฟล์ apps script sena_hub'],
