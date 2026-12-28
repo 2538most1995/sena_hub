@@ -125,9 +125,12 @@ function smartSidebarContext(?array $menus = null, ?array $executives = null, ?a
             'color'=>$colors[$index%count($colors)]];
         $buttons[] = $create('home_quick_link','quick-'.$item['id'],$fields,$item);
     }
+    $subdistrictsNode = $create('sidebar_subdistricts','subdistricts',['title'=>'ศกร.ระดับตำบล (17 ตำบล)','limit'=>17]);
+    $subdistrictsNode['props'] = ['title'=>'ศกร.ระดับตำบล (17 ตำบล)','limit'=>17];
     $roots = [
         'left'=>$create('home_sidebar','left',[],[],[
             $create('home_nav','navigation',['title'=>'เมนูนำทาง','icon'=>'menu'],[],$navNodes($menus)),
+            $subdistrictsNode,
         ]),
         'right'=>$create('home_sidebar','right',[],[],[
             $create('home_executives','executives',['title'=>(string)($settings['sidebar_executives_title'] ?? 'ผู้บริหาร'),'icon'=>'award'],[],$people),
@@ -176,16 +179,38 @@ function smartSidebarSyncQuickLinksNode(array $node, array $quickLinkNodes): arr
     return $node;
 }
 
+function smartSidebarReplaceLeftQuickLinks(array $node): array {
+    if (($node['type'] ?? '') === 'home_quick_links') {
+        $node['type'] = 'sidebar_subdistricts';
+        $node['props'] = ['title' => 'ศกร.ระดับตำบล (17 ตำบล)', 'limit' => 17];
+        $node['children'] = [];
+        return $node;
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as $idx => $child) {
+            if (is_array($child)) {
+                $node['children'][$idx] = smartSidebarReplaceLeftQuickLinks($child);
+            }
+        }
+    }
+    return $node;
+}
+
 function smartSidebarHydrate(array $document): array {
     $ctx = smartSidebarContext();
     if (!isset($document['regions'])) {
         $document['regions'] = $ctx['roots'];
         return $document;
     }
-    if (!empty($ctx['quickLinkNodes']) && is_array($document['regions'])) {
-        foreach ($document['regions'] as $side => $regionNode) {
-            if (is_array($regionNode)) {
-                $document['regions'][$side] = smartSidebarSyncQuickLinksNode($regionNode, $ctx['quickLinkNodes']);
+    if (is_array($document['regions'])) {
+        if (isset($document['regions']['left']) && is_array($document['regions']['left'])) {
+            $document['regions']['left'] = smartSidebarReplaceLeftQuickLinks($document['regions']['left']);
+        }
+        if (!empty($ctx['quickLinkNodes'])) {
+            foreach ($document['regions'] as $side => $regionNode) {
+                if ($side !== 'left' && is_array($regionNode)) {
+                    $document['regions'][$side] = smartSidebarSyncQuickLinksNode($regionNode, $ctx['quickLinkNodes']);
+                }
             }
         }
     }
@@ -244,6 +269,10 @@ function smartRenderSidebarNode(array $node, callable $render, callable $attribu
         $style = $template ? '--smc-side-accent:'.$template['accent'].';--smc-side-surface:'.$template['surface']
             .';--smc-side-ink:'.$template['ink'].';' : '';
         $side = $id === smartSidebarRootIds()['left'] ? 'left' : 'right';
+        if ($side === 'left' && !empty($children)) {
+            $children = array_map(static fn($child) => is_array($child) ? smartSidebarReplaceLeftQuickLinks($child) : $child, $children);
+            $output = fn(int $depth): string => implode('',array_map(fn(array $child): string => $render($child,$depth),$children));
+        }
         $before = $after = '';
         if (($template['side'] ?? '') === $side) {
             $class .= ' sena-sidebar-modern';

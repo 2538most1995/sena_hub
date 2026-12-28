@@ -12,6 +12,7 @@ function smartSidebarWidgetRegistry(): array {
             'year'=>smartField('ปีงบประมาณ (เว้นว่างเพื่อใช้ปีล่าสุด)')]],
         'sidebar_carousel'=>['ภาพและแบนเนอร์แบบสไลด์',['limit'=>smartField('จำนวนภาพ','number',4)]],
         'sidebar_contact'=>['ช่องทางติดต่อ',[]],
+        'sidebar_subdistricts'=>['ศกร.ระดับตำบล (17 ตำบล)',['limit'=>smartField('จำนวนตำบลที่แสดง','number',17)]],
         'sidebar_qr'=>['คิวอาร์โค้ด',['image'=>smartField('URL ภาพคิวอาร์โค้ดจากคลังสื่อ','url'),
             'url'=>smartField('ปลายทางเมื่อคลิก','url')]],
         'sidebar_search'=>['ช่องค้นหาเว็บไซต์',[]],
@@ -92,8 +93,75 @@ function smartSidebarCalendar(PDO $db,string $configuredUrl): string {
     return $html;
 }
 
+function smartSidebarSubdistricts(int $limit = 17): string {
+    require_once __DIR__ . '/sena_subdistricts_data.php';
+    $all = getSenaSubdistrictsDirectory();
+    $items = array_slice($all, 0, max(1, min(30, $limit)));
+    if (empty($items)) {
+        return '<p class="sena-sidebar-empty">ยังไม่มีข้อมูล ศกร.ระดับตำบล</p>';
+    }
+
+    $html = '<div class="sena-sd-widget" data-sd-widget>';
+    $html .= '<div class="sena-sd-search">'
+        . '<i data-lucide="search" aria-hidden="true"></i>'
+        . '<input type="search" data-sd-widget-search placeholder="ค้นหาตำบล หรือชื่อครู..." aria-label="ค้นหา ศกร.ระดับตำบล หรือชื่อครู">'
+        . '</div>';
+    $html .= '<ul class="sena-sd-list" aria-label="รายชื่อ ศกร.ระดับตำบล อำเภอเสนา">';
+
+    foreach ($items as $idx => $sd) {
+        $name = trim((string)($sd['name'] ?? ''));
+        $teacher = trim((string)($sd['teacher'] ?? ''));
+        $phoneRaw = (string)($sd['phone'] ?? '');
+        $phoneFmt = senaFormatPhone($phoneRaw);
+        $phoneTel = preg_replace('/\D+/', '', $phoneRaw);
+        $mapUrl = senaGoogleMapUrl($sd['lat'] ?? '', $sd['lng'] ?? '', 'ศกร.ตำบล' . $name . ' อำเภอเสนา จังหวัดพระนครศรีอยุธยา');
+        $fbUrl = trim((string)($sd['facebook'] ?? ''));
+        $haystack = implode(' ', array_filter(['ตำบล' . $name, $name, $teacher, $phoneRaw, $phoneFmt]));
+
+        $html .= '<li class="sena-sd-item" data-sd-haystack="' . e($haystack) . '">';
+        $html .= '<div class="sena-sd-top">'
+            . '<strong class="sena-sd-name">ศกร.ตำบล' . e($name) . '</strong>'
+            . '<span class="sena-sd-num">' . ($idx + 1) . '</span>'
+            . '</div>';
+        $html .= '<div class="sena-sd-teacher">'
+            . '<i data-lucide="user-round" aria-hidden="true"></i>'
+            . '<span>' . e($teacher !== '' ? $teacher : ('ประสานงาน ศกร.ตำบล' . $name)) . '</span>'
+            . '</div>';
+        $html .= '<div class="sena-sd-actions">';
+        if ($phoneTel !== '') {
+            $html .= '<a href="tel:' . e($phoneTel) . '" class="sena-sd-btn is-phone" title="โทรติดต่อ ศกร.ตำบล' . e($name) . '">'
+                . '<i data-lucide="phone" aria-hidden="true"></i>'
+                . '<span>' . e($phoneFmt) . '</span>'
+                . '</a>';
+        }
+        $html .= '<a href="' . e($mapUrl) . '" target="_blank" rel="noopener noreferrer" class="sena-sd-btn is-map" title="เปิดแผนที่ GPS ศกร.ตำบล' . e($name) . '">'
+            . '<i data-lucide="map-pin" aria-hidden="true"></i>'
+            . '<span>แผนที่</span>'
+            . '</a>';
+        if ($fbUrl !== '') {
+            $html .= '<a href="' . e($fbUrl) . '" target="_blank" rel="noopener noreferrer" class="sena-sd-btn is-fb" aria-label="เพจ Facebook ศกร.ตำบล' . e($name) . '" title="เพจ Facebook">'
+                . '<i data-lucide="facebook" aria-hidden="true"></i>'
+                . '</a>';
+        }
+        $html .= '</div></li>';
+    }
+
+    $html .= '</ul>';
+    $html .= '<p class="sena-sd-empty" data-sd-widget-empty hidden>ไม่พบตำบลหรือชื่อครูที่ค้นหา</p>';
+    $html .= '<a href="' . e(buildAppUrl('subdistricts.php')) . '" class="sena-sd-all-link">'
+        . '<span>ดูทำเนียบ ศกร. 17 ตำบลทั้งหมด</span>'
+        . '<i data-lucide="arrow-right" aria-hidden="true"></i>'
+        . '</a>';
+    $html .= '</div>';
+
+    return $html;
+}
+
 function smartRenderSidebarWidget(PDO $db,string $type,array $p,string $attributes,bool $editing): string {
-    $title = $p['title'];
+    $title = trim((string)($p['title'] ?? ''));
+    if ($title === '' && $type === 'sidebar_subdistricts') {
+        $title = 'ศกร.ระดับตำบล (17 ตำบล)';
+    }
     $edit = $editing ? ' data-smart-edit="title"' : '';
     $limit = max(1,min(12,(int)($p['limit'] ?? 4)));
     $content = '';
@@ -169,6 +237,11 @@ function smartRenderSidebarWidget(PDO $db,string $type,array $p,string $attribut
             }
             if ($content !== '') $content = '<ul class="sena-sidebar-slides" data-sidebar-carousel aria-label="'.e($title).'">'.$content.'</ul>';
             break;
+        case 'sidebar_subdistricts':
+            $rawSdLimit = (int)($p['limit'] ?? 0);
+            $sdLimit = $rawSdLimit > 0 ? min(30, $rawSdLimit) : 17;
+            $content = smartSidebarSubdistricts($sdLimit);
+            break;
         case 'sidebar_contact':
             $settings = getSettings(['phone','email','facebook','youtube','line']);
             $phone = preg_replace('/[^0-9+]/','',(string)($settings['phone'] ?? ''));
@@ -203,6 +276,7 @@ function smartRenderSidebarWidget(PDO $db,string $type,array $p,string $attribut
             break;
     }
     if ($content === '') $content = '<p class="sena-sidebar-empty">ยังไม่มีข้อมูลที่เผยแพร่สำหรับวิดเจ็ตนี้</p>';
-    return '<section'.$attributes.$details.'><h2 class="sidebar-card-header"'.$edit.'>'.e($title).'</h2>'
+    $headIcon = $type === 'sidebar_subdistricts' ? '<i data-lucide="map-pinned" style="width:16px;height:16px" aria-hidden="true"></i>' : '';
+    return '<section'.$attributes.$details.'><h2 class="sidebar-card-header"'.$edit.'>'.$headIcon.e($title).'</h2>'
         .'<div class="sena-sidebar-widget-content">'.$content.'</div></section>';
 }

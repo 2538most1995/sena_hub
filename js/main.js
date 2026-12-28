@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initCookieBanner();
     initSatisfactionWidget();
     initHomeAgencyBlocks();
+    initSidebarSubdistrictWidgets();
 
     const refreshUrl = document.body.dataset.facebookRefresh;
     if (refreshUrl) {
@@ -1747,5 +1748,32 @@ function initShareActions() {
                 flashButtonLabel(button, 'คัดลอกไม่สำเร็จ', false);
             }
         });
+    });
+}
+
+// ─── Sidebar Subdistricts Live Search Filter ───
+function initSidebarSubdistrictWidgets() {
+    document.addEventListener('input', (event) => {
+        const input = event.target?.closest?.('[data-sd-widget-search]');
+        if (!input) return;
+        const widget = input.closest('[data-sd-widget]');
+        if (!widget) return;
+
+        const query = input.value.trim().toLowerCase();
+        const terms = query ? query.split(/\s+/).filter(Boolean) : [];
+        const items = widget.querySelectorAll('.sena-sd-item');
+        let visibleCount = 0;
+
+        items.forEach((item) => {
+            const hay = (item.dataset.sdHaystack || item.textContent || '').toLowerCase();
+            const match = terms.length === 0 || terms.every((term) => hay.includes(term));
+            item.hidden = !match;
+            if (match) visibleCount += 1;
+        });
+
+        const emptyEl = widget.querySelector('[data-sd-widget-empty]');
+        if (emptyEl) {
+            emptyEl.hidden = visibleCount > 0;
+        }
     });
 }
