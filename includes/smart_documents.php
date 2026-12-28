@@ -182,8 +182,8 @@ function smartPageSidebarDraft(array $document, array $page): array {
                 ];
             }
         }
-    } elseif (($page['page_type'] ?? '') === 'home' && isset($document['regions']['left']) && is_array($document['regions']['left'])) {
-        $document['regions']['left'] = smartSidebarReplaceLeftQuickLinks($document['regions']['left']);
+    } elseif (($page['page_type'] ?? '') === 'home') {
+        $document = smartSidebarHydrate($document);
     }
     foreach ($document['regions'] as &$region) {
         $region['props']['template'] ??= '';

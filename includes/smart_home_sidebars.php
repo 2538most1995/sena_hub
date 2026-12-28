@@ -153,17 +153,26 @@ function smartSidebarSyncQuickLinksNode(array $node, array $quickLinkNodes): arr
     if (($node['type'] ?? '') === 'home_quick_links') {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $present = [];
+        $presentIds = [];
         foreach ($children as $child) {
             $sk = (string)($child['props']['sourceKey'] ?? '');
             if ($sk !== '') {
                 $present[$sk] = true;
             }
+            $cid = (string)($child['id'] ?? '');
+            if ($cid !== '') {
+                $presentIds[$cid] = true;
+            }
         }
         foreach ($quickLinkNodes as $freshNode) {
             $sk = (string)($freshNode['props']['sourceKey'] ?? '');
-            if ($sk !== '' && !isset($present[$sk])) {
+            $fid = (string)($freshNode['id'] ?? '');
+            if ($sk !== '' && !isset($present[$sk]) && ($fid === '' || !isset($presentIds[$fid]))) {
                 $children[] = $freshNode;
                 $present[$sk] = true;
+                if ($fid !== '') {
+                    $presentIds[$fid] = true;
+                }
             }
         }
         $node['children'] = $children;
