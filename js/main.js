@@ -174,11 +174,12 @@ function initHeroSlider() {
     const playback = banner.querySelector('.hero-playback');
     const count = banner.querySelector('[data-slide-count]');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const isSmartCanvas = Boolean(document.querySelector('[data-smart-canvas-region]') || (window.frameElement && window.frameElement.id === 'sb-preview'));
     const duration = Number(slider.dataset.slideDuration) * 1000 || 5000;
     let current = 0;
     let timer;
     let hovering = false;
-    let playing = Boolean(playback) && !reducedMotion.matches;
+    let playing = Boolean(playback) && !reducedMotion.matches && !isSmartCanvas;
 
     const move = step => {
         current = (current + step + slides.length) % slides.length;
@@ -760,6 +761,8 @@ function initNavbarSearch() {
 
 // ─── Accessible Smooth News Ticker (rAF + Pause/Play + Hover pause) ───
 function initAccessibleTicker() {
+    const isSmartCanvas = Boolean(document.querySelector('[data-smart-canvas-region]') || (window.frameElement && window.frameElement.id === 'sb-preview'));
+    if (isSmartCanvas) return;
     document.querySelectorAll('[data-sena-ticker]').forEach((ticker) => {
         const track = ticker.querySelector('.sena-ticker-track');
         const firstGroup = ticker.querySelector('.sena-ticker-group');
