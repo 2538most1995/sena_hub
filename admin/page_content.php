@@ -16,6 +16,12 @@ $messageType = $_SESSION['message_type'] ?? 'success';
 unset($_SESSION['message'], $_SESSION['message_type']);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/page_content.php');
+        exit;
+    }
     $type = normalizeReportType($_POST['type'] ?? 'lifelong');
     $definition = $reportPages[$type];
     $prefix = 'report_' . $type . '_';
@@ -141,6 +147,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 
 <div class="report-page-editor-layout">
     <form method="POST" enctype="multipart/form-data" class="report-page-editor-form" data-report-page-form>
+        <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
         <input type="hidden" name="type" value="<?= e($type) ?>">
 
         <section class="card">

@@ -16,6 +16,34 @@ unset($_SESSION['message']);
 unset($_SESSION['message_type']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/newsletter.php');
+        exit;
+    }
+
+    if (($_POST['form_action'] ?? '') === 'delete') {
+        $deleteId = intval($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $stmt = $db->prepare("SELECT image, content FROM newsletters WHERE id = ?");
+            $stmt->execute([$deleteId]);
+            $deleted = $stmt->fetch();
+            if (!empty($deleted['image']) && !gdriveIsUrl((string)$deleted['image'])) {
+                deleteStoredUploadFile($deleted['image']);
+            }
+            $db->prepare("DELETE FROM newsletters WHERE id = ?")->execute([$deleteId]);
+            $trashedDrive = $deleted ? gdriveTrashUrlsIfUnused($db, array_merge(
+                [(string)($deleted['image'] ?? '')],
+                gdriveExtractAllFileIdsFromHtml((string)($deleted['content'] ?? ''))
+            )) : 0;
+            $_SESSION['message'] = 'ลบจดหมายข่าวเรียบร้อยแล้ว' . ($trashedDrive > 0 ? " (ย้ายไฟล์ใน Google Drive ลงถังขยะ {$trashedDrive} ไฟล์)" : '');
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/newsletter.php');
+        exit;
+    }
+
     $title = $_POST['title'] ?? '';
     $content = sanitizeRichContent($_POST['content'] ?? '');
     $excerpt = $_POST['excerpt'] ?? '';
@@ -77,19 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $stmt = $db->prepare("SELECT image, content FROM newsletters WHERE id = ?");
-    $stmt->execute([$id]);
-    $deleted = $stmt->fetch();
-    if (!empty($deleted['image']) && !gdriveIsUrl((string)$deleted['image'])) {
-        deleteStoredUploadFile($deleted['image']);
-    }
-
-    $db->prepare("DELETE FROM newsletters WHERE id = ?")->execute([$id]);
-    $trashedDrive = $deleted ? gdriveTrashUrlsIfUnused($db, array_merge(
-        [(string)($deleted['image'] ?? '')],
-        gdriveExtractAllFileIdsFromHtml((string)($deleted['content'] ?? ''))
-    )) : 0;
-    $_SESSION['message'] = 'ลบจดหมายข่าวเรียบร้อยแล้ว' . ($trashedDrive > 0 ? " (ย้ายไฟล์ใน Google Drive ลงถังขยะ {$trashedDrive} ไฟล์)" : '');
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/newsletter.php');
     exit;
 }
@@ -149,7 +166,12 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <td style="white-space:nowrap;"><?= thaiDateShort($n['created_at']) ?></td>
                     <td><div class="actions">
                         <a href="?action=edit&id=<?= $n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a>
-                        <a href="?action=delete&id=<?= $n['id'] ?>" class="btn btn-sm btn-danger" data-confirm="ลบจดหมายข่าวนี้?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a>
+                        <form method="POST" style="display:inline-flex;" data-confirm-form="ลบจดหมายข่าวนี้?">
+                            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                            <input type="hidden" name="form_action" value="delete">
+                            <input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
+                            <button type="submit" class="btn btn-sm btn-danger" aria-label="ลบจดหมายข่าว"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+                        </form>
                     </div></td>
                 </tr>
                 <?php endforeach; ?>
@@ -167,6 +189,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     <div class="card-body">
         <?php renderAdminDriveStatusBanner($db, 'newsletters'); ?>
         <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>
             

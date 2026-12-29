@@ -36,7 +36,29 @@ $backgroundOptions = getHomepageSectionBackgroundOptions();
 $paddingOptions = getHomepageSectionPaddingOptions();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/homepage_sections.php' . $pageQueryPrefix);
+        exit;
+    }
+
     $formAction = $_POST['form_action'] ?? 'add';
+    if ($formAction === 'delete') {
+        $deleteId = (int)($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $deleted = getHomepageSectionById($deleteId);
+            if ($deleted && $pageId === 0 && !empty($deleted['page_id'])) {
+                $pageId = (int)$deleted['page_id'];
+                $pageQueryPrefix = '?page_id=' . $pageId;
+            }
+            $db->prepare("DELETE FROM homepage_sections WHERE id = ?")->execute([$deleteId]);
+            $_SESSION['message'] = 'ลบส่วน Main Content เรียบร้อยแล้ว';
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/homepage_sections.php' . $pageQueryPrefix);
+        exit;
+    }
     $sectionType = normalizeHomepageSectionType($_POST['section_type'] ?? 'content');
     if ($pageId > 0 && $sectionType === 'preset') {
         $sectionType = 'content';
@@ -124,14 +146,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $deleted = getHomepageSectionById($id);
-    if ($deleted && $pageId === 0 && !empty($deleted['page_id'])) {
-        $pageId = (int)$deleted['page_id'];
-        $pageQueryPrefix = '?page_id=' . $pageId;
-    }
-    $db->prepare("DELETE FROM homepage_sections WHERE id = ?")->execute([$id]);
-    $_SESSION['message'] = 'ลบส่วน Main Content เรียบร้อยแล้ว';
-    $_SESSION['message_type'] = 'success';
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/homepage_sections.php' . $pageQueryPrefix);
     exit;
 }
@@ -261,7 +277,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         <td>
                             <div class="actions">
                                 <a href="?action=edit&id=<?= (int)$section['id'] ?><?= e($pageQuery) ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a>
-                                <a href="?action=delete&id=<?= (int)$section['id'] ?><?= e($pageQuery) ?>" class="btn btn-sm btn-danger" data-confirm="ลบส่วนนี้?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a>
+                                <form method="POST" style="display:inline-flex;" data-confirm-form="ลบส่วนนี้?">
+                                    <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                                    <input type="hidden" name="form_action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int)$section['id'] ?>">
+                                    <input type="hidden" name="page_id" value="<?= (int)$pageId ?>">
+                                    <button type="submit" class="btn btn-sm btn-danger" aria-label="ลบส่วน"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -279,6 +301,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     </div>
     <div class="card-body">
         <form method="POST" id="homepageSectionForm">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <input type="hidden" name="page_id" value="<?= (int)$pageId ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= (int)$item['id'] ?>"><?php endif; ?>

@@ -312,7 +312,7 @@ $topNav = public_navigation('top');
         </div>
     </header>
 
-    <main class="portal-main">
+    <main class="portal-main" id="hub-main-content" tabindex="-1">
         <?php if (in_array($view, ['home', 'all'], true)): ?>
             <?php if ($category !== 'all'): ?>
                 <section class="category-hero tone-<?= e($current[3]) ?>">

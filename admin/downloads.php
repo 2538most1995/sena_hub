@@ -21,6 +21,31 @@ unset($_SESSION['message']);
 unset($_SESSION['message_type']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/downloads.php');
+        exit;
+    }
+
+    if (($_POST['form_action'] ?? '') === 'delete') {
+        $deleteId = intval($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $stmt = $db->prepare("SELECT file_path, file_url FROM downloads WHERE id = ?");
+            $stmt->execute([$deleteId]);
+            $deleted = $stmt->fetch();
+            if (!empty($deleted['file_path'])) {
+                deleteStoredUploadFile($deleted['file_path']);
+            }
+            $db->prepare("DELETE FROM downloads WHERE id = ?")->execute([$deleteId]);
+            $trashedDrive = !empty($deleted['file_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$deleted['file_url']]) : 0;
+            $_SESSION['message'] = 'ลบเอกสารเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/downloads.php');
+        exit;
+    }
+
     $title = trim($_POST['title'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $file_url = normalizeUrlValue($_POST['file_url'] ?? '');
@@ -140,16 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $stmt = $db->prepare("SELECT file_path, file_url FROM downloads WHERE id = ?");
-    $stmt->execute([$id]);
-    $deleted = $stmt->fetch();
-    if (!empty($deleted['file_path'])) {
-        deleteStoredUploadFile($deleted['file_path']);
-    }
-
-    $db->prepare("DELETE FROM downloads WHERE id = ?")->execute([$id]);
-    $trashedDrive = !empty($deleted['file_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$deleted['file_url']]) : 0;
-    $_SESSION['message'] = 'ลบเอกสารเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/downloads.php');
     exit;
 }
@@ -225,7 +242,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <td>
                         <div style="display:flex;align-items:center;gap:10px;">
                             <?php if ($adminCover !== ''): ?>
-                                <img src="<?= e($adminCover) ?>" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:32px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;flex-shrink:0;" onerror="this.remove();">
+                                <img src="<?= e($adminCover) ?>" alt="" width="32" height="42" loading="lazy" referrerpolicy="no-referrer" style="width:32px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;flex-shrink:0;">
                             <?php endif; ?>
                             <span>
                                 <?= e(truncateText($n['title'], 72)) ?>
@@ -255,7 +272,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                             <span class="toggle-slider"></span>
                         </label>
                     </td>
-                    <td><div class="actions"><a href="?action=edit&id=<?= $n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a><a href="?action=delete&id=<?= $n['id'] ?>" class="btn btn-sm btn-danger" data-confirm="ลบ?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a></div></td>
+                    <td><div class="actions"><a href="?action=edit&id=<?= $n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a><form method="POST" style="display:inline-flex;" data-confirm-form="ลบเอกสารนี้?"><input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>"><input type="hidden" name="form_action" value="delete"><input type="hidden" name="id" value="<?= (int)$n['id'] ?>"><button type="submit" class="btn btn-sm btn-danger" aria-label="ลบเอกสาร"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form></div></td>
                 </tr>
                 <?php endforeach; ?>
                 <?php if (empty($items)): ?><tr><td colspan="8" class="empty-state"><p>ยังไม่มีเอกสาร</p></td></tr><?php endif; ?>
@@ -278,6 +295,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         ?>
         <script>window.GDRIVE_CAT_FOLDER_MAP = <?= json_encode($catFolderJsMap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
         <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>
             <input type="hidden" name="current_file" value="<?= e($item['file_path'] ?? '') ?>">
@@ -320,7 +338,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <label>ลิงก์ภาพปกเอกสาร (cover_url · ไม่บังคับ)</label>
                 <input type="text" name="cover_url" class="form-control" value="<?= e($item['cover_url'] ?? '') ?>" placeholder="https://... หรือ http://pattana.dole.go.th/site/uploads/book/....jpg (เว้นว่างเพื่อดึงปกจาก Google Drive อัตโนมัติ)">
                 <?php if (!empty($item)): $editCover = senaResolveDocumentCoverUrls($item, 180, 600)['thumb']; if ($editCover !== ''): ?>
-                    <div style="margin-top:8px;"><img src="<?= e($editCover) ?>" alt="ตัวอย่างภาพปก" loading="lazy" referrerpolicy="no-referrer" style="height:96px;border-radius:6px;border:1px solid #cbd5e1;" onerror="this.remove();"></div>
+                    <div style="margin-top:8px;"><img src="<?= e($editCover) ?>" alt="ตัวอย่างภาพปก" loading="lazy" referrerpolicy="no-referrer" style="height:96px;border-radius:6px;border:1px solid #cbd5e1;"></div>
                 <?php endif; endif; ?>
             </div>
             <div class="form-row">

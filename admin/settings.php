@@ -33,6 +33,12 @@ function normalizeMapEmbedValue($input, $fallback = '') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/settings.php');
+        exit;
+    }
     $currentLogoPath = trim((string)($_POST['current_logo'] ?? ''));
     $currentAboutImagePath = trim((string)($_POST['current_about_image'] ?? ''));
     $currentPopupImagePath = trim((string)($_POST['current_popup_image'] ?? ''));
@@ -252,6 +258,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <?php if ($message): ?><div class="alert alert-<?= e($messageType) ?>"><i data-lucide="<?= $messageType === 'danger' ? 'alert-circle' : 'check-circle' ?>" style="width:18px;height:18px;flex-shrink:0"></i> <?= e($message) ?></div><?php endif; ?>
 
 <form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
     <section class="settings-route-panel" aria-label="ทางลัดไปยังหน้าจัดการข้อมูล">
         <div class="settings-route-copy">
             <span>Website Settings Scope</span>

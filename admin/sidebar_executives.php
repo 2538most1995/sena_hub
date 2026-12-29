@@ -17,6 +17,24 @@ unset($_SESSION['message']);
 unset($_SESSION['message_type']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/sidebar_executives.php');
+        exit;
+    }
+
+    if (($_POST['form_action'] ?? '') === 'delete') {
+        $deleteId = intval($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $db->prepare("DELETE FROM sidebar_executives WHERE id = ?")->execute([$deleteId]);
+            $_SESSION['message'] = 'ลบผู้บริหารเรียบร้อยแล้ว';
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/sidebar_executives.php');
+        exit;
+    }
+
     $name = trim(str_replace(["\r\n", "\r"], "\n", (string)($_POST['name'] ?? '')));
     $position = trim(str_replace(["\r\n", "\r"], "\n", (string)($_POST['position'] ?? '')));
     $name_font_size = normalizeFontSizeValue($_POST['name_font_size'] ?? 17, 17, 12, 32);
@@ -61,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $db->prepare("DELETE FROM sidebar_executives WHERE id = ?")->execute([$id]);
-    $_SESSION['message'] = 'ลบผู้บริหารเรียบร้อยแล้ว';
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/sidebar_executives.php');
     exit;
 }
@@ -120,7 +138,12 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     </td>
                     <td><div class="actions">
                         <a href="?action=edit&id=<?= $n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a>
-                        <a href="?action=delete&id=<?= $n['id'] ?>" class="btn btn-sm btn-danger" data-confirm="ลบผู้บริหารนี้?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a>
+                        <form method="POST" style="display:inline-flex;" data-confirm-form="ลบผู้บริหารนี้?">
+                            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                            <input type="hidden" name="form_action" value="delete">
+                            <input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
+                            <button type="submit" class="btn btn-sm btn-danger" aria-label="ลบผู้บริหาร"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+                        </form>
                     </div></td>
                 </tr>
                 <?php endforeach; ?>
@@ -137,6 +160,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     </div>
     <div class="card-body">
         <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>
             

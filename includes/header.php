@@ -26,11 +26,62 @@ $bodyTypography = ($publicFont !== '' ? '--site-admin-font:'.$publicFont.';' : '
 $headerMenus = getMenus('header');
 $mobileMenus = getMenus('mobile');
 $metaDescription = trim((string)($pageDescription ?? $siteDesc));
-$metaUrl = $pageCanonical ?? getCurrentAbsoluteUrl();
+$resolvedCanonical = !empty($pageCanonical)
+    ? (string)$pageCanonical
+    : (empty($pageRobots) ? preg_replace('/\?.*$/', '', getCurrentAbsoluteUrl()) : '');
+$metaUrl = $resolvedCanonical !== '' ? $resolvedCanonical : getCurrentAbsoluteUrl();
 $defaultMetaImage = !empty($siteLogo) ? absoluteUrl($siteLogo) : '';
 $metaImage = trim((string)($pageImage ?? $defaultMetaImage));
 $metaTitle = trim((string)($pageTitle ?? $siteName));
 $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $currentPage === 'report_detail' ? 'article' : 'website')));
+$jsonLdBlocks = [];
+if ($currentPage === 'index') {
+    $sameAs = array_values(array_filter([
+        trim((string)($settings['facebook'] ?? '')),
+        trim((string)($settings['youtube'] ?? '')),
+        trim((string)($settings['tiktok'] ?? '')),
+    ]));
+    $orgSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => ['EducationalOrganization', 'GovernmentOrganization'],
+        'name' => $siteName,
+        'alternateName' => (string)($settings['site_name_en'] ?? 'Sena District Learning Center'),
+        'url' => absoluteUrl(BASE_URL . '/'),
+        'description' => $metaDescription,
+        'telephone' => (string)($settings['phone'] ?? '035-900-091'),
+        'email' => (string)($settings['email'] ?? 'sena.dole@gmail.com'),
+        'address' => [
+            '@type' => 'PostalAddress',
+            'addressLocality' => 'อำเภอเสนา',
+            'addressRegion' => 'พระนครศรีอยุธยา',
+            'postalCode' => '13110',
+            'addressCountry' => 'TH',
+        ],
+    ];
+    if ($defaultMetaImage !== '') {
+        $orgSchema['logo'] = $defaultMetaImage;
+    }
+    if (!empty($sameAs)) {
+        $orgSchema['sameAs'] = $sameAs;
+    }
+    $jsonLdBlocks[] = $orgSchema;
+} elseif (in_array($currentPage, ['news_detail', 'report_detail'], true) && http_response_code() !== 404) {
+    $articleSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => $currentPage === 'news_detail' ? 'NewsArticle' : 'Article',
+        'headline' => $metaTitle,
+        'description' => $metaDescription,
+        'url' => $metaUrl,
+        'publisher' => [
+            '@type' => 'Organization',
+            'name' => $siteName,
+        ],
+    ];
+    if ($metaImage !== '') {
+        $articleSchema['image'] = [$metaImage];
+    }
+    $jsonLdBlocks[] = $articleSchema;
+}
 ?>
 <!DOCTYPE html>
 <html lang="th"<?= $rootTypography !== '' ? ' data-site-typography style="'.e($rootTypography).'"' : '' ?>>
@@ -39,9 +90,12 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="<?= e($metaDescription) ?>">
     <?php if (!empty($pageRobots)): ?><meta name="robots" content="<?= e($pageRobots) ?>"><?php endif; ?>
-    <?php if (!empty($pageCanonical)): ?><link rel="canonical" href="<?= e($pageCanonical) ?>"><?php endif; ?>
+    <?php if ($resolvedCanonical !== ''): ?><link rel="canonical" href="<?= e($resolvedCanonical) ?>"><?php endif; ?>
     <link rel="sitemap" type="application/xml" href="<?= e(buildAppUrl('sitemap.php')) ?>">
     <title><?= e(isset($pageTitle) ? "$pageTitle | $siteName" : $siteName) ?></title>
+    <?php foreach ($jsonLdBlocks as $schemaBlock): ?>
+    <script type="application/ld+json"><?= json_encode($schemaBlock, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <?php endforeach; ?>
     <meta property="og:locale" content="th_TH">
     <meta property="og:type" content="<?= e($ogType) ?>">
     <meta property="og:title" content="<?= e($metaTitle) ?>">
@@ -102,6 +156,7 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
 </head>
 <body<?= $bodyTypography !== '' ? ' style="'.e($bodyTypography).'"' : '' ?><?= !empty($queueFacebookNewsRefresh) ? ' data-facebook-refresh="' . e(buildAppUrl('facebook_news_refresh.php')) . '"' : '' ?>>
     <a class="site-skip-link" href="#main-content">ข้ามไปยังเนื้อหา</a>
+    <header class="site-header">
     <!-- Top Bar -->
     <div class="top-bar">
         <div class="container">
@@ -326,5 +381,6 @@ $ogType = trim((string)($pageOgType ?? ($currentPage === 'news_detail' || $curre
             </button>
         </div>
     </nav>
+    </header>
     <?php if ($smartHeader !== ''): ?><div class="container"><?= $smartHeader ?></div><?php endif; ?>
     <div id="main-content" tabindex="-1"></div>

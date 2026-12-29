@@ -76,6 +76,8 @@ $renderOrgCard = static function (array $p, string $tierKey, bool $isHorizontal 
                     <img
                         src="<?= e($imageSrc) ?>"
                         alt="<?= e($name) ?>"
+                        width="180"
+                        height="220"
                         loading="<?= $tierKey === 'executive' ? 'eager' : 'lazy' ?>"
                         <?= $tierKey === 'executive' ? 'fetchpriority="high"' : '' ?>
                         data-lightbox-image
@@ -197,7 +199,7 @@ $renderOrgCard = static function (array $p, string $tierKey, bool $isHorizontal 
     </div>
 </section>
 
-<section class="personnel-board-section">
+<main class="personnel-board-section">
     <div class="container personnel-board-container">
         <div
             id="senaOrgBoard"
@@ -273,6 +275,7 @@ $renderOrgCard = static function (array $p, string $tierKey, bool $isHorizontal 
                 <!-- TIER 1: ผู้บริหารสถานศึกษา (พร้อมปีกกนกทองซ้าย-ขวา + ฐานบัวทอง) -->
                 <?php if (!empty($grouped['executive'])): ?>
                 <div class="sena-org-tier" data-org-tier-section="executive">
+                    <h3 class="sr-only">ผู้บริหารสถานศึกษา</h3>
                     <div class="sena-org-exec-stage">
                         <svg class="sena-exec-wing is-left" viewBox="0 0 80 120" fill="none" aria-hidden="true">
                             <path d="M76 60 C52 54 32 36 14 14 C24 38 36 52 50 60 C36 68 24 82 14 106 C32 84 52 66 76 60 Z" fill="url(#senaGoldLeafGrad)" fill-opacity="0.9"/>
@@ -392,7 +395,7 @@ $renderOrgCard = static function (array $p, string $tierKey, bool $isHorizontal 
             <div class="sena-kruai-choeng-strip" aria-hidden="true"></div>
         </div>
     </div>
-</section>
+</main>
 
 <?php if ($autoPngMode): ?>
 <div id="senaOrgExportToast" class="no-print" style="position:fixed;bottom:20px;right:20px;z-index:9999;background:#1e0533;color:#fcf6ba;border:1.5px solid #e6c26b;padding:12px 18px;border-radius:12px;font-size:0.88rem;box-shadow:0 12px 28px rgba(0,0,0,0.35);">

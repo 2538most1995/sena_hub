@@ -127,19 +127,19 @@ include __DIR__.'/includes/header.php';
                     <?php endforeach; ?>
                 </div>
             </fieldset>
-            <label for="svc-name">ชื่อผู้ติดต่อ <span class="service-req" aria-hidden="true">*</span>
+            <label for="svc-name"><span class="service-label-text">ชื่อผู้ติดต่อ <span class="service-req" aria-hidden="true">*</span></span>
                 <input id="svc-name" name="name" autocomplete="name" maxlength="150" placeholder="เช่น นายสมชาย ใจดี" value="<?= e($fieldValue('name')) ?>" required>
             </label>
-            <label for="svc-email">อีเมลสำหรับติดต่อกลับ
+            <label for="svc-email"><span class="service-label-text">อีเมลสำหรับติดต่อกลับ</span>
                 <input id="svc-email" type="email" name="email" autocomplete="email" maxlength="190" placeholder="name@example.com" value="<?= e($fieldValue('email')) ?>">
             </label>
-            <label for="svc-phone">โทรศัพท์สำหรับติดต่อกลับ
+            <label for="svc-phone"><span class="service-label-text">โทรศัพท์สำหรับติดต่อกลับ</span>
                 <input id="svc-phone" type="tel" inputmode="tel" name="phone" autocomplete="tel" maxlength="50" placeholder="เช่น 08x-xxx-xxxx" value="<?= e($fieldValue('phone')) ?>">
             </label>
-            <label for="svc-subject">หัวข้อ <span class="service-req" aria-hidden="true">*</span>
+            <label for="svc-subject"><span class="service-label-text">หัวข้อ <span class="service-req" aria-hidden="true">*</span></span>
                 <input id="svc-subject" name="subject" maxlength="255" placeholder="ระบุเรื่องที่ต้องการติดต่อหรือสอบถาม" value="<?= e($fieldValue('subject')) ?>" required>
             </label>
-            <label for="svc-message">รายละเอียด <span class="service-req" aria-hidden="true">*</span>
+            <label for="svc-message"><span class="service-label-text">รายละเอียด <span class="service-req" aria-hidden="true">*</span></span>
                 <textarea id="svc-message" name="message" rows="5" maxlength="5000" placeholder="อธิบายรายละเอียด วันเวลา สถานที่ หรือข้อมูลที่ต้องการให้หน่วยงานดำเนินการ" required><?= e($fieldValue('message')) ?></textarea>
             </label>
             <p>ข้อมูลในแบบฟอร์มใช้เพื่อดำเนินการและติดต่อกลับตาม <a href="<?= BASE_URL ?>/policy.php#pdpa">ประกาศความเป็นส่วนตัว (PDPA)</a> กรุณาระบุเฉพาะข้อมูลที่จำเป็นสำหรับคำร้อง</p>
@@ -175,7 +175,7 @@ include __DIR__.'/includes/header.php';
         <form method="post" action="<?= e($serviceUrl) ?>#request-status">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="track">
-            <label for="svc-track-code">รหัสติดตาม <span class="service-req" aria-hidden="true">*</span>
+            <label for="svc-track-code"><span class="service-label-text">รหัสติดตาม <span class="service-req" aria-hidden="true">*</span></span>
                 <input id="svc-track-code" name="tracking_code" spellcheck="false" autocapitalize="characters" autocomplete="off" maxlength="64" placeholder="วางรหัสติดตาม 32 หลักที่ได้รับ" required>
             </label>
             <button class="btn btn-primary" type="submit">ตรวจสอบสถานะ</button>

@@ -697,11 +697,13 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
             $svgEye = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
             $svgExt = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
             $svgDl = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>';
+            $catalogPayload = [];
             $shownInitial = 0;
             foreach ($allRows as $row):
-                $matchesDefault = ($defaultTab === 'all' || $row['bucket'] === $defaultTab);
-                $hidden = !$matchesDefault || $shownInitial >= $initialVisibleLimit;
-                if ($matchesDefault && !$hidden) $shownInitial++;
+                $displayTitle = trim((string)preg_replace('/\s*\(COURSE_\d+_\d+\)\s*/u', ' ', (string)$row['title']));
+                if ($displayTitle === '') {
+                    $displayTitle = (string)$row['title'];
+                }
                 $previewHref = (string)($row['preview_url'] ?? ($row['is_pdf'] ? $row['url'] : ''));
                 $resolvedCover = function_exists('senaResolveDocumentCoverUrls')
                     ? senaResolveDocumentCoverUrls($row, 240, 1200)
@@ -717,15 +719,46 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                 if (!empty($row['file_meta']) && preg_match('/\b(PDF|DOCX?|XLSX?|PPTX?|WEB)\b/i', (string)$row['file_meta'], $em)) {
                     $docExt = strtoupper(substr($em[1], 0, 3));
                 }
+                $pubDate = !empty($row['published_date']) ? (string)$row['published_date'] : '';
+                $pubLabel = $pubDate !== '' ? thaiDateShort($pubDate) : '';
+                $budgetFmt = ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0)
+                    ? number_format((float)$row['budget_amount'], 2)
+                    : '';
                 $searchHay = trim(implode(' ', array_filter([
+                    $displayTitle,
                     $row['title'],
                     $row['badge_label'],
                     $row['reference_no'],
                     $row['fiscal_year'],
                     $row['file_meta'],
                 ])));
+                $catalogPayload[] = [
+                    'bk' => (string)$row['bucket'],
+                    'bt' => (string)$row['badge_tone'],
+                    'bl' => (string)$row['badge_label'],
+                    't'  => $displayTitle,
+                    'u'  => (string)$row['url'],
+                    'p'  => $previewHref,
+                    'ct' => $coverThumb,
+                    'cl' => $coverLarge,
+                    'ex' => $docExt,
+                    'ext' => !empty($row['external']),
+                    'pd' => $pubDate,
+                    'pl' => $pubLabel,
+                    'fm' => (string)($row['file_meta'] ?? ''),
+                    'rf' => (string)($row['reference_no'] ?? ''),
+                    'fy' => (string)($row['fiscal_year'] ?? ''),
+                    'bg' => $budgetFmt,
+                    'h'  => mb_strtolower($searchHay, 'UTF-8'),
+                ];
+
+                $matchesDefault = ($defaultTab === 'all' || $row['bucket'] === $defaultTab);
+                if (!$matchesDefault || $shownInitial >= $initialVisibleLimit) {
+                    continue;
+                }
+                $shownInitial++;
             ?>
-            <article class="proc-item" data-proc-bucket="<?= e($row['bucket']) ?>" data-proc-haystack="<?= e($searchHay) ?>"<?= $hidden ? ' hidden' : '' ?>>
+            <article class="proc-item" data-proc-bucket="<?= e($row['bucket']) ?>" data-proc-haystack="<?= e($searchHay) ?>">
                 <div class="proc-item-body">
                     <?php if ($coverThumb !== ''): ?>
                         <button
@@ -733,15 +766,15 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                             class="doc-cover-thumb"
                             data-media-preview
                             data-media-mode="image"
-                            data-media-title="<?= e($row['title']) ?>"
+                            data-media-title="<?= e($displayTitle) ?>"
                             data-media-embed="<?= e($coverLarge) ?>"
                             data-media-doc-embed="<?= e($previewHref) ?>"
                             data-media-open="<?= e($row['url']) ?>"
                             data-media-label="ภาพปกเอกสาร · <?= e($row['badge_label']) ?>"
                             title="คลิกดูภาพปกขนาดใหญ่"
-                            aria-label="ดูภาพปก: <?= e($row['title']) ?>"
+                            aria-label="ดูภาพปก: <?= e($displayTitle) ?>"
                         >
-                            <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                            <img src="<?= e($coverThumb) ?>" width="56" height="74" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-doc-cover-img>
                             <span class="doc-cover-fallback" aria-hidden="true"><?= e($docExt) ?></span>
                             <span class="doc-cover-badge" aria-hidden="true"><?= e($docExt) ?></span>
                             <span class="doc-cover-zoom" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span>
@@ -752,12 +785,12 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                             class="doc-cover-thumb is-fallback"
                             data-media-preview
                             data-media-mode="doc"
-                            data-media-title="<?= e($row['title']) ?>"
+                            data-media-title="<?= e($displayTitle) ?>"
                             data-media-embed="<?= e($previewHref) ?>"
                             data-media-open="<?= e($row['url']) ?>"
                             data-media-label="<?= e($row['badge_label']) ?> (<?= e($docExt) ?>)"
                             title="คลิกเปิดอ่านเอกสาร"
-                            aria-label="เปิดอ่าน: <?= e($row['title']) ?>"
+                            aria-label="เปิดอ่าน: <?= e($displayTitle) ?>"
                         >
                             <span class="doc-cover-fallback" aria-hidden="true"><?= e($docExt) ?></span>
                         </button>
@@ -769,24 +802,25 @@ function renderHomeProcurementSection(PDO $db, int $limit = 8): string {
                     <div class="proc-item-main">
                         <div class="proc-item-meta">
                             <span class="proc-badge tone-<?= e($row['badge_tone']) ?>"><?= e($row['badge_label']) ?></span>
-                            <?php if (!empty($row['published_date'])): ?><time datetime="<?= e($row['published_date']) ?>"><?= $svgCal ?> <?= e(thaiDateShort($row['published_date'])) ?></time><?php endif; ?>
+                            <?php if ($pubDate !== ''): ?><time datetime="<?= e($pubDate) ?>"><?= $svgCal ?> <?= e($pubLabel) ?></time><?php endif; ?>
                             <?php if (!empty($row['file_meta'])): ?><span class="proc-ref"><?= e($row['file_meta']) ?></span><?php endif; ?>
                             <?php if (!empty($row['reference_no'])): ?><span class="proc-ref">เลขที่ <?= e($row['reference_no']) ?></span><?php endif; ?>
                             <?php if (!empty($row['fiscal_year'])): ?><span class="proc-ref">ปีงบฯ <?= e($row['fiscal_year']) ?></span><?php endif; ?>
-                            <?php if ($row['budget_amount'] !== null && (float)$row['budget_amount'] > 0): ?><span class="proc-budget">วงเงิน <?= number_format((float)$row['budget_amount'], 2) ?> บาท</span><?php endif; ?>
+                            <?php if ($budgetFmt !== ''): ?><span class="proc-budget">วงเงิน <?= e($budgetFmt) ?> บาท</span><?php endif; ?>
                         </div>
-                        <h3><?php if ($row['url'] !== ''): ?><a href="<?= e($row['url']) ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a><?php else: ?><?= e($row['title']) ?><?php endif; ?></h3>
+                        <h3><?php if ($row['url'] !== ''): ?><a href="<?= e($row['url']) ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($displayTitle) ?></a><?php else: ?><?= e($displayTitle) ?><?php endif; ?></h3>
                     </div>
                 </div>
                 <?php if ($row['url'] !== ''): ?>
                 <div class="proc-item-action">
-                    <?php if ($previewHref !== ''): ?><button type="button" class="proc-doc-btn" data-media-preview data-media-title="<?= e($row['title']) ?>" data-media-embed="<?= e($previewHref) ?>" data-media-open="<?= e($row['url']) ?>" data-media-mode="doc" data-media-label="<?= e($row['badge_label']) ?> (PDF)"><?= $svgEye ?><span>เปิดอ่าน</span></button><?php endif; ?>
+                    <?php if ($previewHref !== ''): ?><button type="button" class="proc-doc-btn" data-media-preview data-media-title="<?= e($displayTitle) ?>" data-media-embed="<?= e($previewHref) ?>" data-media-open="<?= e($row['url']) ?>" data-media-mode="doc" data-media-label="<?= e($row['badge_label']) ?> (PDF)"><?= $svgEye ?><span>เปิดอ่าน</span></button><?php endif; ?>
                     <a href="<?= e($row['url']) ?>" class="proc-doc-btn<?= $previewHref !== '' ? ' is-secondary' : '' ?>"<?= $row['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $row['external'] ? $svgExt : $svgDl ?><span><?= $row['external'] ? 'เปิดเอกสาร' : 'ดาวน์โหลด' ?></span></a>
                 </div>
                 <?php endif; ?>
             </article>
             <?php endforeach; ?>
         </div>
+        <script type="application/json" data-proc-catalog><?= json_encode($catalogPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 
         <div class="proc-more-bar" data-proc-more-bar<?= $counts[$defaultTab] <= $initialVisibleLimit ? ' hidden' : '' ?>>
             <button type="button" class="proc-more-btn" data-proc-more>

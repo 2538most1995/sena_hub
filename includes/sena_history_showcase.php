@@ -220,7 +220,7 @@ $watAbbots = [
     </div>
 </section>
 
-<div class="history-tabs-shell" id="senaHistoryShowcase">
+<main class="history-tabs-shell" id="senaHistoryShowcase">
     <div class="history-tabs-bar-wrap">
         <div class="container">
             <div class="history-tablist" role="tablist" aria-label="หมวดเรื่องราวประวัติความเป็นมาอำเภอเสนา">
@@ -706,6 +706,7 @@ $watAbbots = [
 
                 <div class="history-district-grid">
                     <div class="history-district-copy">
+                        <h3 class="sr-only">ลำดับเหตุการณ์ประวัติอำเภอเสนา</h3>
                         <ol class="history-timeline">
                             <li>
                                 <span class="history-tl-year">พ.ศ. 1893</span>
@@ -784,7 +785,7 @@ $watAbbots = [
             </div>
         </footer>
     </div>
-</div>
+</main>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

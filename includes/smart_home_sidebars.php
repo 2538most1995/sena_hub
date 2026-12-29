@@ -369,19 +369,34 @@ function smartRenderSidebarNode(array $node, callable $render, callable $attribu
             .$edit('title',$title).'</div><div data-smart-grid-content>'.$output($menuDepth+1).'</div></div>';
     }
     if ($type === 'home_executives' || $type === 'home_categories' || $type === 'home_quick_links') {
+        $qlFoldAttr = '';
+        $qlFoldBtn = '';
         if ($type === 'home_quick_links' && !empty($context['quickLinkNodes'])) {
             $syncedNode = smartSidebarSyncQuickLinksNode($node, $context['quickLinkNodes']);
             $children = $syncedNode['children'];
             $output = fn(int $depth): string => implode('',array_map(fn(array $child): string => $render($child,$depth),$children));
+            if (!$editing) {
+                $activeQlCount = 0;
+                foreach ($children as $ch) {
+                    $csk = (string)($ch['props']['sourceKey'] ?? '');
+                    if ($csk === '' || !empty($context['sourceRows']['home_quick_link'][$csk])) {
+                        $activeQlCount++;
+                    }
+                }
+                if ($activeQlCount > 12) {
+                    $qlFoldAttr = ' data-ql-collapsible="12"';
+                    $qlFoldBtn = '<button type="button" class="sena-ql-toggle-btn" data-ql-expand-btn aria-expanded="false" data-total-count="' . $activeQlCount . '"><span>ดูเมนูลัดทั้งหมด (' . $activeQlCount . ')</span><i data-lucide="chevron-down" style="width:14px;height:14px" aria-hidden="true"></i></button>';
+                }
+            }
         }
         [$wrap,$list,$fallback] = match($type) {
             'home_executives' => ['sidebar-executives-widget','sidebar-executives-list','award'],
             'home_categories' => ['sidebar-categories','sidebar-cat-list','tag'],
             default => ['smc-sidebar-quick-links','sidebar-links','link'],
         };
-        return '<div'.$attributes($wrap.' smc-sidebar-widget').'><div class="sidebar-card-header"><i data-lucide="'.e($icon($fallback))
+        return '<div'.$attributes($wrap.' smc-sidebar-widget').$qlFoldAttr.'><div class="sidebar-card-header"><i data-lucide="'.e($icon($fallback))
             .'" style="width:16px;height:16px" aria-hidden="true"></i>'.$edit('title',$title).'</div>'
-            .'<div class="'.$list.'" data-smart-grid-content>'.$output(0).'</div></div>';
+            .'<div class="'.$list.'" data-smart-grid-content>'.$output(0).'</div>'.$qlFoldBtn.'</div>';
     }
     if ($type === 'home_executive') {
         $nameSize = normalizeFontSizeValue($source['name_font_size'] ?? 17,17,12,32);

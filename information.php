@@ -87,7 +87,7 @@ include __DIR__ . '/includes/header.php';
         <?php else: ?>
         <div class="population-empty">
             <i data-lucide="link-2" style="width:54px;height:54px" aria-hidden="true"></i>
-            <h4>ยังไม่มีลิงก์สารสนเทศ</h4>
+            <h3>ยังไม่มีลิงก์สารสนเทศ</h3>
             <p>สามารถเพิ่มลิงก์ระบบต่าง ๆ ได้จากหลังบ้านในเมนูจัดการลิงก์ด่วน</p>
         </div>
         <?php endif; ?>
@@ -124,6 +124,7 @@ include __DIR__ . '/includes/header.php';
                 $coverLarge = $resolvedCover['large'];
                 $fileTypeBadge = strtoupper(trim((string)($download['file_type'] ?? 'PDF'))) ?: 'PDF';
                 $catLabel = trim((string)($download['doc_category'] ?? '')) ?: 'เอกสารหน่วยงาน';
+                $displayTitle = trim((string)preg_replace('/\s*\(COURSE_\d+_\d+\)\s*/u', ' ', (string)$download['title'])) ?: (string)$download['title'];
             ?>
             <article class="info-document-row">
                 <?php if ($coverThumb !== ''): ?>
@@ -132,15 +133,15 @@ include __DIR__ . '/includes/header.php';
                         class="doc-cover-thumb"
                         data-media-preview
                         data-media-mode="image"
-                        data-media-title="<?= e($download['title']) ?>"
+                        data-media-title="<?= e($displayTitle) ?>"
                         data-media-embed="<?= e($coverLarge) ?>"
                         data-media-doc-embed="<?= e($previewUrl) ?>"
                         data-media-open="<?= e($docUrl) ?>"
                         data-media-label="ภาพปกเอกสาร · <?= e($catLabel) ?>"
                         title="คลิกดูภาพปกขนาดใหญ่"
-                        aria-label="ดูภาพปก: <?= e($download['title']) ?>"
+                        aria-label="ดูภาพปก: <?= e($displayTitle) ?>"
                     >
-                        <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                        <img src="<?= e($coverThumb) ?>" width="56" height="74" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-doc-cover-img>
                         <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
                         <span class="doc-cover-badge" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
                     </button>
@@ -166,7 +167,7 @@ include __DIR__ . '/includes/header.php';
                         <span><?= e($download['file_size']) ?></span>
                         <?php endif; ?>
                     </div>
-                    <h3><?= e($download['title']) ?></h3>
+                    <h3><?= e($displayTitle) ?></h3>
                     <p><?= e(truncateText((string)($download['description'] ?: 'เอกสารประกอบการใช้งานและข้อมูลหน่วยงาน'), 150)) ?></p>
                 </div>
                 <div class="proc-item-action" style="flex-shrink:0;">
@@ -205,7 +206,7 @@ include __DIR__ . '/includes/header.php';
         <?php else: ?>
         <div class="population-empty">
             <i data-lucide="folder-open" style="width:54px;height:54px" aria-hidden="true"></i>
-            <h4>ยังไม่มีเอกสารเผยแพร่</h4>
+            <h3>ยังไม่มีเอกสารเผยแพร่</h3>
             <p>เพิ่มเอกสารดาวน์โหลดได้จากหลังบ้าน แล้วรายการจะมาแสดงที่หน้านี้อัตโนมัติ</p>
         </div>
         <?php endif; ?>

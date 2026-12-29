@@ -15,6 +15,12 @@ unset($_SESSION['message'], $_SESSION['message_type']);
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($requestMethod === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/basic_pages.php');
+        exit;
+    }
     $slug = preg_replace('/[^a-z0-9-]/', '', strtolower(trim((string)($_POST['slug'] ?? ''))));
     $menuTitle = trim((string)($_POST['menu_title'] ?? ''));
     $pageTitleInput = trim((string)($_POST['page_title'] ?? ''));
@@ -162,6 +168,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         </aside>
 
         <form method="POST" enctype="multipart/form-data" class="basic-editor-form" data-basic-live-form>
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="slug" value="<?= e($currentPageItem['slug']) ?>">
 
             <?php if ($currentPageItem['slug'] === 'personnel'): ?>

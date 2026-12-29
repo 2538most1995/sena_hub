@@ -1016,7 +1016,7 @@ body.mobile-nav-open {
         background: #ffffff !important;
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
-        z-index: 2147483500 !important;
+        z-index: 10035 !important;
         padding: 16px 16px 32px !important;
         box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
         overflow-y: auto;
@@ -1734,7 +1734,7 @@ body.mobile-nav-open {
     left: 16px;
     right: 16px;
     bottom: 16px;
-    z-index: 2147483200;
+    z-index: 950;
     max-width: 760px;
     margin: 0 auto;
     padding: 14px 18px;
@@ -2756,7 +2756,7 @@ body.mobile-nav-open {
 .sena-media-modal {
     position: fixed;
     inset: 0;
-    z-index: 2147483600;
+    z-index: 10060;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4318,7 +4318,7 @@ body.mobile-nav-open {
     overflow: visible;
     width: min(336px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
-    z-index: 2147483150;
+    z-index: 10030;
     color: #0f172a;
     font-family: var(--font-thai, inherit);
     opacity: 0;
@@ -4453,7 +4453,7 @@ body.mobile-nav-open {
 .sena-cal-modal {
     position: fixed;
     inset: 0;
-    z-index: 2147483100;
+    z-index: 10040;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4858,7 +4858,7 @@ body.mobile-nav-open {
 }
 
 .image-lightbox {
-    z-index: 2147483200 !important;
+    z-index: 10050;
 }
 
 .image-lightbox-dialog {
@@ -7964,8 +7964,8 @@ body.mobile-nav-open {
 /* 1. Compact Non-Overlapping Floating Support Launcher */
 .support-widget {
     position: fixed;
-    right: 16px;
-    bottom: 72px;
+    right: 14px;
+    bottom: 68px;
     z-index: var(--z-fab);
     pointer-events: none;
 }
@@ -7973,9 +7973,13 @@ body.mobile-nav-open {
 .support-widget-trigger {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 7px 14px 7px 9px;
+    justify-content: center;
+    gap: 0;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
     border: 0;
     border-radius: 999px;
     background: linear-gradient(135deg, #0b3d2e 0%, #14532d 55%, #1f6b45 100%);
@@ -7983,36 +7987,33 @@ body.mobile-nav-open {
     box-shadow: 0 8px 20px rgba(11, 61, 46, 0.24);
     cursor: pointer;
     pointer-events: auto;
-    transition: transform 160ms ease, box-shadow 160ms ease, padding 160ms ease;
+    opacity: 0.94;
+    transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
 }
 
-/* Compact icon-only launcher on viewports <= 1560px so it never obscures cards/CTAs */
-@media (max-width: 1560px) {
-    .support-widget {
-        right: 14px;
-        bottom: 68px;
-    }
-    .support-widget-trigger {
-        width: 44px;
-        height: 44px;
-        min-height: 44px;
-        padding: 0;
-        justify-content: center;
-        opacity: 0.92;
-    }
-    .support-widget-trigger-text {
-        display: none;
-    }
-    .support-widget-trigger:hover,
-    .support-widget-trigger:focus-visible {
-        width: auto;
-        padding: 7px 14px 7px 10px;
-        opacity: 1;
-    }
-    .support-widget-trigger:hover .support-widget-trigger-text,
-    .support-widget-trigger:focus-visible .support-widget-trigger-text {
-        display: flex;
-    }
+.support-widget-trigger:hover,
+.support-widget-trigger:focus-visible {
+    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(11, 61, 46, 0.32);
+}
+
+.support-widget-trigger-icon {
+    width: 40px;
+    height: 40px;
+    background: transparent;
+}
+
+.support-widget-trigger-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .support-widget-mobile-fab {
@@ -8185,12 +8186,20 @@ body.mobile-nav-open {
 }
 
 .service-type-card input[type="radio"] {
-    width: 18px;
-    height: 18px;
-    min-height: 18px;
-    margin-top: 2px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    margin-top: 0;
     accent-color: var(--site-brand-primary);
     flex-shrink: 0;
+}
+
+.service-label-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.4;
 }
 
 .service-type-card:has(input:checked) {
@@ -9385,4 +9394,338 @@ body.site-theme-yellow :is(.sena-sd-name, .sena-sd-teacher, .sena-sd-search inpu
 body.site-theme-yellow :is(.sena-sd-btn:hover, .sena-sd-all-link:hover) {
     background: #ffd400 !important;
     color: #050505 !important;
+}
+
+/* ==========================================================================
+   Audit v2 Complete Remediation Layer (WCAG 2.2 AA, CLS, Z-Index, Purple System)
+   ========================================================================== */
+
+/* Overlay z-index discipline */
+.image-lightbox {
+    z-index: 10050;
+}
+
+.support-widget-panel {
+    z-index: 10070;
+}
+
+.report-sidebar-card .report-sidebar-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+}
+
+/* Calendar CLS Prevention & Clean Span Bar Ellipsis (FE-003, FE-019) */
+.sena-cal-weeks {
+    min-height: 460px;
+}
+
+.sena-cal.is-fullpage .sena-cal-weeks {
+    min-height: 552px;
+}
+
+.sena-cal-agenda-list {
+    min-height: 220px;
+}
+
+.sena-cal-span-bar {
+    padding: 0 7px;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.sena-cal-bar-text {
+    padding-inline: 2px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .sena-cal-weeks {
+        min-height: 360px;
+    }
+    .sena-cal-agenda-list {
+        min-height: 160px;
+    }
+}
+
+/* Right Sidebar Quick Links Collapsible Fold (FE-021) */
+.smc-sidebar-quick-links[data-ql-collapsible]:not(.is-expanded) .sidebar-links > :nth-child(n+13) {
+    display: none !important;
+}
+
+.sena-ql-toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 38px;
+    margin-top: 10px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid #ddd6fe;
+    background: #f5f3ff;
+    color: #5b21b6;
+    font: 700 0.82rem/1.3 var(--font-thai, inherit);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sena-ql-toggle-btn:hover {
+    background: #6d28d9;
+    border-color: #6d28d9;
+    color: #ffffff;
+}
+
+.sena-ql-toggle-btn svg {
+    transition: transform 160ms ease;
+}
+
+.sena-ql-toggle-btn[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+/* Population Stats Normal-Mode Contrast & SENA Purple Unification (FE-010, FE-017) */
+.population-stats-page .type-pill:hover,
+.population-stats-page .type-pill.active,
+.population-stats-page .hero-btn {
+    background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.population-stats-page .filter-link-btn {
+    background: #f5f3ff;
+    color: #5b21b6;
+}
+
+.population-stats-page .filter-link-btn.secondary {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.population-stats-page .filter-link-btn.refresh {
+    background: #fef3c7;
+    color: #78350f;
+}
+
+/* WCAG 2.2 AA Target Size (>=24px) & Thai Micro-Text Readability Floor (>=12px) (FE-014, FE-023) */
+.sena-ticker a.ticker-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+}
+
+.subdistrict-email-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+}
+
+.footer a,
+.footer-policy-bar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+}
+
+.sena-sd-search input {
+    min-height: 36px;
+}
+
+.sena-sd-btn {
+    min-height: 28px;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.sena-cal-day-num {
+    min-width: 26px;
+    min-height: 26px;
+}
+
+.sena-cal-holiday-dot-label,
+.gov-link-code,
+.news-cat-tag,
+.mrep-type-pill,
+.mrep-month-tag,
+.proc-badge,
+.sena-sat-btn {
+    font-size: max(0.75rem, 12px);
+    line-height: 1.35;
+}
+
+/* Complete Yellow High-Contrast Mode WCAG AA Coverage (FE-009) */
+body.site-theme-yellow {
+    background: #050505 !important;
+    color: #ffe84d !important;
+}
+
+body.site-theme-yellow a.site-skip-link {
+    background: #ffd400 !important;
+    color: #050505 !important;
+    border: 2px solid #050505 !important;
+}
+
+body.site-theme-yellow :is(
+    .top-bar,
+    .navbar,
+    .nav-dropdown-menu,
+    .nav-menu-mobile,
+    .site-settings-panel,
+    .nav-search-panel,
+    .sena-ticker,
+    .sena-cookie-banner,
+    .footer,
+    .footer-policy-bar,
+    .footer-bottom,
+    .population-stats-page,
+    .population-stats-page .meta-pill,
+    .population-stats-page .type-pill,
+    .population-stats-page .filter-link-btn,
+    .population-stats-page .form-field select,
+    .population-stats-page .form-field input,
+    .population-stats-page .form-reset-btn,
+    .population-stats-page .summary-card,
+    .population-stats-page .population-table,
+    .population-stats-page .population-table th,
+    .population-stats-page .population-table td,
+    .population-stats-page .age-modal-trigger,
+    .population-stats-page .age-modal,
+    .population-stats-page .age-band-card,
+    .population-stats-page .age-stage-pill,
+    .subdistrict-stat-pill,
+    .subdistrict-search-wrap,
+    .subdistrict-actions a,
+    .subdistrict-actions a.is-phone,
+    .subdistrict-actions a.is-map,
+    .subdistrict-actions a.is-facebook,
+    .sena-cal-weekdays,
+    .sena-cal-weeks,
+    .sena-cal-day-col,
+    .sena-cal-span-bar,
+    .sena-cal-agenda,
+    .sena-cal-agenda-item,
+    .sena-cal-agenda-date,
+    .sena-cal-cat-pill,
+    .sena-cal-popover,
+    .sena-cal-nav-btn,
+    .sena-cal-today-btn,
+    .sena-cal-view-btn,
+    .sena-ql-toggle-btn,
+    .sena-ticker-toggle,
+    .support-widget-trigger,
+    .support-widget-mobile-fab,
+    .back-to-top
+) {
+    background: #0b0b0b !important;
+    background-image: none !important;
+    color: #ffe84d !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow :is(
+    .top-bar a,
+    .top-bar span,
+    .top-bar button,
+    .nav-menu a,
+    .nav-dropdown-toggle,
+    .nav-dropdown-menu a,
+    .nav-search-toggle,
+    .site-settings-toggle,
+    .mobile-menu-btn,
+    .sena-ticker a.ticker-link,
+    .sena-satisfaction-copy h2,
+    .footer,
+    .footer a,
+    .footer p,
+    .footer h3,
+    .footer h4,
+    .population-stats-page h2,
+    .population-stats-page h3,
+    .population-stats-page p,
+    .population-stats-page span,
+    .population-stats-page strong,
+    .population-stats-page label,
+    .population-stats-page th,
+    .population-stats-page td,
+    .population-kicker,
+    .subdistrict-code,
+    .subdistrict-address,
+    .subdistrict-teacher-label,
+    .subdistrict-staff-row strong,
+    .subdistrict-staff-row span,
+    .subdistrict-teacher-name strong,
+    .subdistrict-teacher-name span,
+    .subdistrict-email-link,
+    .sena-cal-weekdays span,
+    .sena-cal-day-num,
+    .sena-cal-agenda-name,
+    .sena-cal-agenda-meta,
+    .sena-cal-agenda-date strong,
+    .sena-cal-agenda-date span,
+    .sena-cookie-copy,
+    .sena-cookie-copy strong,
+    .sena-cookie-copy a
+) {
+    color: #ffe84d !important;
+}
+
+body.site-theme-yellow :is(
+    .nav-menu a.active,
+    .nav-menu a:hover,
+    .nav-dropdown-toggle.active,
+    .nav-dropdown-toggle:hover,
+    .population-stats-page .type-pill.active,
+    .population-stats-page .hero-btn,
+    .sena-cal-day-head.is-today .sena-cal-day-num,
+    .sena-cal-holiday-dot-label,
+    .sena-cal-view-btn.is-active,
+    .sena-cookie-btn.is-primary,
+    .sena-ql-toggle-btn:hover,
+    .subdistrict-actions a:hover
+) {
+    background: #ffd400 !important;
+    color: #050505 !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow :is(
+    .support-widget-trigger,
+    .support-widget-mobile-fab,
+    .back-to-top
+) {
+    border: 2px solid #ffd400 !important;
+    box-shadow: 0 0 0 2px #050505 !important;
+}
+
+body.site-theme-yellow .sena-cookie-btn.is-ghost {
+    background: #141414 !important;
+    color: #ffe84d !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow .sena-cal-day-col.is-selected {
+    box-shadow: inset 0 0 0 2px #ffd400 !important;
+}
+
+/* Reduced Motion Respect (FE-011) */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

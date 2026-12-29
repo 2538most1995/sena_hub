@@ -6,7 +6,9 @@ $systemLinks = array_slice(getQuickLinks(), 0, 5);
 $phoneNumber = preg_replace('/[^0-9+]/', '', (string)($settings['phone'] ?? '035-201-234'));
 $emailAddress = $settings['email'] ?? 'sena.dole@gmail.com';
 $visitorStats = getVisitorStats();
-$popupEnabled = empty($smartEditingPreview) && ((string)($settings['popup_enabled'] ?? '0')) === '1';
+$popupEnabled = empty($smartEditingPreview)
+    && (($currentPage ?? '') === 'index')
+    && ((string)($settings['popup_enabled'] ?? '0')) === '1';
 $popupImage = trim((string)($settings['popup_image'] ?? ''));
 $popupWidthDesktop = max(320, min(1400, (int)($settings['popup_width_desktop'] ?? ($settings['popup_width'] ?? 560))));
 $popupHeightDesktop = max(240, min(1400, (int)($settings['popup_height_desktop'] ?? ($settings['popup_height'] ?? 700))));
@@ -22,7 +24,14 @@ $contactWidgetEnabled = empty($smartEditingPreview) && ((string)($settings['cont
 $contactWidgetTitle = trim((string)($settings['contact_widget_title'] ?? 'ติดต่อผู้ดูแล / แจ้งปัญหา / สอบถาม'));
 $contactWidgetSubtitle = trim((string)($settings['contact_widget_subtitle'] ?? 'ส่งรายละเอียดถึงทีมงานได้ทันที พร้อมแจ้งเตือนไปยัง Telegram ของผู้ดูแล'));
 $contactTypeOptions = getContactTypeOptions();
-$popupImageUrl = $popupImage !== '' ? BASE_URL . '/' . ltrim($popupImage, '/') : '';
+$popupImageRel = ltrim($popupImage, '/');
+if ($popupImageRel !== '' && preg_match('/\.(png|jpe?g)$/i', $popupImageRel)) {
+    $popupWebpRel = preg_replace('/\.(png|jpe?g)$/i', '.webp', $popupImageRel);
+    if ($popupWebpRel && is_file(__DIR__ . '/../' . $popupWebpRel)) {
+        $popupImageRel = $popupWebpRel;
+    }
+}
+$popupImageUrl = $popupImageRel !== '' ? BASE_URL . '/' . $popupImageRel : '';
 $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeightDesktop . '|' . $popupWidthTablet . '|' . $popupHeightTablet . '|' . $popupWidthMobile . '|' . $popupHeightMobile . '|' . $popupMobileMode);
 $satSummary = ['total' => 0, 'average' => 0.0];
 try {
@@ -40,7 +49,7 @@ try {
         <div class="container">
             <div class="sena-satisfaction-card" id="senaSatisfaction" data-endpoint="<?= e(BASE_URL . '/satisfaction_submit.php') ?>" data-csrf="<?= e(getCsrfToken()) ?>">
                 <div class="sena-satisfaction-copy">
-                    <h3>แบบประเมินความพึงพอใจเว็บไซต์หน่วยงาน</h3>
+                    <h2>แบบประเมินความพึงพอใจเว็บไซต์หน่วยงาน</h2>
                     <p data-sat-summary>
                         <?php if ($satSummary['total'] > 0): ?>
                             คะแนนเฉลี่ย <?= number_format($satSummary['average'], 2) ?> / 5.00 (<?= number_format($satSummary['total']) ?> ผู้ประเมิน)
@@ -166,6 +175,7 @@ try {
             type="button"
             class="support-widget-trigger"
             id="supportWidgetTrigger"
+            title="ติดต่อเรา · สอบถาม / แจ้งปัญหา"
             aria-label="เปิดแบบฟอร์มติดต่อผู้ดูแล"
             aria-haspopup="dialog"
             aria-controls="supportWidgetPanel"
@@ -460,7 +470,7 @@ try {
             <div class="sena-media-stage" id="senaMediaStage">
                 <iframe id="senaMediaFrame" title="แสดงตัวอย่างสื่อ" src="about:blank" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 <div class="sena-media-cover-wrap" id="senaMediaCoverWrap" hidden>
-                    <img id="senaMediaCoverImg" src="" alt="" decoding="async">
+                    <img id="senaMediaCoverImg" alt="" decoding="async">
                 </div>
             </div>
         </div>
@@ -474,7 +484,7 @@ try {
                 <i data-lucide="x" style="width:22px;height:22px"></i>
             </button>
             <div class="image-lightbox-stage">
-                <img src="" alt="" id="imageLightboxImg">
+                <img alt="" id="imageLightboxImg">
             </div>
             <div class="image-lightbox-caption" id="imageLightboxCaption"></div>
         </div>
@@ -487,7 +497,7 @@ try {
             <button type="button" class="first-visit-popup-close" id="firstVisitPopupClose" aria-label="ปิดป๊อปอัป">
                 <i data-lucide="x" style="width:18px;height:18px"></i>
             </button>
-            <img src="<?= e($popupImageUrl) ?>" alt="ประกาศสำคัญ" class="first-visit-popup-image">
+            <img data-popup-src="<?= e($popupImageUrl) ?>" alt="ประกาศสำคัญ" class="first-visit-popup-image" decoding="async">
         </div>
     </div>
     <?php endif; ?>

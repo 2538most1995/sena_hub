@@ -88,6 +88,7 @@ include __DIR__ . '/includes/header.php';
         <?php endforeach; ?>
     </nav>
 
+    <h2 class="sr-only">รายการรายงานผลการดำเนินงานประจำเดือน</h2>
     <p class="news-archive-count" style="margin-bottom:16px;">แสดง <?= number_format(count($items)) ?> รายการ<?= $query !== '' ? ' สำหรับ “' . e($query) . '”' : '' ?></p>
 
     <?php if (!empty($items)): ?>

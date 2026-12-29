@@ -1142,7 +1142,8 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
                     <i data-lucide="chevron-left" aria-hidden="true"></i>
                 </button>
                 <div class="sena-cal-month-wrap">
-                    <h3 class="sena-cal-month-label" data-cal-month-label>กำลังโหลด...</h3>
+                    <?php $calMonthHeadingTag = $fullPage ? 'h2' : 'h3'; ?>
+                    <<?= $calMonthHeadingTag ?> class="sena-cal-month-label" data-cal-month-label>กำลังโหลด...</<?= $calMonthHeadingTag ?>>
                 </div>
                 <button type="button" class="sena-cal-icon-btn" data-cal-next aria-label="เดือนถัดไป" title="เดือนถัดไป">
                     <i data-lucide="chevron-right" aria-hidden="true"></i>
@@ -1232,7 +1233,8 @@ function renderAgencyCalendarWidget(PDO $db, bool $fullPage = false, ?string $in
             <div class="sena-cal-agenda" data-cal-agenda>
                 <div class="sena-cal-agenda-head">
                     <div>
-                        <h4 class="sena-cal-agenda-title" data-cal-agenda-title>กิจกรรมประจำเดือน</h4>
+                        <?php $calSubHeadingTag = $fullPage ? 'h3' : 'h4'; ?>
+                        <<?= $calSubHeadingTag ?> class="sena-cal-agenda-title" data-cal-agenda-title>กิจกรรมประจำเดือน</<?= $calSubHeadingTag ?>>
                         <p class="sena-cal-agenda-sub" data-cal-agenda-sub></p>
                     </div>
                     <button type="button" class="sena-cal-agenda-clear" data-cal-clear-day hidden>ดูทั้งเดือน</button>

@@ -62,8 +62,19 @@ $managedSidebars = !empty($smartHome['document']['regions']);
             $bannerAlt = $bannerTitle === '' ? 'ภาพประชาสัมพันธ์จาก' . $siteName . ' ภาพที่ ' . ($i + 1) : '';
             ?>
             <div class="hero-slide <?= $i === 0 ? 'active' : '' ?>" aria-hidden="<?= $i === 0 ? 'false' : 'true' ?>" <?= $i === 0 ? '' : 'inert' ?>>
-                <?php if ($banner['image']): ?>
-                    <img src="<?= BASE_URL ?>/<?= e($banner['image']) ?>" alt="<?= e($bannerAlt) ?>" class="hero-slide-bg" decoding="async" <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                <?php if ($banner['image']):
+                    $bannerRel = ltrim((string)$banner['image'], '/');
+                    $bannerWebpRel = preg_match('/\.(png|jpe?g)$/i', $bannerRel)
+                        ? preg_replace('/\.(png|jpe?g)$/i', '.webp', $bannerRel)
+                        : '';
+                    $hasBannerWebp = $bannerWebpRel !== '' && is_file(__DIR__ . '/' . $bannerWebpRel);
+                ?>
+                    <picture>
+                        <?php if ($hasBannerWebp): ?>
+                            <source srcset="<?= BASE_URL ?>/<?= e($bannerWebpRel) ?>" type="image/webp">
+                        <?php endif; ?>
+                        <img src="<?= BASE_URL ?>/<?= e($bannerRel) ?>" width="1600" height="630" alt="<?= e($bannerAlt) ?>" class="hero-slide-bg" decoding="async" <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                    </picture>
                 <?php endif; ?>
                 <?php if ($bannerOpacity > 0): ?>
                     <div class="hero-overlay" aria-hidden="true" style="opacity:<?= $bannerOpacity ?>"></div>

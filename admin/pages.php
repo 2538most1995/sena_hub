@@ -15,7 +15,29 @@ $messageType = $_SESSION['message_type'] ?? 'success';
 unset($_SESSION['message'], $_SESSION['message_type']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/pages.php');
+        exit;
+    }
+
     $formAction = $_POST['form_action'] ?? 'add';
+    if ($formAction === 'delete') {
+        $deleteId = (int)($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $page = getCustomPageById($deleteId);
+            if ($page) {
+                $db->prepare('DELETE FROM homepage_sections WHERE page_id = ?')->execute([$deleteId]);
+                $db->prepare('DELETE FROM menus WHERE url = ?')->execute(['/page.php?slug=' . $page['slug']]);
+                $db->prepare('DELETE FROM custom_pages WHERE id = ?')->execute([$deleteId]);
+                $_SESSION['message'] = 'ลบหน้าและ Main Content ของหน้านี้เรียบร้อยแล้ว';
+                $_SESSION['message_type'] = 'success';
+            }
+        }
+        header('Location: ' . BASE_URL . '/admin/pages.php');
+        exit;
+    }
     $pageId = (int)($_POST['id'] ?? 0);
     $oldSlug = normalizeCustomPageSlug($_POST['old_slug'] ?? '');
     $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 255);
@@ -97,14 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $page = getCustomPageById($id);
-    if ($page) {
-        $db->prepare('DELETE FROM homepage_sections WHERE page_id = ?')->execute([$id]);
-        $db->prepare('DELETE FROM menus WHERE url = ?')->execute(['/page.php?slug=' . $page['slug']]);
-        $db->prepare('DELETE FROM custom_pages WHERE id = ?')->execute([$id]);
-        $_SESSION['message'] = 'ลบหน้าและ Main Content ของหน้านี้เรียบร้อยแล้ว';
-        $_SESSION['message_type'] = 'success';
-    }
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/pages.php');
     exit;
 }
@@ -190,8 +206,13 @@ include __DIR__ . '/includes/admin_sidebar.php';
                                 <a href="<?= e($page['content_url']) ?>" class="btn btn-outline btn-sm"><i data-lucide="layout-template" style="width:14px;height:14px"></i> Main Content</a>
                             <?php endif; ?>
                             <a href="<?= e($page['public_url']) ?>" class="btn btn-outline btn-sm" target="_blank"><i data-lucide="external-link" style="width:14px;height:14px"></i></a>
-                            <?php if (!empty($page['delete_url'])): ?>
-                                <a href="<?= e($page['delete_url']) ?>" class="btn btn-danger btn-sm" data-confirm="ลบหน้านี้และเนื้อหาที่เกี่ยวข้อง?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a>
+                            <?php if (!empty($page['delete_url']) && !empty($page['id'])): ?>
+                                <form method="POST" style="display:inline-flex;" data-confirm-form="ลบหน้านี้และเนื้อหาที่เกี่ยวข้อง?">
+                                    <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                                    <input type="hidden" name="form_action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int)$page['id'] ?>">
+                                    <button type="submit" class="btn btn-danger btn-sm" aria-label="ลบหน้า"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+                                </form>
                             <?php endif; ?>
                         </div>
                     </article>
@@ -208,6 +229,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     </div>
     <div class="card-body">
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?>
                 <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">

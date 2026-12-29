@@ -72,11 +72,37 @@ function populationStatsClearCurrentViewCache($type, array $params = []) {
     }
 }
 
-function populationStatsFetchCachedFile($cacheKey, $extension, callable $fetcher, $ttl = 86400) {
+function populationStatsFetchCachedFile($cacheKey, $extension, callable $fetcher, $ttl = 604800) {
     $path = populationStatsCachePath($cacheKey, $extension);
     $ttl = max(300, (int)$ttl);
 
-    if (is_file($path) && filesize($path) > 0 && (time() - filemtime($path)) < $ttl) {
+    if (is_file($path) && filesize($path) > 0) {
+        $age = time() - filemtime($path);
+        if ($age < $ttl) {
+            return $path;
+        }
+        // Stale-while-revalidate: serve cached census file immediately (< 5ms TTFB)
+        // and refresh asynchronously after response flush to avoid 6s+ blocking LCP.
+        static $queued = [];
+        if (empty($queued[$path])) {
+            $queued[$path] = true;
+            register_shutdown_function(static function () use ($path, $fetcher): void {
+                if (function_exists('fastcgi_finish_request')) {
+                    @fastcgi_finish_request();
+                }
+                try {
+                    $content = $fetcher();
+                    if (is_string($content) && $content !== '') {
+                        $tmp = $path . '.tmp.' . getmypid();
+                        if (@file_put_contents($tmp, $content, LOCK_EX) !== false) {
+                            @rename($tmp, $path);
+                        }
+                    }
+                } catch (Throwable $e) {
+                    // Keep serving last known good cache silently
+                }
+            });
+        }
         return $path;
     }
 
@@ -86,7 +112,12 @@ function populationStatsFetchCachedFile($cacheKey, $extension, callable $fetcher
             throw new RuntimeException('ไม่ได้รับข้อมูลจากต้นทาง');
         }
 
-        file_put_contents($path, $content);
+        $tmp = $path . '.tmp.' . getmypid();
+        if (@file_put_contents($tmp, $content, LOCK_EX) !== false) {
+            @rename($tmp, $path);
+        } else {
+            file_put_contents($path, $content);
+        }
         return $path;
     } catch (Throwable $e) {
         if (is_file($path) && filesize($path) > 0) {
@@ -97,8 +128,8 @@ function populationStatsFetchCachedFile($cacheKey, $extension, callable $fetcher
     }
 }
 
-function populationStatsHttpRequest($url, $postFields = null, $timeout = 45) {
-    $timeout = max(10, (int)$timeout);
+function populationStatsHttpRequest($url, $postFields = null, $timeout = 20) {
+    $timeout = max(8, (int)$timeout);
     $userAgent = 'Mozilla/5.0 (compatible; SenaWebPopulationStats/1.0; +https://stat.bora.dopa.go.th/)';
 
     if (function_exists('curl_init')) {
@@ -108,7 +139,7 @@ function populationStatsHttpRequest($url, $postFields = null, $timeout = 45) {
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_CONNECTTIMEOUT => 6,
             CURLOPT_TIMEOUT => $timeout,
             CURLOPT_USERAGENT => $userAgent,
             CURLOPT_HTTPHEADER => $headers,

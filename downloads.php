@@ -173,6 +173,7 @@ include __DIR__ . '/includes/header.php';
                 $coverLarge = $resolvedCover['large'];
                 $fileTypeBadge = strtoupper(trim((string)($row['file_type'] ?? 'PDF'))) ?: 'PDF';
                 $catLabel = trim((string)$row['doc_category']) ?: 'ทั่วไป';
+                $displayTitle = trim((string)preg_replace('/\s*\(COURSE_\d+_\d+\)\s*/u', ' ', (string)$row['title'])) ?: (string)$row['title'];
                 ?>
                 <li class="public-catalog-item">
                     <div class="public-catalog-body">
@@ -182,15 +183,15 @@ include __DIR__ . '/includes/header.php';
                                 class="doc-cover-thumb is-catalog"
                                 data-media-preview
                                 data-media-mode="image"
-                                data-media-title="<?= e($row['title']) ?>"
+                                data-media-title="<?= e($displayTitle) ?>"
                                 data-media-embed="<?= e($coverLarge) ?>"
                                 data-media-doc-embed="<?= e($previewUrl) ?>"
                                 data-media-open="<?= e($url) ?>"
                                 data-media-label="ภาพปกเอกสาร · <?= e($catLabel) ?>"
                                 title="คลิกดูภาพปกขนาดใหญ่"
-                                aria-label="ดูภาพปก: <?= e($row['title']) ?>"
+                                aria-label="ดูภาพปก: <?= e($displayTitle) ?>"
                             >
-                                <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                                <img src="<?= e($coverThumb) ?>" width="56" height="74" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-doc-cover-img>
                                 <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
                                 <span class="doc-cover-badge" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
                                 <span class="doc-cover-zoom" aria-hidden="true"><i data-lucide="zoom-in" style="width:13px;height:13px"></i></span>
@@ -201,12 +202,12 @@ include __DIR__ . '/includes/header.php';
                                 class="doc-cover-thumb is-catalog is-fallback"
                                 data-media-preview
                                 data-media-mode="doc"
-                                data-media-title="<?= e($row['title']) ?>"
+                                data-media-title="<?= e($displayTitle) ?>"
                                 data-media-embed="<?= e($previewUrl) ?>"
                                 data-media-open="<?= e($url) ?>"
                                 data-media-label="<?= e($catLabel) ?> (<?= e($fileTypeBadge) ?>)"
                                 title="คลิกเปิดดูตัวอย่างเอกสาร"
-                                aria-label="เปิดดูตัวอย่าง: <?= e($row['title']) ?>"
+                                aria-label="เปิดดูตัวอย่าง: <?= e($displayTitle) ?>"
                             >
                                 <span class="doc-cover-fallback" aria-hidden="true"><?= e($fileTypeBadge) ?></span>
                             </button>
@@ -224,9 +225,9 @@ include __DIR__ . '/includes/header.php';
                             </p>
                             <h3>
                                 <?php if ($url !== '#'): ?>
-                                    <a href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($row['title']) ?></a>
+                                    <a href="<?= e($url) ?>"<?= $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($displayTitle) ?></a>
                                 <?php else: ?>
-                                    <?= e($row['title']) ?>
+                                    <?= e($displayTitle) ?>
                                 <?php endif; ?>
                             </h3>
                             <?php if ($summary !== ''): ?><p class="public-catalog-summary"><?= e($summary) ?></p><?php endif; ?>

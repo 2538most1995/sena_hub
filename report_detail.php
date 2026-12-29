@@ -29,7 +29,7 @@ if (!$report) {
     <section class="section-padding">
         <div class="container" style="text-align:center; padding:60px 0;">
             <i data-lucide="file-x" style="width:64px;height:64px;color:var(--text-muted);margin-bottom:16px;display:inline-block"></i>
-            <h3 style="color:var(--text-secondary);margin-bottom:8px;">ไม่พบรายงานที่ต้องการ</h3>
+            <h2 style="color:var(--text-secondary);margin-bottom:8px;">ไม่พบรายงานที่ต้องการ</h2>
             <p style="color:var(--text-muted);margin-bottom:24px;">รายงานนี้อาจถูกลบไปแล้วหรือไม่มีอยู่ในระบบ</p>
             <a href="<?= BASE_URL ?>/" class="hero-btn" style="display:inline-flex;gap:8px;">
                 <i data-lucide="home" style="width:18px;height:18px"></i> กลับหน้าแรก
@@ -166,7 +166,7 @@ include __DIR__ . '/includes/header.php';
 
             <aside class="report-detail-sidebar fade-in">
                 <div class="report-sidebar-card">
-                    <h4><i data-lucide="info" style="width:18px;height:18px"></i> ข้อมูลรายงาน</h4>
+                    <h2 class="report-sidebar-heading"><i data-lucide="info" style="width:18px;height:18px" aria-hidden="true"></i> ข้อมูลรายงาน</h2>
                     <ul class="report-sidebar-info">
                         <li>
                             <span class="label">ประเภท</span>
@@ -197,7 +197,7 @@ include __DIR__ . '/includes/header.php';
                 ?>
                 <?php if (!empty($related)): ?>
                 <div class="report-sidebar-card">
-                    <h4><i data-lucide="layers" style="width:18px;height:18px"></i> รายงานที่เกี่ยวข้อง</h4>
+                    <h2 class="report-sidebar-heading"><i data-lucide="layers" style="width:18px;height:18px" aria-hidden="true"></i> รายงานที่เกี่ยวข้อง</h2>
                     <div class="report-sidebar-related">
                         <?php foreach ($related as $rel): ?>
                         <a href="<?= BASE_URL ?>/report_detail.php?id=<?= $rel['id'] ?>" class="related-report-item">

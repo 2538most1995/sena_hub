@@ -317,7 +317,7 @@ function cmsRenderReportPart(string $type, array $props, string $reportType, boo
                     <?php else: ?>
                         <div class="report-empty fade-in">
                             <i data-lucide="folder-open" style="width:64px;height:64px"></i>
-                            <h4>ยังไม่มีรายงานผลการดำเนินงาน</h4>
+                            <h3>ยังไม่มีรายงานผลการดำเนินงาน</h3>
                             <p>เมื่อมีการเพิ่มข้อมูลรายงานผลการดำเนินงาน จะแสดงในหน้านี้โดยอัตโนมัติ</p>
                         </div>
                     <?php endif; ?>

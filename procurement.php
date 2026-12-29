@@ -154,6 +154,7 @@ include __DIR__ . '/includes/header.php';
                 <span>ช่องทางตรวจสอบกลาง กรมบัญชีกลาง</span>
             </div>
         </div>
+        <h2 class="sr-only">รายการประกาศจัดซื้อจัดจ้าง</h2>
         <div class="proc-list">
             <?php foreach ($rows as $row):
                 $tKey = isset($types[$row['notice_type']]) ? $row['notice_type'] : 'invitation';
@@ -179,7 +180,7 @@ include __DIR__ . '/includes/header.php';
                             title="คลิกดูภาพปกขนาดใหญ่"
                             aria-label="ดูภาพปก: <?= e($row['title']) ?>"
                         >
-                            <img src="<?= e($coverThumb) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">
+                            <img src="<?= e($coverThumb) ?>" width="56" height="74" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-doc-cover-img>
                             <span class="doc-cover-fallback" aria-hidden="true">PDF</span>
                             <span class="doc-cover-badge" aria-hidden="true">PDF</span>
                         </button>

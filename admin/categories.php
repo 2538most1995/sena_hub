@@ -88,6 +88,12 @@ function deleteCategoryAndClearReferences(PDO $db, $id) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/categories.php');
+        exit;
+    }
     $postedAction = $_POST['form_action'] ?? 'add';
 
     if ($postedAction === 'delete') {
@@ -162,18 +168,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    try {
-        if (deleteCategoryAndClearReferences($db, $id)) {
-            $_SESSION['message'] = 'ลบหมวดหมู่และล้างการอ้างอิงเรียบร้อยแล้ว';
-            $_SESSION['message_type'] = 'success';
-        } else {
-            $_SESSION['message'] = 'ไม่พบหมวดหมู่ที่ต้องการลบ';
-            $_SESSION['message_type'] = 'danger';
-        }
-    } catch (Throwable $e) {
-        $_SESSION['message'] = 'ไม่สามารถลบหมวดหมู่ได้ กรุณาลองใหม่';
-        $_SESSION['message_type'] = 'danger';
-    }
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/categories.php');
     exit;
 }
@@ -252,6 +248,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         <div class="actions">
                             <a href="?action=edit&id=<?= $n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a>
                             <form method="POST" style="display:inline-flex;" data-confirm-form="ลบหมวดหมู่นี้? เนื้อหาที่เคยใช้หมวดนี้จะถูกตั้งเป็นไม่ระบุหมวด">
+                                <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
                                 <input type="hidden" name="form_action" value="delete">
                                 <input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
                                 <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
@@ -272,6 +269,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     <div class="card-header"><h2><?= $action === 'edit' ? 'แก้ไข' : 'เพิ่ม' ?>หมวดหมู่</h2><a href="<?= BASE_URL ?>/admin/categories.php" class="btn btn-sm btn-outline"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> กลับ</a></div>
     <div class="card-body">
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= $item['id'] ?>"><?php endif; ?>
             <div class="form-row">

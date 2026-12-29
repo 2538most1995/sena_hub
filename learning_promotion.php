@@ -31,6 +31,7 @@ include __DIR__ . '/includes/header.php';
 
 <main>
 <section class="container gov-page-body">
+    <h2 class="sr-only">ภารกิจหลัก 3 ด้านของกรมส่งเสริมการเรียนรู้</h2>
     <div class="mission-hub-grid" aria-label="ภารกิจ 3 รูปแบบของกรมส่งเสริมการเรียนรู้">
         <a href="<?= BASE_URL ?>/lifelong_learning.php" class="mission-hub-card is-teal">
             <span class="mission-hub-icon"><i data-lucide="infinity" style="width:22px;height:22px" aria-hidden="true"></i></span>
@@ -132,7 +133,7 @@ include __DIR__ . '/includes/header.php';
         <?php else: ?>
         <div class="population-empty">
             <i data-lucide="calendar-range" style="width:54px;height:54px" aria-hidden="true"></i>
-            <h4>ยังไม่มีข่าวกิจกรรม</h4>
+            <h3>ยังไม่มีข่าวกิจกรรม</h3>
             <p>เมื่อมีการเผยแพร่ข่าวสารด้านการเรียนรู้ รายการจะมาแสดงในส่วนนี้อัตโนมัติ</p>
         </div>
         <?php endif; ?>
@@ -173,7 +174,7 @@ include __DIR__ . '/includes/header.php';
         <?php else: ?>
         <div class="population-empty">
             <i data-lucide="book-open-check" style="width:54px;height:54px" aria-hidden="true"></i>
-            <h4>ยังไม่มีบทความที่เผยแพร่</h4>
+            <h3>ยังไม่มีบทความที่เผยแพร่</h3>
             <p>เมื่อมีบทความใหม่ รายการจะมาแสดงที่หน้านี้ให้อัตโนมัติ</p>
         </div>
         <?php endif; ?>

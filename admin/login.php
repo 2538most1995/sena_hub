@@ -63,6 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $site = getSettings(['site_name', 'site_logo']);
+$loginFavicon = !empty($site['site_logo'])
+    ? BASE_URL . '/' . ltrim($site['site_logo'], '/')
+    : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236d28d9'/><text y='.9em' x='50' text-anchor='middle' font-size='70' fill='white'>ส</text></svg>";
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -70,9 +73,15 @@ $site = getSettings(['site_name', 'site_logo']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เข้าสู่ระบบ | จัดการเว็บไซต์</title>
+    <link rel="icon" href="<?= e($loginFavicon) ?>">
     <link rel="stylesheet" href="<?= e(assetUrl('admin/css/admin.css')) ?>">
     <link rel="stylesheet" href="<?= e(assetUrl('admin/css/workspace.css')) ?>">
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        .admin-login .btn-primary { background: #6d28d9; border-color: #6d28d9; }
+        .admin-login .btn-primary:hover { background: #5b21b6; border-color: #5b21b6; }
+        .admin-login a { color: #5b21b6; }
+    </style>
+    <script defer src="<?= e(assetUrl('js/lucide.min.js')) ?>"></script>
 </head>
 <body class="admin-login">
     <main class="login-page">
@@ -126,7 +135,12 @@ $site = getSettings(['site_name', 'site_logo']);
             showPassword.setAttribute('aria-pressed', String(show));
             showPassword.textContent = show ? 'ซ่อน' : 'แสดง';
         });
-        window.lucide?.createIcons();
+        const initLoginIcons = () => { window.lucide?.createIcons(); };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initLoginIcons);
+        } else {
+            initLoginIcons();
+        }
     </script>
 </body>
 </html>

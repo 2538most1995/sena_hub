@@ -36,6 +36,24 @@ $icons = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['message'] = 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง';
+        $_SESSION['message_type'] = 'danger';
+        header('Location: ' . BASE_URL . '/admin/links.php');
+        exit;
+    }
+
+    if (($_POST['form_action'] ?? '') === 'delete') {
+        $deleteId = (int)($_POST['id'] ?? 0);
+        if ($deleteId > 0) {
+            $db->prepare("DELETE FROM quick_links WHERE id = ?")->execute([$deleteId]);
+            $_SESSION['message'] = 'ลบลิงก์เรียบร้อยแล้ว';
+            $_SESSION['message_type'] = 'success';
+        }
+        header('Location: ' . BASE_URL . '/admin/links.php');
+        exit;
+    }
+
     $title = trim((string)($_POST['title'] ?? ''));
     $url = normalizeUrlValue($_POST['url'] ?? '');
     $icon = normalizeLucideIconName($_POST['icon'] ?? 'link', 'link');
@@ -95,8 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete' && $id) {
-    $db->prepare("DELETE FROM quick_links WHERE id = ?")->execute([$id]);
-    $_SESSION['message'] = 'ลบลิงก์เรียบร้อยแล้ว';
+    $_SESSION['message'] = 'กรุณากดปุ่มลบจากรายการเพื่อยืนยันความปลอดภัย';
+    $_SESSION['message_type'] = 'danger';
     header('Location: ' . BASE_URL . '/admin/links.php');
     exit;
 }
@@ -190,7 +208,12 @@ include __DIR__ . '/includes/admin_sidebar.php';
                         <td>
                             <div class="actions">
                                 <a href="?action=edit&id=<?= (int)$n['id'] ?>" class="btn btn-sm btn-warning"><i data-lucide="edit" style="width:14px;height:14px"></i></a>
-                                <a href="?action=delete&id=<?= (int)$n['id'] ?>" class="btn btn-sm btn-danger" data-confirm="ลบลิงก์นี้ใช่หรือไม่?"><i data-lucide="trash-2" style="width:14px;height:14px"></i></a>
+                                <form method="POST" style="display:inline-flex;" data-confirm-form="ลบลิงก์นี้ใช่หรือไม่?">
+                                    <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
+                                    <input type="hidden" name="form_action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
+                                    <button type="submit" class="btn btn-sm btn-danger" aria-label="ลบลิงก์"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -212,6 +235,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     </div>
     <div class="card-body">
         <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= e(getCsrfToken()) ?>">
             <input type="hidden" name="form_action" value="<?= $action === 'edit' ? 'edit' : 'add' ?>">
             <?php if ($item): ?><input type="hidden" name="id" value="<?= (int)$item['id'] ?>"><?php endif; ?>
             <input type="hidden" name="image_url" id="imageUrlInput" value="<?= e($itemImageUrl) ?>">

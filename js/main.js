@@ -32,6 +32,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initSatisfactionWidget();
     initHomeAgencyBlocks();
     initSidebarSubdistrictWidgets();
+    initDocCoverFallbacks();
+    initSidebarQuickLinksFold();
 
     const refreshUrl = document.body.dataset.facebookRefresh;
     if (refreshUrl) {
@@ -769,12 +771,29 @@ function initAccessibleTicker() {
         const btn = ticker.querySelector('[data-ticker-toggle]');
         if (!track || !firstGroup) return;
 
+        const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
         let pos = 0;
         let lastTime = 0;
-        let manualPaused = false;
+        let manualPaused = Boolean(reducedMotion.matches);
         let hovering = false;
         let focused = false;
         const speedPxPerSec = 52;
+
+        const syncPauseUi = () => {
+            ticker.classList.toggle('is-paused', manualPaused);
+            if (btn) {
+                btn.setAttribute('aria-pressed', manualPaused ? 'true' : 'false');
+                btn.setAttribute('aria-label', manualPaused ? 'เล่นข่าวแถบเลื่อน' : 'หยุดการเลื่อนข่าว');
+            }
+        };
+        syncPauseUi();
+
+        if (typeof reducedMotion.addEventListener === 'function') {
+            reducedMotion.addEventListener('change', (ev) => {
+                manualPaused = Boolean(ev.matches);
+                syncPauseUi();
+            });
+        }
 
         const step = (ts) => {
             if (!lastTime) lastTime = ts;
@@ -804,9 +823,7 @@ function initAccessibleTicker() {
         if (btn) {
             btn.addEventListener('click', () => {
                 manualPaused = !manualPaused;
-                ticker.classList.toggle('is-paused', manualPaused);
-                btn.setAttribute('aria-pressed', manualPaused ? 'true' : 'false');
-                btn.setAttribute('aria-label', manualPaused ? 'เล่นข่าวแถบเลื่อน' : 'หยุดการเลื่อนข่าว');
+                syncPauseUi();
             });
         }
 
@@ -826,7 +843,21 @@ function initCookieBanner() {
         }
     } catch (e) {}
 
-    banner.hidden = false;
+    const revealBanner = () => {
+        try {
+            if (localStorage.getItem(key)) return;
+        } catch (e) {}
+        banner.hidden = false;
+    };
+
+    const popup = document.getElementById('firstVisitPopup');
+    if (window.__senaPopupPending || (popup && popup.classList.contains('open'))) {
+        banner.hidden = true;
+        window.addEventListener('sena:popup-closed', revealBanner, { once: true });
+    } else {
+        revealBanner();
+    }
+
     banner.querySelectorAll('[data-cookie-choice]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const choice = btn.dataset.cookieChoice || 'necessary';
@@ -956,10 +987,232 @@ function initHomeAgencyBlocks() {
         if (!list) return;
 
         const rows = Array.from(list.querySelectorAll('[data-proc-bucket]'));
+        const catalogScript = section.querySelector('script[data-proc-catalog]');
+        let catalogItems = null;
+        if (catalogScript) {
+            try {
+                const parsed = JSON.parse(catalogScript.textContent || '[]');
+                if (Array.isArray(parsed)) {
+                    catalogItems = parsed;
+                }
+            } catch (e) {
+                catalogItems = null;
+            }
+        }
         const tabs = Array.from(bar.querySelectorAll('[data-proc-tab]'));
         const basePageSize = Math.max(4, parseInt(bar.dataset.procPageSize || '8', 10) || 8);
         let activeTab = (tabs.find((t) => t.classList.contains('is-active'))?.dataset.procTab) || 'all';
         let visibleLimit = basePageSize;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const makeSvg = (size, shapes) => {
+            const svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('width', String(size));
+            svg.setAttribute('height', String(size));
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '2');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            svg.setAttribute('aria-hidden', 'true');
+            shapes.forEach(([tag, attrs]) => {
+                const node = document.createElementNS(svgNS, tag);
+                Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+                svg.appendChild(node);
+            });
+            return svg;
+        };
+
+        const buildProcCard = (item) => {
+            const article = document.createElement('article');
+            article.className = 'proc-item';
+            article.dataset.procBucket = item.bk || '';
+
+            const body = document.createElement('div');
+            body.className = 'proc-item-body';
+
+            const ext = item.ex || 'PDF';
+            if (item.ct) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'doc-cover-thumb';
+                btn.dataset.mediaPreview = '';
+                btn.dataset.mediaMode = 'image';
+                btn.dataset.mediaTitle = item.t || '';
+                btn.dataset.mediaEmbed = item.cl || item.ct;
+                btn.dataset.mediaDocEmbed = item.p || '';
+                btn.dataset.mediaOpen = item.u || '';
+                btn.dataset.mediaLabel = `ภาพปกเอกสาร · ${item.bl || ''}`;
+                btn.title = 'คลิกดูภาพปกขนาดใหญ่';
+                btn.setAttribute('aria-label', `ดูภาพปก: ${item.t || ''}`);
+
+                const img = document.createElement('img');
+                img.src = item.ct;
+                img.width = 56;
+                img.height = 74;
+                img.alt = '';
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.referrerPolicy = 'no-referrer';
+                img.dataset.docCoverImg = '';
+                btn.appendChild(img);
+
+                const fb = document.createElement('span');
+                fb.className = 'doc-cover-fallback';
+                fb.setAttribute('aria-hidden', 'true');
+                fb.textContent = ext;
+                btn.appendChild(fb);
+
+                const badge = document.createElement('span');
+                badge.className = 'doc-cover-badge';
+                badge.setAttribute('aria-hidden', 'true');
+                badge.textContent = ext;
+                btn.appendChild(badge);
+
+                const zoom = document.createElement('span');
+                zoom.className = 'doc-cover-zoom';
+                zoom.setAttribute('aria-hidden', 'true');
+                zoom.appendChild(makeSvg(13, [
+                    ['circle', { cx: '11', cy: '11', r: '8' }],
+                    ['line', { x1: '21', y1: '21', x2: '16.65', y2: '16.65' }],
+                    ['line', { x1: '11', y1: '8', x2: '11', y2: '14' }],
+                    ['line', { x1: '8', y1: '11', x2: '14', y2: '11' }],
+                ]));
+                btn.appendChild(zoom);
+                body.appendChild(btn);
+            } else if (item.p) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'doc-cover-thumb is-fallback';
+                btn.dataset.mediaPreview = '';
+                btn.dataset.mediaMode = 'doc';
+                btn.dataset.mediaTitle = item.t || '';
+                btn.dataset.mediaEmbed = item.p;
+                btn.dataset.mediaOpen = item.u || '';
+                btn.dataset.mediaLabel = `${item.bl || ''} (${ext})`;
+                btn.title = 'คลิกเปิดอ่านเอกสาร';
+                btn.setAttribute('aria-label', `เปิดอ่าน: ${item.t || ''}`);
+                const fb = document.createElement('span');
+                fb.className = 'doc-cover-fallback';
+                fb.setAttribute('aria-hidden', 'true');
+                fb.textContent = ext;
+                btn.appendChild(fb);
+                body.appendChild(btn);
+            } else {
+                const box = document.createElement('span');
+                box.className = 'doc-cover-thumb is-fallback is-static';
+                box.setAttribute('aria-hidden', 'true');
+                const fb = document.createElement('span');
+                fb.className = 'doc-cover-fallback';
+                fb.textContent = ext;
+                box.appendChild(fb);
+                body.appendChild(box);
+            }
+
+            const main = document.createElement('div');
+            main.className = 'proc-item-main';
+            const meta = document.createElement('div');
+            meta.className = 'proc-item-meta';
+
+            const badgeEl = document.createElement('span');
+            badgeEl.className = `proc-badge tone-${item.bt || 'slate'}`;
+            badgeEl.textContent = item.bl || '';
+            meta.appendChild(badgeEl);
+
+            if (item.pd) {
+                const time = document.createElement('time');
+                time.dateTime = item.pd;
+                time.appendChild(makeSvg(13, [
+                    ['rect', { width: '18', height: '18', x: '3', y: '4', rx: '2' }],
+                    ['path', { d: 'M16 2v4M8 2v4M3 10h18' }],
+                ]));
+                time.appendChild(document.createTextNode(` ${item.pl || item.pd}`));
+                meta.appendChild(time);
+            }
+            if (item.fm) {
+                const sp = document.createElement('span');
+                sp.className = 'proc-ref';
+                sp.textContent = item.fm;
+                meta.appendChild(sp);
+            }
+            if (item.rf) {
+                const sp = document.createElement('span');
+                sp.className = 'proc-ref';
+                sp.textContent = `เลขที่ ${item.rf}`;
+                meta.appendChild(sp);
+            }
+            if (item.fy) {
+                const sp = document.createElement('span');
+                sp.className = 'proc-ref';
+                sp.textContent = `ปีงบฯ ${item.fy}`;
+                meta.appendChild(sp);
+            }
+            if (item.bg) {
+                const sp = document.createElement('span');
+                sp.className = 'proc-budget';
+                sp.textContent = `วงเงิน ${item.bg} บาท`;
+                meta.appendChild(sp);
+            }
+            main.appendChild(meta);
+
+            const h3 = document.createElement('h3');
+            if (item.u) {
+                const a = document.createElement('a');
+                a.href = item.u;
+                if (item.ext) {
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                }
+                a.textContent = item.t || '';
+                h3.appendChild(a);
+            } else {
+                h3.textContent = item.t || '';
+            }
+            main.appendChild(h3);
+            body.appendChild(main);
+            article.appendChild(body);
+
+            if (item.u) {
+                const actions = document.createElement('div');
+                actions.className = 'proc-item-action';
+                if (item.p) {
+                    const pBtn = document.createElement('button');
+                    pBtn.type = 'button';
+                    pBtn.className = 'proc-doc-btn';
+                    pBtn.dataset.mediaPreview = '';
+                    pBtn.dataset.mediaTitle = item.t || '';
+                    pBtn.dataset.mediaEmbed = item.p;
+                    pBtn.dataset.mediaOpen = item.u;
+                    pBtn.dataset.mediaMode = 'doc';
+                    pBtn.dataset.mediaLabel = `${item.bl || ''} (PDF)`;
+                    pBtn.appendChild(makeSvg(14, [
+                        ['path', { d: 'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0' }],
+                        ['circle', { cx: '12', cy: '12', r: '3' }],
+                    ]));
+                    const sp = document.createElement('span');
+                    sp.textContent = 'เปิดอ่าน';
+                    pBtn.appendChild(sp);
+                    actions.appendChild(pBtn);
+                }
+                const link = document.createElement('a');
+                link.href = item.u;
+                link.className = item.p ? 'proc-doc-btn is-secondary' : 'proc-doc-btn';
+                if (item.ext) {
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.appendChild(makeSvg(14, [['path', { d: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }]]));
+                } else {
+                    link.appendChild(makeSvg(14, [['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' }]]));
+                }
+                const lsp = document.createElement('span');
+                lsp.textContent = item.ext ? 'เปิดเอกสาร' : 'ดาวน์โหลด';
+                link.appendChild(lsp);
+                actions.appendChild(link);
+                article.appendChild(actions);
+            }
+            return article;
+        };
 
         const emptyLabels = {
             procurement: 'ยังไม่มีประกาศจัดซื้อจัดจ้างที่เผยแพร่ในระบบขณะนี้',
@@ -981,25 +1234,44 @@ function initHomeAgencyBlocks() {
 
             const bucketCounts = { all: 0 };
             const matched = [];
-            rows.forEach((row) => {
-                const bucket = row.dataset.procBucket || '';
-                let termOk = true;
-                if (terms.length > 0) {
-                    const hay = (row.dataset.procHaystack || row.textContent || '').toLowerCase();
-                    termOk = terms.every((term) => hay.includes(term));
-                }
-                if (termOk) {
-                    bucketCounts.all += 1;
-                    if (bucket) bucketCounts[bucket] = (bucketCounts[bucket] || 0) + 1;
-                }
+            if (catalogItems) {
+                catalogItems.forEach((item) => {
+                    const bucket = item.bk || '';
+                    let termOk = true;
+                    if (terms.length > 0) {
+                        const hay = item.h || '';
+                        termOk = terms.every((term) => hay.includes(term));
+                    }
+                    if (termOk) {
+                        bucketCounts.all += 1;
+                        if (bucket) bucketCounts[bucket] = (bucketCounts[bucket] || 0) + 1;
+                    }
+                    const bucketOk = activeTab === 'all' || bucket === activeTab;
+                    if (termOk && bucketOk) {
+                        matched.push(item);
+                    }
+                });
+            } else {
+                rows.forEach((row) => {
+                    const bucket = row.dataset.procBucket || '';
+                    let termOk = true;
+                    if (terms.length > 0) {
+                        const hay = (row.dataset.procHaystack || row.textContent || '').toLowerCase();
+                        termOk = terms.every((term) => hay.includes(term));
+                    }
+                    if (termOk) {
+                        bucketCounts.all += 1;
+                        if (bucket) bucketCounts[bucket] = (bucketCounts[bucket] || 0) + 1;
+                    }
 
-                const bucketOk = activeTab === 'all' || bucket === activeTab;
-                if (!termOk || !bucketOk) {
-                    row.hidden = true;
-                    return;
-                }
-                matched.push(row);
-            });
+                    const bucketOk = activeTab === 'all' || bucket === activeTab;
+                    if (!termOk || !bucketOk) {
+                        row.hidden = true;
+                        return;
+                    }
+                    matched.push(row);
+                });
+            }
 
             tabs.forEach((tab) => {
                 const key = tab.dataset.procTab || 'all';
@@ -1010,9 +1282,17 @@ function initHomeAgencyBlocks() {
             });
 
             const effectiveLimit = terms.length > 0 ? Math.max(visibleLimit, 20) : visibleLimit;
-            matched.forEach((row, index) => {
-                row.hidden = index >= effectiveLimit;
-            });
+            if (catalogItems) {
+                const frag = document.createDocumentFragment();
+                matched.slice(0, effectiveLimit).forEach((item) => {
+                    frag.appendChild(buildProcCard(item));
+                });
+                list.replaceChildren(frag);
+            } else {
+                matched.forEach((row, index) => {
+                    row.hidden = index >= effectiveLimit;
+                });
+            }
 
             const shown = Math.min(matched.length, effectiveLimit);
             const remaining = Math.max(0, matched.length - shown);
@@ -1509,22 +1789,26 @@ function initFirstVisitPopup() {
 
     const popupKey = String(popup.dataset.popupKey || 'default');
     const storageKey = 'sena-session-popup-seen:' + popupKey;
+    const ttlStorageKey = 'sena-popup-seen-at:' + popupKey;
     const legacyLocalStorageKey = 'sena-first-visit-popup-seen:' + popupKey;
+    const ttlMs = 12 * 60 * 60 * 1000;
     let hasSeen = false;
 
     try {
-        // Show once per browser session. Closing browser starts a new session.
-        hasSeen = window.sessionStorage.getItem(storageKey) === '1';
-        // Cleanup old persistent key from previous implementation.
+        const seenAt = Number(window.localStorage.getItem(ttlStorageKey) || '0');
+        hasSeen = window.sessionStorage.getItem(storageKey) === '1'
+            || (Number.isFinite(seenAt) && seenAt > 0 && (Date.now() - seenAt) < ttlMs);
         window.localStorage.removeItem(legacyLocalStorageKey);
     } catch (error) {
         hasSeen = false;
     }
 
     if (hasSeen) {
+        window.__senaPopupPending = false;
         return;
     }
 
+    window.__senaPopupPending = true;
     const closeButton = document.getElementById('firstVisitPopupClose');
     let previousFocus;
     let layoutFrame = null;
@@ -1605,13 +1889,16 @@ function initFirstVisitPopup() {
         popup.classList.remove('open');
         popup.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('popup-open');
+        window.__senaPopupPending = false;
         previousFocus?.focus({ preventScroll: true });
 
         try {
             window.sessionStorage.setItem(storageKey, '1');
+            window.localStorage.setItem(ttlStorageKey, String(Date.now()));
         } catch (error) {
             // Ignore storage write errors and allow popup close.
         }
+        window.dispatchEvent(new CustomEvent('sena:popup-closed'));
     };
 
     popup.querySelectorAll('[data-popup-close="true"]').forEach(element => {
@@ -1639,6 +1926,9 @@ function initFirstVisitPopup() {
     }
 
     window.setTimeout(() => {
+        if (popupImage.dataset.popupSrc && !popupImage.getAttribute('src')) {
+            popupImage.src = popupImage.dataset.popupSrc;
+        }
         previousFocus = document.activeElement;
         updatePopupLayout();
         popup.classList.add('open');
@@ -1777,6 +2067,43 @@ function initSidebarSubdistrictWidgets() {
         const emptyEl = widget.querySelector('[data-sd-widget-empty]');
         if (emptyEl) {
             emptyEl.hidden = visibleCount > 0;
+        }
+    });
+}
+
+// ─── Document Cover Thumbnail Error Fallback (CSP-Safe) ───
+function initDocCoverFallbacks() {
+    const markBrokenCover = (img) => {
+        if (!img || !img.matches || !img.matches('[data-doc-cover-img]')) return;
+        const wrap = img.closest('.doc-cover-thumb');
+        if (wrap) wrap.classList.add('is-fallback');
+        img.hidden = true;
+    };
+
+    document.addEventListener('error', (event) => {
+        markBrokenCover(event.target);
+    }, true);
+
+    document.querySelectorAll('img[data-doc-cover-img]').forEach((img) => {
+        if (img.complete && img.naturalWidth === 0) {
+            markBrokenCover(img);
+        }
+    });
+}
+
+// ─── Right Sidebar Quick Links Collapsible Fold ───
+function initSidebarQuickLinksFold() {
+    document.addEventListener('click', (event) => {
+        const btn = event.target?.closest?.('[data-ql-expand-btn]');
+        if (!btn) return;
+        const card = btn.closest('.smc-sidebar-quick-links[data-ql-collapsible]');
+        if (!card) return;
+        const expanded = card.classList.toggle('is-expanded');
+        btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        const label = btn.querySelector('[data-ql-expand-label], span');
+        if (label) {
+            const total = btn.dataset.totalCount || btn.dataset.qlTotal || '';
+            label.textContent = expanded ? 'ย่อรายการ' : (total ? `ดูเมนูลัดทั้งหมด (${total})` : 'ดูเมนูลัดทั้งหมด');
         }
     });
 }
