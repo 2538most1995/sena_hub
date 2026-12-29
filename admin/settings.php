@@ -3,7 +3,8 @@
  * Admin - ตั้งค่าเว็บไซต์
  */
 require_once __DIR__ . '/../includes/functions.php';
-requireLogin();
+require_once __DIR__ . '/../includes/sena_operations.php';
+requireAdmin();
 
 $adminTitle = 'ตั้งค่าเว็บไซต์';
 $db = getDB();
@@ -240,6 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $placeholders = implode(', ', array_fill(0, count($assetSettings), '(?, ?)'));
     $stmt = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES {$placeholders} ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
     $stmt->execute($assetValues);
+    senaSafeAudit($db, 'settings_update', null, 'site_settings');
     
     $_SESSION['message'] = 'บันทึกการตั้งค่าเรียบร้อยแล้ว';
     $_SESSION['message_type'] = 'success';

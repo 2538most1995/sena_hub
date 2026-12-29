@@ -122,9 +122,24 @@ function senaFaviconFetchUrlSafely(string $url, int $maxBytes = 1048576, int $ma
     $userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
     for ($hop = 0; $hop <= $maxRedirects; $hop++) {
-        if (!senaFaviconIsSafeUrl($currentUrl)) {
+        $hopParsed = parse_url($currentUrl);
+        $hopScheme = strtolower((string)($hopParsed['scheme'] ?? ''));
+        $hopHost = strtolower((string)($hopParsed['host'] ?? ''));
+        if (!in_array($hopScheme, ['http', 'https'], true) || $hopHost === '') {
             return ['ok' => false, 'status' => 0, 'content_type' => '', 'body' => '', 'final_url' => $currentUrl];
         }
+        $resolvedIps = senaFaviconResolvePublicHost($hopHost);
+        if (empty($resolvedIps)) {
+            return ['ok' => false, 'status' => 0, 'content_type' => '', 'body' => '', 'final_url' => $currentUrl];
+        }
+        $pinnedIp = $resolvedIps[0];
+        foreach ($resolvedIps as $candidateIp) {
+            if (filter_var($candidateIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $pinnedIp = $candidateIp;
+                break;
+            }
+        }
+        $hopPort = !empty($hopParsed['port']) ? (int)$hopParsed['port'] : ($hopScheme === 'https' ? 443 : 80);
 
         $status = 0;
         $contentType = '';
@@ -139,14 +154,14 @@ function senaFaviconFetchUrlSafely(string $url, int $maxBytes = 1048576, int $ma
 
             $buffer = '';
             $headersMap = [];
-            curl_setopt_array($ch, [
+            $curlOpts = [
                 CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_CONNECTTIMEOUT => 5,
                 CURLOPT_TIMEOUT => 10,
                 CURLOPT_ENCODING => '',
                 CURLOPT_USERAGENT => $userAgent,
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => 0,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_HTTPHEADER => [
                     'Accept: text/html,application/xhtml+xml,image/avif,image/webp,image/png,image/svg+xml,image/x-icon,*/*;q=0.8',
                     'Accept-Language: th-TH,th;q=0.9,en;q=0.8',
@@ -172,7 +187,11 @@ function senaFaviconFetchUrlSafely(string $url, int $maxBytes = 1048576, int $ma
                     $buffer .= $chunk;
                     return strlen($chunk);
                 },
-            ]);
+            ];
+            if (filter_var($hopHost, FILTER_VALIDATE_IP) === false) {
+                $curlOpts[CURLOPT_RESOLVE] = ["{$hopHost}:{$hopPort}:{$pinnedIp}"];
+            }
+            curl_setopt_array($ch, $curlOpts);
 
             curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -191,8 +210,8 @@ function senaFaviconFetchUrlSafely(string $url, int $maxBytes = 1048576, int $ma
                     'user_agent' => $userAgent,
                 ],
                 'ssl' => [
-                    'verify_peer' => false,
-                    'verify_peer_name' => false,
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
                 ],
             ]);
             $raw = @file_get_contents($currentUrl, false, $ctx, 0, $maxBytes);

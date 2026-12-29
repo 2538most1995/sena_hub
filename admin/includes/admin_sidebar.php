@@ -4,6 +4,7 @@ $adminBase = BASE_URL . '/admin/';
 $adminSite = getSettings(['site_name', 'site_logo']);
 $adminSiteName = $adminSite['site_name'] ?? 'สกร.อำเภอเสนา';
 $teacherWorkspace = isReportTeacher();
+$isAdminRole = ($_SESSION['admin_role'] ?? '') === 'admin';
 $workspaceLabel = $teacherWorkspace ? 'งานรายงานผล' : 'จัดการเว็บไซต์';
 $workspaceStart = $teacherWorkspace ? 'reports.php' : 'index.php';
 $navGroups = [
@@ -30,7 +31,6 @@ $navGroups = [
         ['citizen_services', 'บริการด่วนประชาชน', 'landmark', 'บริการด่วน ประชาชน นักศึกษา สมัครเรียน ศูนย์บริการ แถบหน้าแรก citizen quick services'],
         ['cms_media', 'คลังสื่อ', 'gallery-horizontal-end', 'media library รูปภาพ อัปโหลด'],
         ['downloads', 'เอกสารและดาวน์โหลด', 'download', 'ไฟล์ download'],
-        ['gdrive_storage', 'คลังเก็บไฟล์ Google Drive', 'cloud-upload', 'google drive พื้นที่เซิร์ฟเวอร์ สำรองไฟล์ apps script sena_hub'],
         ['reports', 'รายงานผลดำเนินงาน', 'clipboard-list', 'รายงานการเรียนรู้ report', ['page_content', 'report_teachers']],
     ],
     'จัดการเว็บไซต์' => [
@@ -39,11 +39,12 @@ $navGroups = [
         ['links', 'ลิงก์ด่วน', 'link', 'quick link ระบบสารสนเทศ'],
         ['personnel', 'บุคลากร (ผังโครงสร้าง)', 'users-round', 'บุคลากร ผังโครงสร้าง ครู ตำบล กลุ่มเรียน personnel'],
         ['sidebar_executives', 'ข้อมูลผู้บริหาร', 'users', 'ผู้บริหาร sidebar'],
-        ['settings', 'ตั้งค่าเว็บไซต์', 'settings', 'ข้อมูลหน่วยงาน โลโก้ แผนที่ ช่องทางติดต่อ settings'],
     ],
 ];
-if (($_SESSION['admin_role'] ?? '') === 'admin') {
+if ($isAdminRole) {
     $navGroups['ดูแลระบบ'] = [
+        ['settings', 'ตั้งค่าเว็บไซต์', 'settings', 'ข้อมูลหน่วยงาน โลโก้ แผนที่ ช่องทางติดต่อ settings'],
+        ['gdrive_storage', 'คลังเก็บไฟล์ Google Drive', 'cloud-upload', 'google drive พื้นที่เซิร์ฟเวอร์ สำรองไฟล์ apps script sena_hub'],
         ['site_users', 'ผู้ใช้และสิทธิ์', 'shield', 'บัญชี ผู้ดูแล ครู บทบาท audit'],
     ];
 }

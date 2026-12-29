@@ -1,10 +1,16 @@
 Options -Indexes
 DirectoryIndex index.php
-ErrorDocument 404 /sena_hub/404.php
-RedirectMatch 404 "(^|/)\.(?!well-known(?:/|$))"
 <FilesMatch "(?i)^(\..*|\.local-credentials\.txt|database\.sql|(?:README|CHANGELOG|IMPLEMENTATION_PLAN|FRONTEND-AUDIT)\.md|.*\.(?:sql|md|json|log|ini|env|bak|patch|lock))$">
     Require all denied
 </FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule "(^|/)\.(?!well-known(?:/|$))" - [F,L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ 404.php [L]
+</IfModule>
 
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"

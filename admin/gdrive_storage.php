@@ -4,7 +4,8 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
-requireLogin();
+require_once __DIR__ . '/../includes/sena_operations.php';
+requireAdmin();
 
 $adminTitle = 'คลังเก็บไฟล์ Google Drive';
 $adminLoadRichEditor = false;
@@ -68,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         gdriveSettingWrite($db, 'gdrive_enable_news', isset($_POST['enable_news']) ? '1' : '0');
         gdriveSettingWrite($db, 'gdrive_enable_reports', isset($_POST['enable_reports']) ? '1' : '0');
         gdriveSettingWrite($db, 'gdrive_fallback_local', isset($_POST['fallback_local']) ? '1' : '0');
+        senaSafeAudit($db, 'gdrive_config_save', null, $formAction);
 
         if ($formAction === 'save_and_test' && $scriptUrl !== '') {
             $test = gdriveTestConnection($db);
@@ -93,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($formAction === 'regen_secret') {
         gdriveSettingWrite($db, 'gdrive_api_secret', bin2hex(random_bytes(24)));
+        senaSafeAudit($db, 'gdrive_secret_regen', null, 'bridge_api_secret');
         $_SESSION['message'] = 'สร้างรหัสความปลอดภัย (API Secret) ใหม่แล้ว กรุณาอัปเดตโค้ดใน Apps Script และกด Deploy ใหม่';
         $_SESSION['message_type'] = 'success';
         header('Location: ' . BASE_URL . '/admin/gdrive_storage.php');
@@ -152,6 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             gdriveSettingWrite($db, 'ai_publish_api_token', $tok);
         }
+        senaSafeAudit($db, 'ai_publisher_save', null, isset($_POST['ai_publish_enabled']) ? 'enabled' : 'disabled');
         $_SESSION['message'] = 'บันทึกการตั้งค่า AI Auto-Publisher API เรียบร้อยแล้ว';
         $_SESSION['message_type'] = 'success';
         header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#ai-publisher');
@@ -160,6 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($formAction === 'regen_ai_token') {
         gdriveSettingWrite($db, 'ai_publish_api_token', bin2hex(random_bytes(32)));
+        senaSafeAudit($db, 'ai_token_regen', null, 'ai_publish_api_token');
         $_SESSION['message'] = 'สร้าง AI API Token ใหม่เรียบร้อยแล้ว (อย่าลืมอัปเดตในเครื่อง Mac ที่ ~/.config/sena-hub/config.env)';
         $_SESSION['message_type'] = 'success';
         header('Location: ' . BASE_URL . '/admin/gdrive_storage.php#ai-publisher');

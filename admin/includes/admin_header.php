@@ -53,7 +53,7 @@ $adminUser = $_SESSION['admin_fullname'] ?? 'Admin';
     </script>
     <script src="<?= e(assetUrl('js/lucide.min.js')) ?>"></script>
     <?php if ($adminLoadRichEditor ?? true): ?>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js" referrerpolicy="origin"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js" integrity="sha384-1Miaw0hyo/w0cd9ZHUnc7Z8ACgtO+lphAEziGNW4z2C1h3nJfMVVEWA5MI031P+X" crossorigin="anonymous" referrerpolicy="origin"></script>
     <?php endif; ?>
 </head>
 <body class="admin-shell">

@@ -470,8 +470,20 @@ include __DIR__ . '/includes/admin_sidebar.php';
             setStatus('info', 'กำลังค้นหา Favorite Icon จากเว็บไซต์...');
 
             try {
-                const endpoint = (window.ADMIN_BASE_URL || '') + '/admin/api_fetch_favicon.php?url=' + encodeURIComponent(rawUrl);
-                const response = await fetch(endpoint, { method: 'GET' });
+                const endpoint = (window.ADMIN_BASE_URL || '') + '/admin/api_fetch_favicon.php';
+                const body = new URLSearchParams();
+                body.set('url', rawUrl);
+                if (window.ADMIN_CSRF_TOKEN) {
+                    body.set('csrf_token', window.ADMIN_CSRF_TOKEN);
+                }
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        'X-CSRF-Token': window.ADMIN_CSRF_TOKEN || ''
+                    },
+                    body: body.toString()
+                });
                 const data = await response.json();
 
                 if (data && data.success && data.favicon) {

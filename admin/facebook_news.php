@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 requireLogin();
 
 $adminTitle = 'ข่าวจาก Facebook';
@@ -24,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $token = is_string($_POST['page_access_token'] ?? null) ? trim($_POST['page_access_token']) : '';
                 $enabled = ($_POST['enabled'] ?? '') === '1';
                 saveFacebookNewsSettings($db, $pageId, $token, $enabled);
+                senaSafeAudit($db, 'facebook_settings', null, 'page=' . $pageId . ' enabled=' . ($enabled ? '1' : '0'));
                 $notice = ['tone' => 'success', 'message' => 'บันทึกการตั้งค่าแล้ว'];
             }
 

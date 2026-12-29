@@ -66,6 +66,8 @@ function populationStatsClearCurrentViewCache($type, array $params = []) {
 
     populationStatsClearCacheKey('population-annual-availability', 'html');
     populationStatsClearCacheKey('population-annual-' . $level . '-' . $yearCode, 'txt');
+    populationStatsClearCacheKey('population-area-hierarchy-' . $yearCode, 'json');
+    populationStatsClearCacheKey('population-province-options-' . $yearCode, 'json');
 
     if ($level === 'province') {
         populationStatsClearCacheKey('population-annual-province-' . $yearCode, 'txt');
@@ -750,13 +752,23 @@ function populationStatsFinalizeOptions(array $options) {
 
 function populationStatsGetProvinceOptions($yearCode = null) {
     static $cache = [];
-    $yearCode = $yearCode ?: populationStatsGetLatestAnnualYearCode(populationStatsGetAnnualAvailability());
+    $yearCode = str_pad((string)($yearCode ?: populationStatsGetLatestAnnualYearCode(populationStatsGetAnnualAvailability())), 2, '0', STR_PAD_LEFT);
 
     if (isset($cache[$yearCode])) {
         return $cache[$yearCode];
     }
 
     $path = populationStatsGetAnnualDatasetPath($yearCode, 'province');
+    $sourceMtime = (int)@filemtime($path);
+    $jsonCachePath = populationStatsCachePath('population-province-options-' . $yearCode, 'json');
+    if (is_file($jsonCachePath) && (int)@filemtime($jsonCachePath) >= $sourceMtime && filesize($jsonCachePath) > 2) {
+        $decoded = json_decode((string)@file_get_contents($jsonCachePath), true);
+        if (is_array($decoded) && !empty($decoded)) {
+            $cache[$yearCode] = $decoded;
+            return $cache[$yearCode];
+        }
+    }
+
     $handle = fopen($path, 'rb');
     $options = [];
 
@@ -774,6 +786,15 @@ function populationStatsGetProvinceOptions($yearCode = null) {
     }
 
     $cache[$yearCode] = populationStatsFinalizeOptions($options);
+    if (!empty($cache[$yearCode])) {
+        $encoded = json_encode($cache[$yearCode], JSON_UNESCAPED_UNICODE);
+        if (is_string($encoded)) {
+            $tmp = $jsonCachePath . '.tmp.' . getmypid();
+            if (@file_put_contents($tmp, $encoded, LOCK_EX) !== false) {
+                @rename($tmp, $jsonCachePath);
+            }
+        }
+    }
     return $cache[$yearCode];
 }
 
@@ -786,6 +807,16 @@ function populationStatsGetAreaHierarchy($yearCode = null) {
     }
 
     $path = populationStatsGetAnnualDatasetPath($yearCode, 'village');
+    $sourceMtime = (int)@filemtime($path);
+    $jsonCachePath = populationStatsCachePath('population-area-hierarchy-' . $yearCode, 'json');
+    if (is_file($jsonCachePath) && (int)@filemtime($jsonCachePath) >= $sourceMtime && filesize($jsonCachePath) > 20) {
+        $decoded = json_decode((string)@file_get_contents($jsonCachePath), true);
+        if (is_array($decoded) && isset($decoded['provinces'], $decoded['districts'], $decoded['subdistricts'])) {
+            $cache[$yearCode] = $decoded;
+            return $cache[$yearCode];
+        }
+    }
+
     $handle = fopen($path, 'rb');
     if (!$handle) {
         throw new RuntimeException('ไม่สามารถอ่านโครงสร้างพื้นที่สำหรับตัวกรองได้');
@@ -843,6 +874,15 @@ function populationStatsGetAreaHierarchy($yearCode = null) {
     }
 
     $cache[$yearCode] = $hierarchy;
+    if (!empty($hierarchy['provinces'])) {
+        $encoded = json_encode($hierarchy, JSON_UNESCAPED_UNICODE);
+        if (is_string($encoded)) {
+            $tmp = $jsonCachePath . '.tmp.' . getmypid();
+            if (@file_put_contents($tmp, $encoded, LOCK_EX) !== false) {
+                @rename($tmp, $jsonCachePath);
+            }
+        }
+    }
     return $cache[$yearCode];
 }
 

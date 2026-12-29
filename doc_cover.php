@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 /**
  * HTTPS Cached Cover Proxy for External Document Covers (e.g. http://pattana.dole.go.th/...)
- * - Zero SSRF: fetches ONLY the trusted cover_url stored in the `downloads` table by numeric ID.
- * - Eliminates Mixed Content blocking on HTTPS sites when upstream hosts are HTTP-only.
+ * - Zero SSRF: fetches ONLY the trusted cover_url stored in the `downloads` table by numeric ID,
+ *   resolves DNS on every hop, rejects private/reserved IPs, pins resolved IP via CURLOPT_RESOLVE,
+ *   and disables automatic redirects.
+ * - Zero Session Cookie: defines SENA_NO_SESSION before bootstrap so public CDN/browser caching
+ *   never leaks Set-Cookie headers.
  * - Caches verified raster images locally in cache/doc-covers/ for 30 days.
  */
+if (!defined('SENA_NO_SESSION')) {
+    define('SENA_NO_SESSION', true);
+}
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/sena_official_docs_library.php';
+require_once __DIR__ . '/includes/favicon_fetcher.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$id) {
@@ -33,17 +40,9 @@ if ($coverUrl === '' || !preg_match('#^https?://#i', $coverUrl)) {
     exit;
 }
 
-$parsed = parse_url($coverUrl);
-$host = strtolower((string)($parsed['host'] ?? ''));
-if ($host === '' || $host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+if (!senaFaviconIsSafeUrl($coverUrl)) {
     http_response_code(403);
     exit;
-}
-if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-    if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-        http_response_code(403);
-        exit;
-    }
 }
 
 $cacheDir = __DIR__ . '/cache/doc-covers';
@@ -88,22 +87,53 @@ foreach ($mimeByExt as $ext => $mime) {
     }
 }
 
-// 2. Fetch upstream cover image (max 5 MB)
+// 2. Fetch upstream cover image with SSRF-safe hop-by-hop DNS pinning (max 5 MB, max 3 hops)
 $maxBytes = 5 * 1024 * 1024;
 $body = '';
 $ok = false;
 
 if (function_exists('curl_init')) {
-    $ch = curl_init($coverUrl);
-    if ($ch !== false) {
+    $currentUrl = $coverUrl;
+    for ($hop = 0; $hop <= 3; $hop++) {
+        $hopParsed = parse_url($currentUrl);
+        $hopScheme = strtolower((string)($hopParsed['scheme'] ?? ''));
+        $hopHost = strtolower((string)($hopParsed['host'] ?? ''));
+        if (!in_array($hopScheme, ['http', 'https'], true) || $hopHost === '') {
+            break;
+        }
+        $resolvedIps = senaFaviconResolvePublicHost($hopHost);
+        if (empty($resolvedIps)) {
+            break;
+        }
+        $pinnedIp = $resolvedIps[0];
+        foreach ($resolvedIps as $candidateIp) {
+            if (filter_var($candidateIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $pinnedIp = $candidateIp;
+                break;
+            }
+        }
+        $hopPort = !empty($hopParsed['port']) ? (int)$hopParsed['port'] : ($hopScheme === 'https' ? 443 : 80);
+
+        $ch = curl_init($currentUrl);
+        if ($ch === false) {
+            break;
+        }
         $buffer = '';
         $overflow = false;
-        curl_setopt_array($ch, [
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 3,
+        $location = '';
+        $curlOpts = [
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT => 12,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'SenaHubCoverProxy/1.0',
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $headerLine) use (&$location): int {
+                if (stripos($headerLine, 'location:') === 0) {
+                    $location = trim(substr($headerLine, 9));
+                }
+                return strlen($headerLine);
+            },
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$buffer, &$overflow, $maxBytes): int {
                 if (strlen($buffer) + strlen($chunk) > $maxBytes) {
                     $overflow = true;
@@ -112,14 +142,28 @@ if (function_exists('curl_init')) {
                 $buffer .= $chunk;
                 return strlen($chunk);
             },
-        ]);
+        ];
+        if (filter_var($hopHost, FILTER_VALIDATE_IP) === false) {
+            $curlOpts[CURLOPT_RESOLVE] = ["{$hopHost}:{$hopPort}:{$pinnedIp}"];
+        }
+        curl_setopt_array($ch, $curlOpts);
         $execOk = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
+
+        if ($httpCode >= 300 && $httpCode < 400 && $location !== '') {
+            $nextUrl = senaFaviconResolveRelativeUrl($location, $currentUrl);
+            if ($nextUrl === '' || $nextUrl === $currentUrl) {
+                break;
+            }
+            $currentUrl = $nextUrl;
+            continue;
+        }
         if ($execOk !== false && !$overflow && $httpCode >= 200 && $httpCode < 300 && $buffer !== '') {
             $body = $buffer;
             $ok = true;
         }
+        break;
     }
 }
 

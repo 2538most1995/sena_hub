@@ -80,6 +80,7 @@ if ($action === 'export') {
 
 if ($action === 'import') {
     if ($method !== 'POST') {
+        header('Allow: POST');
         http_response_code(405);
         echo json_encode(['ok' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
         exit;
@@ -99,6 +100,11 @@ if ($action === 'import') {
     }
 
     $mode = (string)($body['mode'] ?? ($_POST['mode'] ?? 'merge'));
+    if ($mode === 'replace' && ($_SESSION['admin_role'] ?? '') !== 'admin') {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'message' => 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ใช้โหมดแทนที่ข้อมูลปฏิทินทั้งหมดได้'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $jsonRaw = '';
     if (!empty($body)) {
         if (isset($body['json']) && is_string($body['json'])) {
@@ -123,6 +129,7 @@ if ($action === 'import') {
 // Teacher School-Code Unlock
 if ($action === 'verify_code') {
     if ($method !== 'POST') {
+        header('Allow: POST');
         http_response_code(405);
         echo json_encode(['ok' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
         exit;
@@ -136,7 +143,12 @@ if ($action === 'verify_code') {
     $code = (string)($body['school_code'] ?? ($_POST['school_code'] ?? ''));
     $result = agencyCalendarVerifySchoolCode($db, $code);
     if (empty($result['ok'])) {
-        http_response_code(403);
+        if (!empty($result['rate_limited'])) {
+            header('Retry-After: 300');
+            http_response_code(429);
+        } else {
+            http_response_code(403);
+        }
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -144,6 +156,7 @@ if ($action === 'verify_code') {
 
 if ($action === 'lock_teacher') {
     if ($method !== 'POST') {
+        header('Allow: POST');
         http_response_code(405);
         echo json_encode(['ok' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
         exit;
@@ -162,6 +175,7 @@ if ($action === 'lock_teacher') {
 // Teacher Add / Edit Event
 if ($action === 'save_event') {
     if ($method !== 'POST') {
+        header('Allow: POST');
         http_response_code(405);
         echo json_encode(['ok' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
         exit;
@@ -190,6 +204,7 @@ if ($action === 'save_event') {
 // Teacher Delete Event
 if ($action === 'delete_event') {
     if ($method !== 'POST') {
+        header('Allow: POST');
         http_response_code(405);
         echo json_encode(['ok' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
         exit;

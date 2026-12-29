@@ -3,6 +3,7 @@
  * Admin - จัดการบทความ
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
@@ -33,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 deleteStoredUploadFile($deleted['image']);
             }
             $db->prepare("DELETE FROM articles WHERE id = ?")->execute([$deleteId]);
+            senaSafeAudit($db, 'article_delete', $deleteId, 'articles');
             $trashedDrive = $deleted ? gdriveTrashUrlsIfUnused($db, array_merge(
                 [(string)($deleted['image'] ?? '')],
                 gdriveExtractAllFileIdsFromHtml((string)($deleted['content'] ?? ''))
@@ -85,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($_POST['form_action'] === 'add') {
         $stmt = $db->prepare("INSERT INTO articles (title, content, excerpt, image, category_id, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$title, $content, $excerpt, $image, $category_id, $is_active, $_SESSION['admin_id']]);
+        senaSafeAudit($db, 'article_add', (int)$db->lastInsertId(), (string)$title);
         $_SESSION['message'] = 'เพิ่มบทความเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
@@ -93,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $oldRow = $oldStmt->fetch() ?: [];
         $stmt = $db->prepare("UPDATE articles SET title=?, content=?, excerpt=?, image=?, category_id=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $content, $excerpt, $image, $category_id, $is_active, $_POST['id']]);
+        senaSafeAudit($db, 'article_edit', intval($_POST['id'] ?? 0), (string)$title);
         $trashedOld = gdriveTrashUrlsIfUnused($db, array_merge(
             [(string)($oldRow['image'] ?? '')],
             gdriveExtractAllFileIdsFromHtml((string)($oldRow['content'] ?? ''))
@@ -120,8 +124,16 @@ if ($action === 'edit' && $id) {
 }
 
 $items = [];
+$listPage = max(1, (int)($_GET['page'] ?? 1));
+$listPerPage = 40;
+$listTotalItems = 0;
+$listTotalPages = 1;
 if ($action === 'list') {
-    $items = $db->query("SELECT a.*, c.name as category_name FROM articles a LEFT JOIN categories c ON a.category_id = c.id ORDER BY a.created_at DESC")->fetchAll();
+    $listTotalItems = (int)$db->query("SELECT COUNT(*) FROM articles")->fetchColumn();
+    $listTotalPages = max(1, (int)ceil($listTotalItems / $listPerPage));
+    $listPage = min($listPage, $listTotalPages);
+    $offset = ($listPage - 1) * $listPerPage;
+    $items = $db->query("SELECT a.*, c.name as category_name FROM articles a LEFT JOIN categories c ON a.category_id = c.id ORDER BY a.created_at DESC, a.id DESC LIMIT {$listPerPage} OFFSET {$offset}")->fetchAll();
 }
 
 include __DIR__ . '/includes/admin_header.php';
@@ -135,7 +147,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <?php if ($action === 'list'): ?>
 <div class="card">
     <div class="card-header">
-        <h2>บทความทั้งหมด (<?= count($items) ?>)</h2>
+        <h2>บทความทั้งหมด (<?= number_format($listTotalItems) ?>)</h2>
         <a href="?action=add" class="btn btn-primary btn-sm"><i data-lucide="plus" style="width:16px;height:16px"></i> เพิ่มบทความ</a>
     </div>
     <div class="card-body" style="padding:0; overflow-x:auto;">
@@ -144,7 +156,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             <tbody>
                 <?php foreach ($items as $i => $n): ?>
                 <tr>
-                    <td><?= $i + 1 ?></td>
+                    <td><?= (($listPage - 1) * $listPerPage) + $i + 1 ?></td>
                     <td><?php if ($n['image']): ?><img src="<?= e(normalizeRichContentUrl($n['image'])) ?>" class="thumb"><?php else: ?><div class="thumb" style="background:#f1f5f9;display:flex;align-items:center;justify-content:center;"><i data-lucide="image" style="width:16px;height:16px;color:#ccc"></i></div><?php endif; ?></td>
                     <td style="max-width:300px;"><?= e(truncateText($n['title'], 60)) ?></td>
                     <td><span class="badge badge-info"><?= e($n['category_name'] ?? '-') ?></span></td>
@@ -170,6 +182,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             </tbody>
         </table>
     </div>
+    <?php renderAdminPagination($listPage, $listTotalPages, $listTotalItems); ?>
 </div>
 <?php else: ?>
 <div class="card">

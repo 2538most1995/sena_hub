@@ -5,6 +5,9 @@ require_once __DIR__ . '/includes/cms_visual_layout.php';
 
 $slug = $_GET['slug'] ?? '';
 $page = isset($smartCustomId) ? getCustomPageById($smartCustomId) : (is_string($slug) ? getCustomPageBySlug($slug,true) : null);
+if ($page && empty($smartPreviewForRoute) && trim((string)($page['slug'] ?? '')) === 'ad-1') {
+    $page = null;
+}
 
 if (!$page) {
     http_response_code(404);

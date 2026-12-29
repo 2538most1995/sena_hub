@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/functions.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     jsonResponse(['success' => false, 'message' => 'Invalid method'], 405);
 }
 
@@ -15,7 +16,7 @@ $table = trim((string)($_POST['table'] ?? ''));
 $id = (int)($_POST['id'] ?? 0);
 $status = !empty($_POST['status']) ? 1 : 0;
 
-$allowedTables = ['news', 'articles', 'downloads', 'banners', 'quick_links', 'pages', 'newsletters', 'operation_reports', 'homepage_sections', 'agency_personnel'];
+$allowedTables = ['news', 'articles', 'downloads', 'banners', 'quick_links', 'custom_pages', 'newsletters', 'operation_reports', 'homepage_sections', 'agency_personnel', 'sidebar_executives'];
 if (!in_array($table, $allowedTables, true) || $id <= 0) {
     jsonResponse(['success' => false, 'message' => 'Invalid request'], 422);
 }

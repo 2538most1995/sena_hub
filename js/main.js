@@ -1831,58 +1831,59 @@ function initFirstVisitPopup() {
         popupImage.style.maxHeight = '';
     };
 
+    const applyPopupLayoutNow = () => {
+        const viewport = window.visualViewport;
+        const viewportWidth = Math.round(viewport ? viewport.width : window.innerWidth || document.documentElement.clientWidth || 0);
+        const viewportHeight = Math.round(viewport ? viewport.height : window.innerHeight || document.documentElement.clientHeight || 0);
+        const offsetLeft = Math.round(viewport ? viewport.offsetLeft : 0);
+        const offsetTop = Math.round(viewport ? viewport.offsetTop : 0);
+        const isMobile = viewportWidth <= 767;
+        const isTablet = viewportWidth >= 768 && viewportWidth <= 1024;
+
+        clearPopupRuntimeLayout();
+
+        if ((!isMobile && !isTablet) || viewportWidth <= 0 || viewportHeight <= 0) {
+            return;
+        }
+
+        const dialogStyles = window.getComputedStyle(dialog);
+        const configuredWidth = isTablet
+            ? (parseFloat(dialogStyles.getPropertyValue('--popup-width-tablet')) || 520)
+            : (parseFloat(dialogStyles.getPropertyValue('--popup-width-mobile')) || 360);
+        const configuredHeight = isTablet
+            ? (parseFloat(dialogStyles.getPropertyValue('--popup-height-tablet')) || 660)
+            : (parseFloat(dialogStyles.getPropertyValue('--popup-height-mobile')) || 500);
+        const isFullscreen = !isTablet && (dialog.classList.contains('mobile-fullscreen') || viewportWidth <= 480);
+        const horizontalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
+        const verticalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
+        const availableWidth = Math.max(240, viewportWidth - (horizontalInset * 2));
+        const availableHeight = Math.max(220, viewportHeight - (verticalInset * 2));
+        const finalWidth = isFullscreen ? availableWidth : Math.min(configuredWidth, availableWidth);
+        const finalHeight = isFullscreen ? availableHeight : Math.min(configuredHeight, availableHeight);
+
+        dialog.style.position = 'fixed';
+        dialog.style.left = `${offsetLeft + Math.round(viewportWidth / 2)}px`;
+        dialog.style.top = `${offsetTop + Math.round(viewportHeight / 2)}px`;
+        dialog.style.right = 'auto';
+        dialog.style.bottom = 'auto';
+        dialog.style.transform = 'translate(-50%, -50%)';
+        dialog.style.width = `${finalWidth}px`;
+        dialog.style.maxWidth = `${availableWidth}px`;
+        dialog.style.height = 'auto';
+        dialog.style.maxHeight = `${finalHeight}px`;
+        dialog.style.margin = '0';
+
+        popupImage.style.width = 'auto';
+        popupImage.style.height = 'auto';
+        popupImage.style.maxWidth = '100%';
+        popupImage.style.maxHeight = '100%';
+    };
+
     const updatePopupLayout = () => {
         if (layoutFrame !== null) {
             window.cancelAnimationFrame(layoutFrame);
         }
-
-        layoutFrame = window.requestAnimationFrame(() => {
-            const viewport = window.visualViewport;
-            const viewportWidth = Math.round(viewport ? viewport.width : window.innerWidth || document.documentElement.clientWidth || 0);
-            const viewportHeight = Math.round(viewport ? viewport.height : window.innerHeight || document.documentElement.clientHeight || 0);
-            const offsetLeft = Math.round(viewport ? viewport.offsetLeft : 0);
-            const offsetTop = Math.round(viewport ? viewport.offsetTop : 0);
-            const isMobile = viewportWidth <= 767;
-            const isTablet = viewportWidth >= 768 && viewportWidth <= 1024;
-
-            clearPopupRuntimeLayout();
-
-            if ((!isMobile && !isTablet) || viewportWidth <= 0 || viewportHeight <= 0) {
-                return;
-            }
-
-            const dialogStyles = window.getComputedStyle(dialog);
-            const configuredWidth = isTablet
-                ? (parseFloat(dialogStyles.getPropertyValue('--popup-width-tablet')) || 520)
-                : (parseFloat(dialogStyles.getPropertyValue('--popup-width-mobile')) || 360);
-            const configuredHeight = isTablet
-                ? (parseFloat(dialogStyles.getPropertyValue('--popup-height-tablet')) || 660)
-                : (parseFloat(dialogStyles.getPropertyValue('--popup-height-mobile')) || 500);
-            const isFullscreen = !isTablet && (dialog.classList.contains('mobile-fullscreen') || viewportWidth <= 480);
-            const horizontalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
-            const verticalInset = isTablet ? 18 : (viewportWidth <= 480 ? 6 : 10);
-            const availableWidth = Math.max(240, viewportWidth - (horizontalInset * 2));
-            const availableHeight = Math.max(220, viewportHeight - (verticalInset * 2));
-            const finalWidth = isFullscreen ? availableWidth : Math.min(configuredWidth, availableWidth);
-            const finalHeight = isFullscreen ? availableHeight : Math.min(configuredHeight, availableHeight);
-
-            dialog.style.position = 'fixed';
-            dialog.style.left = `${offsetLeft + Math.round(viewportWidth / 2)}px`;
-            dialog.style.top = `${offsetTop + Math.round(viewportHeight / 2)}px`;
-            dialog.style.right = 'auto';
-            dialog.style.bottom = 'auto';
-            dialog.style.transform = 'translate(-50%, -50%)';
-            dialog.style.width = `${finalWidth}px`;
-            dialog.style.maxWidth = `${availableWidth}px`;
-            dialog.style.height = 'auto';
-            dialog.style.maxHeight = `${finalHeight}px`;
-            dialog.style.margin = '0';
-
-            popupImage.style.width = 'auto';
-            popupImage.style.height = 'auto';
-            popupImage.style.maxWidth = '100%';
-            popupImage.style.maxHeight = '100%';
-        });
+        layoutFrame = window.requestAnimationFrame(applyPopupLayoutNow);
     };
 
     const closePopup = () => {
@@ -1925,17 +1926,39 @@ function initFirstVisitPopup() {
         window.visualViewport.addEventListener('scroll', updatePopupLayout, { passive: true });
     }
 
-    window.setTimeout(() => {
-        if (popupImage.dataset.popupSrc && !popupImage.getAttribute('src')) {
-            popupImage.src = popupImage.dataset.popupSrc;
-        }
+    let opened = false;
+    const revealPopup = () => {
+        if (opened) return;
+        opened = true;
         previousFocus = document.activeElement;
-        updatePopupLayout();
+        applyPopupLayoutNow();
         popup.classList.add('open');
         popup.setAttribute('aria-hidden', 'false');
         document.body.classList.add('popup-open');
         closeButton?.focus({ preventScroll: true });
-        window.setTimeout(updatePopupLayout, 60);
+    };
+
+    window.setTimeout(() => {
+        if (popupImage.dataset.popupSrc && !popupImage.getAttribute('src')) {
+            popupImage.src = popupImage.dataset.popupSrc;
+        }
+        if (popupImage.complete && popupImage.naturalWidth > 0) {
+            revealPopup();
+            return;
+        }
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            revealPopup();
+        };
+        if (typeof popupImage.decode === 'function') {
+            popupImage.decode().then(finish, finish);
+        } else {
+            popupImage.addEventListener('load', finish, { once: true });
+            popupImage.addEventListener('error', finish, { once: true });
+        }
+        window.setTimeout(finish, 2500);
     }, 250);
 }
 

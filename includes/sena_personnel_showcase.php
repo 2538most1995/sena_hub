@@ -401,7 +401,7 @@ $renderOrgCard = static function (array $p, string $tierKey, bool $isHorizontal 
 <div id="senaOrgExportToast" class="no-print" style="position:fixed;bottom:20px;right:20px;z-index:9999;background:#1e0533;color:#fcf6ba;border:1.5px solid #e6c26b;padding:12px 18px;border-radius:12px;font-size:0.88rem;box-shadow:0 12px 28px rgba(0,0,0,0.35);">
     กำลังสร้างภาพ PNG ความละเอียดสูง กรุณารอสักครู่...
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous" defer></script>
 <?php endif; ?>
 
 <script>

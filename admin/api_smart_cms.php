@@ -4,7 +4,10 @@ require_once __DIR__.'/../includes/smart_renderer.php';
 
 if (!isLoggedIn()) jsonResponse(['error'=>'กรุณาเข้าสู่ระบบ'],401);
 if (!in_array($_SESSION['admin_role'] ?? '', ['admin','editor'],true)) jsonResponse(['error'=>'ไม่มีสิทธิ์จัดการเพจ'],403);
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') jsonResponse(['error'=>'ใช้คำขอ POST'],405);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    jsonResponse(['error'=>'ใช้คำขอ POST'],405);
+}
 requireValidCsrfToken();
 if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 800000) jsonResponse(['error'=>'เอกสารมีขนาดเกินกำหนด'],413);
 $input = json_decode(file_get_contents('php://input',false,null,0,800001),true,64);

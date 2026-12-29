@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/functions.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     jsonResponse(['success' => false, 'message' => 'Invalid method'], 405);
 }
 
@@ -46,6 +47,10 @@ $configs = [
     ],
     'homepage_sections' => [
         'table' => 'homepage_sections',
+        'start_at' => 0,
+    ],
+    'sidebar_executives' => [
+        'table' => 'sidebar_executives',
         'start_at' => 0,
     ],
     'operation_reports' => [

@@ -61,7 +61,7 @@ define('UPLOAD_DIR', __DIR__ . '/../uploads/');
 // Session
 if (!defined('SENA_NO_SESSION') && session_status() === PHP_SESSION_NONE) {
     $reqUri = (string)($_SERVER['REQUEST_URI'] ?? '');
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !preg_match('~/(?:admin|api)(?:/|$)~i', $reqUri)) {
+    if (in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true) && !preg_match('~/(?:admin|api)(?:/|$)~i', $reqUri)) {
         session_cache_limiter('private_no_expire');
     }
     ini_set('session.use_strict_mode', '1');

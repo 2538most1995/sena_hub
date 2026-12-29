@@ -3,6 +3,7 @@
  * Admin - จัดการเมนูเว็บไซต์
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/public_navigation.php';
 requireLogin();
 
@@ -74,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($row) {
                 $db->prepare('DELETE FROM menus WHERE id=?')->execute([$deleteId]);
                 normalizeMenuSortOrders($db,$row['parent_id'] !== null ? (int)$row['parent_id'] : null);
+                senaSafeAudit($db, 'menu_delete', $deleteId, 'menus');
                 $_SESSION['message'] = 'ลบเมนูเรียบร้อยแล้ว';
             }
             $db->commit();

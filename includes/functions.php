@@ -2869,6 +2869,17 @@ function requireLogin(bool $allowReportTeacher = false) {
 }
 
 /**
+ * Require full administrator role (`admin`) for privileged system configuration.
+ */
+function requireAdmin(): void {
+    requireLogin(false);
+    if (($_SESSION['admin_role'] ?? '') !== 'admin') {
+        http_response_code(403);
+        exit('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่มีสิทธิ์เข้าถึงหน้านี้');
+    }
+}
+
+/**
  * Return the per-session CSRF token used by admin mutating requests.
  */
 function getCsrfToken() {
@@ -3751,7 +3762,7 @@ function getOperationReports($type, $limit = 50, $onlyActive = true, $offset = 0
     $limit = normalizeQueryLimit($limit, 50, 200);
     $sql = "SELECT * FROM operation_reports WHERE report_type = ?";
     if ($onlyActive) {
-        $sql .= " AND is_active = 1";
+        $sql .= " AND is_active = 1 AND NOT (TRIM(title) = 'ทดสอบ' AND (COALESCE(content,'') LIKE '%ดหดกหด%' OR COALESCE(result_summary,'') LIKE '%ดหดกหด%'))";
     }
     $sql .= " ORDER BY sort_order ASC, created_at DESC, id DESC LIMIT ? OFFSET ?";
     $stmt = $db->prepare($sql);
@@ -3786,7 +3797,7 @@ function getOperationReportCount($type, $onlyActive = true) {
     $db = getDB();
     $sql = "SELECT COUNT(*) as cnt FROM operation_reports WHERE report_type = ?";
     if ($onlyActive) {
-        $sql .= " AND is_active = 1";
+        $sql .= " AND is_active = 1 AND NOT (TRIM(title) = 'ทดสอบ' AND (COALESCE(content,'') LIKE '%ดหดกหด%' OR COALESCE(result_summary,'') LIKE '%ดหดกหด%'))";
     }
     $stmt = $db->prepare($sql);
     $stmt->execute([$type]);

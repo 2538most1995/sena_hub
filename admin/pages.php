@@ -3,6 +3,7 @@
  * Admin - จัดการหน้าเว็บไซต์
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 requireLogin();
 require_once __DIR__.'/includes/cms_visual_links.php';
 
@@ -31,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $db->prepare('DELETE FROM homepage_sections WHERE page_id = ?')->execute([$deleteId]);
                 $db->prepare('DELETE FROM menus WHERE url = ?')->execute(['/page.php?slug=' . $page['slug']]);
                 $db->prepare('DELETE FROM custom_pages WHERE id = ?')->execute([$deleteId]);
+                senaSafeAudit($db, 'page_delete', $deleteId, (string)($page['slug'] ?? ''));
                 $_SESSION['message'] = 'ลบหน้าและ Main Content ของหน้านี้เรียบร้อยแล้ว';
                 $_SESSION['message_type'] = 'success';
             }
@@ -84,10 +86,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $db->prepare('INSERT INTO custom_pages (slug, title, intro_text, sort_order, is_active) VALUES (?, ?, ?, ?, ?)');
         $stmt->execute([$slug, $title, $introText, $sortOrder, $isActive]);
         $pageId = (int)$db->lastInsertId();
+        senaSafeAudit($db, 'page_add', $pageId, $slug);
         $_SESSION['message'] = 'เพิ่มหน้าใหม่เรียบร้อยแล้ว';
     } else {
         $stmt = $db->prepare('UPDATE custom_pages SET slug = ?, title = ?, intro_text = ?, sort_order = ?, is_active = ? WHERE id = ?');
         $stmt->execute([$slug, $title, $introText, $sortOrder, $isActive, $pageId]);
+        senaSafeAudit($db, 'page_edit', $pageId, $slug);
         if ($oldSlug !== '' && $oldSlug !== $slug) {
             $oldUrl = '/page.php?slug=' . $oldSlug;
             $newUrl = '/page.php?slug=' . $slug;

@@ -3,6 +3,7 @@
  * Admin - จัดการเอกสาร/ดาวน์โหลด
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/sena_official_docs_library.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 deleteStoredUploadFile($deleted['file_path']);
             }
             $db->prepare("DELETE FROM downloads WHERE id = ?")->execute([$deleteId]);
+            senaSafeAudit($db, 'download_delete', $deleteId, 'downloads');
             $trashedDrive = !empty($deleted['file_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$deleted['file_url']]) : 0;
             $_SESSION['message'] = 'ลบเอกสารเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
             $_SESSION['message_type'] = 'success';
@@ -148,6 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($_POST['form_action'] === 'add') {
         $stmt = $db->prepare("INSERT INTO downloads (title, description, file_path, file_url, cover_url, file_type, file_size, doc_category, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$title, $description, $file_path, $file_url, $coverUrlVal, $file_type, $file_size, $doc_category, $sort_order, $is_active]);
+        senaSafeAudit($db, 'download_add', (int)$db->lastInsertId(), $title);
         $_SESSION['message'] = 'เพิ่มเอกสารเรียบร้อยแล้ว' . $driveSuffix;
         $_SESSION['message_type'] = 'success';
     } elseif ($_POST['form_action'] === 'edit') {
@@ -156,6 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $oldUrl = (string)($oldStmt->fetchColumn() ?: '');
         $stmt = $db->prepare("UPDATE downloads SET title=?, description=?, file_path=?, file_url=?, cover_url=?, file_type=?, file_size=?, doc_category=?, sort_order=?, is_active=? WHERE id=?");
         $stmt->execute([$title, $description, $file_path, $file_url, $coverUrlVal, $file_type, $file_size, $doc_category, $sort_order, $is_active, $_POST['id']]);
+        senaSafeAudit($db, 'download_edit', intval($_POST['id'] ?? 0), $title);
         $trashedOld = ($oldUrl !== '' && $oldUrl !== $file_url) ? gdriveTrashUrlsIfUnused($db, [$oldUrl]) : 0;
         $_SESSION['message'] = 'แก้ไขเอกสารเรียบร้อยแล้ว' . $driveSuffix . ($trashedOld > 0 ? ' · ย้ายไฟล์เดิมใน Drive ลงถังขยะแล้ว' : '');
         $_SESSION['message_type'] = 'success';
@@ -180,6 +184,10 @@ if ($action === 'edit' && $id) {
 
 $items = [];
 $allCategories = [];
+$listPage = max(1, (int)($_GET['page'] ?? 1));
+$listPerPage = 40;
+$listTotalItems = 0;
+$listTotalPages = 1;
 if ($action === 'list') {
     $allCategories = $db->query("SELECT DISTINCT COALESCE(NULLIF(TRIM(doc_category), ''), 'ทั่วไป') AS c FROM downloads ORDER BY c")->fetchAll(PDO::FETCH_COLUMN);
     $where = [];
@@ -193,7 +201,15 @@ if ($action === 'list') {
         $where[] = "(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
         array_push($params, $like, $like);
     }
-    $sql = "SELECT * FROM downloads" . ($where ? " WHERE " . implode(' AND ', $where) : '') . " ORDER BY sort_order ASC, id DESC";
+    $whereClause = $where ? " WHERE " . implode(' AND ', $where) : '';
+    $countStmt = $db->prepare("SELECT COUNT(*) FROM downloads" . $whereClause);
+    $countStmt->execute($params);
+    $listTotalItems = (int)$countStmt->fetchColumn();
+    $listTotalPages = max(1, (int)ceil($listTotalItems / $listPerPage));
+    $listPage = min($listPage, $listTotalPages);
+    $offset = ($listPage - 1) * $listPerPage;
+
+    $sql = "SELECT * FROM downloads" . $whereClause . " ORDER BY sort_order ASC, id DESC LIMIT {$listPerPage} OFFSET {$offset}";
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $items = $stmt->fetchAll();
@@ -208,7 +224,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <?php if ($action === 'list'): ?>
 <div class="card">
     <div class="card-header" style="flex-wrap:wrap;gap:10px;">
-        <h2>เอกสารทั้งหมด (<?= number_format(count($items)) ?>)</h2>
+        <h2>เอกสารทั้งหมด (<?= number_format($listTotalItems) ?>)</h2>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <form method="GET" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;">
                 <input type="search" name="q" value="<?= e($filterQ) ?>" class="form-control" style="width:230px;min-height:36px;padding:6px 10px;" placeholder="ค้นหาชื่อเอกสาร...">
@@ -230,7 +246,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
     <div class="card-body" style="padding:0;overflow-x:auto;">
         <table class="data-table">
             <thead><tr><th style="width:88px">ลาก</th><th>ชื่อเอกสาร</th><th>หมวดหมู่</th><th>ประเภท</th><th>แหล่งไฟล์</th><th>ลำดับ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
-            <tbody<?= ($filterCat === '' && $filterQ === '') ? ' data-sortable-list data-sortable-entity="downloads" data-sortable-mode="flat"' : '' ?>>
+            <tbody<?= ($filterCat === '' && $filterQ === '' && $listTotalPages <= 1) ? ' data-sortable-list data-sortable-entity="downloads" data-sortable-mode="flat"' : '' ?>>
                 <?php foreach ($items as $i => $n): ?>
                 <?php
                     $sourceType = getDownloadSourceType($n);
@@ -238,7 +254,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     $adminCover = senaResolveDocumentCoverUrls($n, 120, 400)['thumb'];
                 ?>
                 <tr data-sortable-id="<?= (int)$n['id'] ?>">
-                    <td data-sequence-cell><span class="drag-handle"><i data-lucide="grip-vertical" style="width:16px;height:16px"></i><?= $i+1 ?></span></td>
+                    <td data-sequence-cell><span class="drag-handle"><i data-lucide="grip-vertical" style="width:16px;height:16px"></i><?= (($listPage - 1) * $listPerPage) + $i + 1 ?></span></td>
                     <td>
                         <div style="display:flex;align-items:center;gap:10px;">
                             <?php if ($adminCover !== ''): ?>
@@ -279,6 +295,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
             </tbody>
         </table>
     </div>
+    <?php renderAdminPagination($listPage, $listTotalPages, $listTotalItems, ['cat' => $filterCat, 'q' => $filterQ]); ?>
 </div>
 <?php else: ?>
 <div class="card">

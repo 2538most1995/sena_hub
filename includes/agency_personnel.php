@@ -474,27 +474,29 @@ function ensureAgencyPersonnelTable(PDO $db): void {
     static $ready = false;
     if ($ready) return;
 
-    $db->exec("CREATE TABLE IF NOT EXISTS agency_personnel (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tier VARCHAR(32) NOT NULL DEFAULT 'employee',
-        full_name VARCHAR(255) NOT NULL,
-        position VARCHAR(255) NOT NULL DEFAULT '',
-        subdistrict VARCHAR(255) NOT NULL DEFAULT '',
-        study_group VARCHAR(255) NOT NULL DEFAULT '',
-        phone VARCHAR(60) NOT NULL DEFAULT '',
-        email VARCHAR(180) NOT NULL DEFAULT '',
-        image VARCHAR(255) NOT NULL DEFAULT '',
-        image_position_x INT NOT NULL DEFAULT 50,
-        image_position_y INT NOT NULL DEFAULT 15,
-        image_zoom INT NOT NULL DEFAULT 100,
-        image_fit VARCHAR(16) NOT NULL DEFAULT 'cover',
-        sort_order INT NOT NULL DEFAULT 0,
-        is_active TINYINT(1) NOT NULL DEFAULT 1,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_tier_sort (tier, sort_order, id),
-        INDEX idx_active (is_active)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if (!function_exists('cmsTableExists') || !cmsTableExists($db, 'agency_personnel')) {
+        $db->exec("CREATE TABLE IF NOT EXISTS agency_personnel (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tier VARCHAR(32) NOT NULL DEFAULT 'employee',
+            full_name VARCHAR(255) NOT NULL,
+            position VARCHAR(255) NOT NULL DEFAULT '',
+            subdistrict VARCHAR(255) NOT NULL DEFAULT '',
+            study_group VARCHAR(255) NOT NULL DEFAULT '',
+            phone VARCHAR(60) NOT NULL DEFAULT '',
+            email VARCHAR(180) NOT NULL DEFAULT '',
+            image VARCHAR(255) NOT NULL DEFAULT '',
+            image_position_x INT NOT NULL DEFAULT 50,
+            image_position_y INT NOT NULL DEFAULT 15,
+            image_zoom INT NOT NULL DEFAULT 100,
+            image_fit VARCHAR(16) NOT NULL DEFAULT 'cover',
+            sort_order INT NOT NULL DEFAULT 0,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_tier_sort (tier, sort_order, id),
+            INDEX idx_active (is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
 
     $count = (int)$db->query("SELECT COUNT(*) FROM agency_personnel")->fetchColumn();
     if ($count === 0) {

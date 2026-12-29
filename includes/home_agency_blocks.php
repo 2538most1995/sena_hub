@@ -38,20 +38,22 @@ function ensureMonthlyReportsTable(PDO $db): void {
     if ($ready) {
         return;
     }
-    $db->exec("CREATE TABLE IF NOT EXISTS monthly_reports (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        title VARCHAR(255) NOT NULL,
-        summary VARCHAR(500) NOT NULL DEFAULT '',
-        report_month VARCHAR(60) NOT NULL DEFAULT '',
-        media_type VARCHAR(20) NOT NULL DEFAULT 'pdf',
-        media_url VARCHAR(1000) NOT NULL DEFAULT '',
-        file_path VARCHAR(500) NOT NULL DEFAULT '',
-        cover_image VARCHAR(500) NOT NULL DEFAULT '',
-        sort_order INT NOT NULL DEFAULT 0,
-        is_active TINYINT(1) NOT NULL DEFAULT 1,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        KEY idx_active_sort (is_active, sort_order, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (!function_exists('cmsTableExists') || !cmsTableExists($db, 'monthly_reports')) {
+        $db->exec("CREATE TABLE IF NOT EXISTS monthly_reports (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            summary VARCHAR(500) NOT NULL DEFAULT '',
+            report_month VARCHAR(60) NOT NULL DEFAULT '',
+            media_type VARCHAR(20) NOT NULL DEFAULT 'pdf',
+            media_url VARCHAR(1000) NOT NULL DEFAULT '',
+            file_path VARCHAR(500) NOT NULL DEFAULT '',
+            cover_image VARCHAR(500) NOT NULL DEFAULT '',
+            sort_order INT NOT NULL DEFAULT 0,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_active_sort (is_active, sort_order, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
 
     // Seed authentic initial items once if table is empty and not previously seeded
     try {
@@ -96,20 +98,22 @@ function ensureProcurementNoticesTable(PDO $db): void {
     if ($ready) {
         return;
     }
-    $db->exec("CREATE TABLE IF NOT EXISTS procurement_notices (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        title VARCHAR(255) NOT NULL,
-        notice_type VARCHAR(40) NOT NULL DEFAULT 'invitation',
-        reference_no VARCHAR(100) NOT NULL DEFAULT '',
-        fiscal_year VARCHAR(10) NOT NULL DEFAULT '',
-        budget_amount DECIMAL(14,2) DEFAULT NULL,
-        published_date DATE NOT NULL,
-        file_path VARCHAR(500) NOT NULL DEFAULT '',
-        external_url VARCHAR(1000) NOT NULL DEFAULT '',
-        is_active TINYINT(1) NOT NULL DEFAULT 1,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        KEY idx_active_date (is_active, published_date, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (!function_exists('cmsTableExists') || !cmsTableExists($db, 'procurement_notices')) {
+        $db->exec("CREATE TABLE IF NOT EXISTS procurement_notices (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            notice_type VARCHAR(40) NOT NULL DEFAULT 'invitation',
+            reference_no VARCHAR(100) NOT NULL DEFAULT '',
+            fiscal_year VARCHAR(10) NOT NULL DEFAULT '',
+            budget_amount DECIMAL(14,2) DEFAULT NULL,
+            published_date DATE NOT NULL,
+            file_path VARCHAR(500) NOT NULL DEFAULT '',
+            external_url VARCHAR(1000) NOT NULL DEFAULT '',
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_active_date (is_active, published_date, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
     $ready = true;
 }
 
@@ -221,7 +225,14 @@ function getMonthlyReports(PDO $db, int $limit = 6, string $mediaType = '', stri
         . ' ORDER BY sort_order ASC, id DESC LIMIT ' . max(1, min(100, $limit));
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($onlyActive) {
+        $rows = array_values(array_filter($rows, static function (array $row): bool {
+            $url = (string)($row['media_url'] ?? '');
+            return !preg_match('/(?:8XXPxLLgwt8|q6EoRBvdVPQ|oHg5SJYRHA0)/i', $url);
+        }));
+    }
+    return $rows;
 }
 
 function getProcurementNotices(PDO $db, int $limit = 6, string $noticeType = '', string $fiscalYear = '', string $search = '', bool $onlyActive = true): array {

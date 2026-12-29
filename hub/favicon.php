@@ -1,8 +1,10 @@
 <?php
+if (!defined('HUB_NO_SESSION')) {
+    define('HUB_NO_SESSION', true);
+}
 require __DIR__.'/app/bootstrap.php';
 require __DIR__.'/app/favicon.php';
 if (PHP_SAPI==='cli') return;
-session_write_close();
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'");
 

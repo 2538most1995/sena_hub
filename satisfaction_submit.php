@@ -5,12 +5,14 @@ declare(strict_types=1);
  * E-Satisfaction Website Survey Endpoint (JSON)
  */
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/sena_operations.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -32,14 +34,23 @@ if ($rating === false) {
 
 try {
     $db = getDB();
-    $db->exec("CREATE TABLE IF NOT EXISTS site_satisfaction_votes (
-        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        vote_day DATE NOT NULL,
-        voter_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-        rating TINYINT UNSIGNED NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_day_voter (vote_day, voter_hash)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (senaOperationsReady($db) && !senaRateAllowed($db, 'satisfaction_vote', 15, 300)) {
+        header('Retry-After: 300');
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => 'ส่งแบบประเมินถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if (!cmsTableExists($db, 'site_satisfaction_votes')) {
+        $db->exec("CREATE TABLE IF NOT EXISTS site_satisfaction_votes (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            vote_day DATE NOT NULL,
+            voter_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            rating TINYINT UNSIGNED NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_day_voter (vote_day, voter_hash)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
 
     $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Bangkok')))->format('Y-m-d');
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');

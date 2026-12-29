@@ -64,23 +64,25 @@ function ensureAgencyCalendarTable(PDO $db): void {
         return;
     }
 
-    $db->exec("CREATE TABLE IF NOT EXISTS agency_calendar_events (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        title VARCHAR(255) NOT NULL,
-        category VARCHAR(40) NOT NULL DEFAULT 'other',
-        start_date DATE NOT NULL,
-        end_date DATE NOT NULL,
-        start_time VARCHAR(10) NOT NULL DEFAULT '',
-        end_time VARCHAR(10) NOT NULL DEFAULT '',
-        location VARCHAR(255) NOT NULL DEFAULT '',
-        description TEXT NULL,
-        url VARCHAR(1000) NOT NULL DEFAULT '',
-        is_active TINYINT(1) NOT NULL DEFAULT 1,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        KEY idx_dates (start_date, end_date),
-        KEY idx_category_active (category, is_active)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if (!function_exists('cmsTableExists') || !cmsTableExists($db, 'agency_calendar_events')) {
+        $db->exec("CREATE TABLE IF NOT EXISTS agency_calendar_events (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            category VARCHAR(40) NOT NULL DEFAULT 'other',
+            start_date DATE NOT NULL,
+            end_date DATE NOT NULL,
+            start_time VARCHAR(10) NOT NULL DEFAULT '',
+            end_time VARCHAR(10) NOT NULL DEFAULT '',
+            location VARCHAR(255) NOT NULL DEFAULT '',
+            description TEXT NULL,
+            url VARCHAR(1000) NOT NULL DEFAULT '',
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_dates (start_date, end_date),
+            KEY idx_category_active (category, is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
 
     try {
         // Initialize default school code once if missing
@@ -200,16 +202,23 @@ function agencyCalendarVerifySchoolCode(PDO $db, string $input): array {
         return ['ok' => false, 'message' => 'ผู้ดูแลระบบยังไม่ได้เปิดใช้งานการแก้ไขด้วยรหัสสถานศึกษา'];
     }
 
+    require_once __DIR__ . '/sena_operations.php';
     $now = time();
     $lockUntil = (int)($_SESSION['sena_cal_code_lock_until'] ?? 0);
     if ($lockUntil > $now) {
         $waitMin = max(1, (int)ceil(($lockUntil - $now) / 60));
-        return ['ok' => false, 'message' => "กรอกรหัสสถานศึกษาผิดเกินกำหนด กรุณารออีกประมาณ {$waitMin} นาที"];
+        return ['ok' => false, 'rate_limited' => true, 'message' => "กรอกรหัสสถานศึกษาผิดเกินกำหนด กรุณารออีกประมาณ {$waitMin} นาที"];
     }
 
     $entered = trim($input);
     if ($entered === '') {
         return ['ok' => false, 'message' => 'กรุณากรอกรหัสสถานศึกษา'];
+    }
+
+    // Persistent IP-based rate limit (survives cleared cookies / multi-worker)
+    $useDbRate = senaOperationsReady($db);
+    if ($useDbRate && !senaRateAllowed($db, 'cal_school_code_try', 12, 300)) {
+        return ['ok' => false, 'rate_limited' => true, 'message' => 'กรอกรหัสสถานศึกษาหลายครั้งเกินกำหนด กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง'];
     }
 
     if (hash_equals($expected, $entered)) {
@@ -219,12 +228,17 @@ function agencyCalendarVerifySchoolCode(PDO $db, string $input): array {
         return ['ok' => true, 'unlocked' => true, 'message' => 'ยืนยันรหัสสถานศึกษาเรียบร้อย พร้อมเพิ่มและแก้ไขกิจกรรมได้ทันที'];
     }
 
+    if ($useDbRate && !senaRateAllowed($db, 'cal_school_code_fail', 8, 300)) {
+        $_SESSION['sena_cal_code_lock_until'] = $now + 300;
+        return ['ok' => false, 'rate_limited' => true, 'message' => 'รหัสสถานศึกษาไม่ถูกต้องหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง'];
+    }
+
     $fails = (int)($_SESSION['sena_cal_code_fails'] ?? 0) + 1;
     $_SESSION['sena_cal_code_fails'] = $fails;
     if ($fails >= 5) {
         $_SESSION['sena_cal_code_lock_until'] = $now + 300;
         $_SESSION['sena_cal_code_fails'] = 0;
-        return ['ok' => false, 'message' => 'รหัสสถานศึกษาไม่ถูกต้องหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง'];
+        return ['ok' => false, 'rate_limited' => true, 'message' => 'รหัสสถานศึกษาไม่ถูกต้องหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง'];
     }
 
     return ['ok' => false, 'message' => 'รหัสสถานศึกษาไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'];

@@ -12,6 +12,9 @@ if (!$id) {
 }
 
 $report = getOperationReportById($id);
+if ($report && trim((string)($report['title'] ?? '')) === 'ทดสอบ' && str_contains((string)($report['content'] ?? '') . (string)($report['result_summary'] ?? ''), 'ดหดกหด')) {
+    $report = null;
+}
 
 if (!$report) {
     header('HTTP/1.0 404 Not Found');

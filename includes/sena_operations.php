@@ -10,6 +10,50 @@ function senaAudit(PDO $db, string $event, ?int $subject = null, string $detail 
     $write->execute([(int)($_SESSION['admin_id'] ?? 0), $event, $subject, $detail]);
 }
 
+function senaSafeAudit(PDO $db, string $event, ?int $subject = null, string $detail = ''): void {
+    try {
+        if (!senaOperationsReady($db)) {
+            return;
+        }
+        senaAudit(
+            $db,
+            mb_substr(trim($event), 0, 48, 'UTF-8'),
+            $subject,
+            mb_substr(trim($detail), 0, 255, 'UTF-8')
+        );
+    } catch (Throwable $e) {
+        error_log('SENA audit log skipped: ' . $e->getMessage());
+    }
+}
+
+function renderAdminPagination(int $page, int $totalPages, int $totalItems, array $queryParams = []): void {
+    if ($totalPages <= 1) {
+        return;
+    }
+    $buildHref = static function (int $targetPage) use ($queryParams): string {
+        $params = array_filter($queryParams, static fn($v) => $v !== '' && $v !== null);
+        $params['page'] = $targetPage;
+        return '?' . http_build_query($params);
+    };
+    $start = max(1, $page - 2);
+    $end = min($totalPages, $page + 2);
+    echo '<nav class="admin-pagination" aria-label="การแบ่งหน้าตาราง" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 18px;border-top:1px solid #e2e8f0;font-size:.86rem;">';
+    echo '<span style="color:#475569;">หน้า ' . number_format($page) . ' จาก ' . number_format($totalPages) . ' (ทั้งหมด ' . number_format($totalItems) . ' รายการ)</span>';
+    echo '<div style="display:flex;gap:6px;flex-wrap:wrap;">';
+    if ($page > 1) {
+        echo '<a class="btn btn-sm btn-outline" href="' . e($buildHref($page - 1)) . '">&laquo; ก่อนหน้า</a>';
+    }
+    for ($p = $start; $p <= $end; $p++) {
+        $cls = $p === $page ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+        $aria = $p === $page ? ' aria-current="page"' : '';
+        echo '<a class="' . $cls . '" href="' . e($buildHref($p)) . '"' . $aria . '>' . $p . '</a>';
+    }
+    if ($page < $totalPages) {
+        echo '<a class="btn btn-sm btn-outline" href="' . e($buildHref($page + 1)) . '">ถัดไป &raquo;</a>';
+    }
+    echo '</div></nav>';
+}
+
 /** Fixed-window rate limit backed by MySQL, shared by all PHP workers. */
 function senaRateAllowed(PDO $db, string $scope, int $limit, int $seconds): bool {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';

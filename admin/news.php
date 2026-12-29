@@ -3,6 +3,7 @@
  * Admin - จัดการข่าวประชาสัมพันธ์
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
 
@@ -46,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $deleted = $stmt->rowCount() === 1;
         $trashedDrive = 0;
         if ($deleted && $targetRow) {
+            senaSafeAudit($db, 'news_delete', $postedId, (string)($targetRow['title'] ?? ''));
             if (!empty($targetRow['image']) && !gdriveIsUrl((string)$targetRow['image'])) {
                 deleteStoredUploadFile((string)$targetRow['image']);
             }
@@ -138,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'add') {
                 $stmt = $db->prepare('INSERT INTO news (title, content, excerpt, image, category_id, is_pinned, is_active, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
                 $stmt->execute(array_merge($values, [$_SESSION['admin_id']]));
+                senaSafeAudit($db, 'news_add', (int)$db->lastInsertId(), $title);
                 $trashedOld = 0;
             } else {
                 $oldDriveCandidates = array_merge(
@@ -146,6 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $stmt = $db->prepare('UPDATE news SET title = ?, content = ?, excerpt = ?, image = ?, category_id = ?, is_pinned = ?, is_active = ? WHERE id = ?');
                 $stmt->execute(array_merge($values, [$postedId]));
+                senaSafeAudit($db, 'news_edit', $postedId, $title);
                 if ($existingImage !== '' && $existingImage !== $image && !gdriveIsUrl($existingImage)) {
                     deleteStoredUploadFile($existingImage);
                 }
@@ -172,6 +176,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'category_id' => $categoryId, 'is_pinned' => $isPinned, 'is_active' => $isActive];
 }
 
+$listPage = max(1, (int)($_GET['page'] ?? 1));
+$listPerPage = 40;
+$listTotalItems = 0;
+$listTotalPages = 1;
 if ($action === 'list') {
     $query = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
     $status = $_GET['status'] ?? '';
@@ -188,7 +196,14 @@ if ($action === 'list') {
         $params[] = $status === 'published' ? 1 : 0;
     }
     $where = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
-    $stmt = $db->prepare("SELECT n.*, c.name AS category_name FROM news n LEFT JOIN categories c ON n.category_id = c.id $where ORDER BY n.created_at DESC, n.id DESC");
+    $countStmt = $db->prepare("SELECT COUNT(*) FROM news n $where");
+    $countStmt->execute($params);
+    $listTotalItems = (int)$countStmt->fetchColumn();
+    $listTotalPages = max(1, (int)ceil($listTotalItems / $listPerPage));
+    $listPage = min($listPage, $listTotalPages);
+    $offset = ($listPage - 1) * $listPerPage;
+
+    $stmt = $db->prepare("SELECT n.*, c.name AS category_name FROM news n LEFT JOIN categories c ON n.category_id = c.id $where ORDER BY n.created_at DESC, n.id DESC LIMIT {$listPerPage} OFFSET {$offset}");
     $stmt->execute($params);
     $items = $stmt->fetchAll();
 }
@@ -204,7 +219,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
 <?php if ($action === 'list'): ?>
 <div class="card workspace-news-list">
     <div class="card-header">
-        <h2>ข่าวบนเว็บไซต์ <small>(<?= count($items) ?>)</small></h2>
+        <h2>ข่าวบนเว็บไซต์ <small>(<?= number_format($listTotalItems) ?>)</small></h2>
         <div class="workspace-news-heading-actions">
             <a href="<?= e(buildAppUrl('admin/gdrive_storage.php')) ?>" class="btn btn-outline"><i data-lucide="cloud-upload" aria-hidden="true"></i> คลัง Google Drive</a>
             <a href="<?= e(buildAppUrl('admin/news_layout.php')) ?>" class="btn btn-outline">รูปแบบข่าวหน้าแรก</a>
@@ -254,6 +269,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 </li>
             <?php endforeach; ?>
         </ul>
+        <?php renderAdminPagination($listPage, $listTotalPages, $listTotalItems, ['q' => $query, 'status' => $status]); ?>
     <?php else: ?>
         <p class="card-body"><?= $query !== '' || $status !== '' ? 'ไม่พบข่าวตามตัวกรอง' : 'ยังไม่มีข่าว' ?></p>
     <?php endif; ?>

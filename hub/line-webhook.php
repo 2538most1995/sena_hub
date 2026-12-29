@@ -104,4 +104,16 @@ foreach ($data['events'] as $event) {
     }
     rewind($lock); fwrite($lock, 'sent'); fflush($lock); fclose($lock);
 }
+if (is_dir($cache) && random_int(1, 50) === 1) {
+    $cutoff = time() - 604800;
+    $pruned = 0;
+    foreach (@scandir($cache) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..') continue;
+        $full = $cache.'/'.$entry;
+        if (is_file($full) && (int)@filemtime($full) < $cutoff) {
+            @unlink($full);
+            if (++$pruned >= 200) break;
+        }
+    }
+}
 sena_line_finish(200);

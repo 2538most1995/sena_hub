@@ -32,6 +32,18 @@ if ($popupImageRel !== '' && preg_match('/\.(png|jpe?g)$/i', $popupImageRel)) {
     }
 }
 $popupImageUrl = $popupImageRel !== '' ? BASE_URL . '/' . $popupImageRel : '';
+$popupImgWidth = 0;
+$popupImgHeight = 0;
+if ($popupEnabled && $popupImageRel !== '') {
+    $popupLocalFile = __DIR__ . '/../' . $popupImageRel;
+    if (is_file($popupLocalFile)) {
+        $popupDim = @getimagesize($popupLocalFile);
+        if (is_array($popupDim) && !empty($popupDim[0]) && !empty($popupDim[1])) {
+            $popupImgWidth = (int)$popupDim[0];
+            $popupImgHeight = (int)$popupDim[1];
+        }
+    }
+}
 $popupSignature = md5($popupImage . '|' . $popupWidthDesktop . '|' . $popupHeightDesktop . '|' . $popupWidthTablet . '|' . $popupHeightTablet . '|' . $popupWidthMobile . '|' . $popupHeightMobile . '|' . $popupMobileMode);
 $satSummary = ['total' => 0, 'average' => 0.0];
 try {
@@ -497,7 +509,7 @@ try {
             <button type="button" class="first-visit-popup-close" id="firstVisitPopupClose" aria-label="ปิดป๊อปอัป">
                 <i data-lucide="x" style="width:18px;height:18px"></i>
             </button>
-            <img data-popup-src="<?= e($popupImageUrl) ?>" alt="ประกาศสำคัญ" class="first-visit-popup-image" decoding="async">
+            <img data-popup-src="<?= e($popupImageUrl) ?>"<?= ($popupImgWidth > 0 && $popupImgHeight > 0) ? ' width="' . $popupImgWidth . '" height="' . $popupImgHeight . '"' : '' ?> alt="ประกาศสำคัญ" class="first-visit-popup-image" decoding="async">
         </div>
     </div>
     <?php endif; ?>

@@ -3134,6 +3134,9 @@ body.mobile-nav-open {
 }
 
 .proc-more-all-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
     font-size: 0.82rem;
     font-weight: 700;
     color: #5b21b6;
@@ -3594,7 +3597,7 @@ body.mobile-nav-open {
 .sena-cal-view-btn {
     border: 0;
     background: transparent;
-    color: #64748b;
+    color: #334155;
     font-size: 0.76rem;
     font-weight: 600;
     padding: 5px 10px;
@@ -3907,7 +3910,7 @@ body.mobile-nav-open {
 }
 
 .sena-cal-day-head.is-muted .sena-cal-day-num {
-    color: #cbd5e1;
+    color: #64748b;
 }
 
 .sena-cal-day-head.is-sun:not(.is-muted) .sena-cal-day-num,
@@ -3928,7 +3931,7 @@ body.mobile-nav-open {
 .sena-cal-holiday-dot-label {
     font-size: 0.62rem;
     font-weight: 600;
-    color: #dc2626;
+    color: #991b1b;
     background: #fee2e2;
     border-radius: 999px;
     padding: 1px 5px;
@@ -9581,6 +9584,7 @@ body.site-theme-yellow :is(
     .nav-menu-mobile,
     .site-settings-panel,
     .nav-search-panel,
+    .citizen-search-pill,
     .sena-ticker,
     .sena-cookie-banner,
     .footer,
@@ -9607,6 +9611,8 @@ body.site-theme-yellow :is(
     .subdistrict-actions a.is-phone,
     .subdistrict-actions a.is-map,
     .subdistrict-actions a.is-facebook,
+    .sena-cal-toolbar,
+    .sena-cal-view-switch,
     .sena-cal-weekdays,
     .sena-cal-weeks,
     .sena-cal-day-col,
@@ -9615,14 +9621,25 @@ body.site-theme-yellow :is(
     .sena-cal-agenda-item,
     .sena-cal-agenda-date,
     .sena-cal-cat-pill,
+    .sena-cal-pill,
+    .sena-cal-util-btn,
     .sena-cal-popover,
     .sena-cal-nav-btn,
     .sena-cal-today-btn,
     .sena-cal-view-btn,
     .sena-ql-toggle-btn,
     .sena-ticker-toggle,
+    .see-all-btn a,
+    .smc-r-header-link,
+    .smc-sidebar-template .sidebar-link-btn,
+    .smc-sidebar-template[data-sidebar-template] .sidebar-link-btn,
+    .sidebar-link-btn,
+    .sidebar-nav-item,
+    .smc-sidebar-category,
     .support-widget-trigger,
+    #supportWidgetTrigger,
     .support-widget-mobile-fab,
+    #supportWidgetMobileFab,
     .back-to-top
 ) {
     background: #0b0b0b !important;
@@ -9635,6 +9652,9 @@ body.site-theme-yellow :is(
     .top-bar a,
     .top-bar span,
     .top-bar button,
+    .navbar-brand,
+    .citizen-search-pill,
+    .citizen-search-pill span,
     .nav-menu a,
     .nav-dropdown-toggle,
     .nav-dropdown-menu a,
@@ -9643,6 +9663,13 @@ body.site-theme-yellow :is(
     .mobile-menu-btn,
     .sena-ticker a.ticker-link,
     .sena-satisfaction-copy h2,
+    .see-all-btn a,
+    .smc-r-header-link,
+    .smc-sidebar-template .sidebar-link-btn,
+    .smc-sidebar-template .sidebar-link-btn span,
+    .sidebar-link-btn,
+    .sidebar-link-btn span,
+    .sidebar-nav-item,
     .footer,
     .footer a,
     .footer p,
@@ -9665,6 +9692,7 @@ body.site-theme-yellow :is(
     .subdistrict-teacher-name strong,
     .subdistrict-teacher-name span,
     .subdistrict-email-link,
+    .sena-cal-month-label,
     .sena-cal-weekdays span,
     .sena-cal-day-num,
     .sena-cal-agenda-name,
@@ -9676,6 +9704,24 @@ body.site-theme-yellow :is(
     .sena-cookie-copy a
 ) {
     color: #ffe84d !important;
+}
+
+body.site-theme-yellow .topbar-a11y-swatch.is-normal {
+    background: #ffffff !important;
+    color: #050505 !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow .topbar-a11y-swatch.is-bw {
+    background: #0b0b0b !important;
+    color: #ffffff !important;
+    border-color: #ffd400 !important;
+}
+
+body.site-theme-yellow .topbar-a11y-swatch.is-yellow {
+    background: #ffd400 !important;
+    color: #050505 !important;
+    border-color: #ffd400 !important;
 }
 
 body.site-theme-yellow :is(
@@ -9699,9 +9745,14 @@ body.site-theme-yellow :is(
 
 body.site-theme-yellow :is(
     .support-widget-trigger,
+    #supportWidgetTrigger,
     .support-widget-mobile-fab,
+    #supportWidgetMobileFab,
     .back-to-top
 ) {
+    background: #0b0b0b !important;
+    background-image: none !important;
+    color: #ffe84d !important;
     border: 2px solid #ffd400 !important;
     box-shadow: 0 0 0 2px #050505 !important;
 }
@@ -9714,6 +9765,40 @@ body.site-theme-yellow .sena-cookie-btn.is-ghost {
 
 body.site-theme-yellow .sena-cal-day-col.is-selected {
     box-shadow: inset 0 0 0 2px #ffd400 !important;
+}
+
+/* Mobile Touch Targets (>= 24x24px) & Thai Micro-Text Floor (>= 12px) (FE-005 / FE-006) */
+.smc-r-header-link,
+.see-all-btn a {
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.proc-item h3 a {
+    display: inline-block;
+    min-height: 26px;
+    line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+    .news-cat-tag,
+    .sena-cal-today-btn,
+    .sena-cal-view-btn,
+    .sena-cal-util-btn,
+    .sena-cal-pill,
+    .sena-cal-holiday-dot-label,
+    .subdistrict-unit-badge,
+    .subdistrict-code,
+    .subdistrict-teacher-label,
+    .subdistrict-teacher-name span,
+    .footer-visitor-text,
+    .mrep-type-pill,
+    .mrep-month-tag,
+    .proc-badge {
+        font-size: max(0.75rem, 12px) !important;
+        line-height: 1.35;
+    }
 }
 
 /* Reduced Motion Respect (FE-011) */

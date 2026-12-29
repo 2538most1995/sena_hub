@@ -14,7 +14,12 @@ header('Content-Type: application/json; charset=UTF-8');
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
+if (!defined('SENA_NO_SESSION')) {
+    define('SENA_NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/sena_official_docs_library.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
@@ -28,6 +33,7 @@ function aiPubJson(array $payload, int $status = 200): never {
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
     aiPubJson(['ok' => false, 'error' => 'Method not allowed (POST required)'], 405);
 }
 
@@ -80,10 +86,17 @@ if (!empty($_SERVER['HTTP_X_SENA_API_KEY'])) {
 }
 
 if ($providedToken === '' || !hash_equals($aiCfg['token'], $providedToken)) {
+    if (senaOperationsReady($db) && !senaRateAllowed($db, 'ai_publish_auth_fail', 15, 300)) {
+        header('Retry-After: 300');
+        aiPubJson(['ok' => false, 'error' => 'มีการส่งคำขอรับรองตัวตนผิดพลาดหลายครั้ง กรุณารอสักครู่แล้วลองใหม่'], 429);
+    }
     aiPubJson(['ok' => false, 'error' => 'API Token ไม่ถูกต้องหรือไม่ได้ระบุ (X-Sena-Api-Key)'], 401);
 }
 
 $action = trim((string)($data['action'] ?? 'ping'));
+if (!in_array($action, ['ping', 'list_categories', 'list_items'], true)) {
+    senaSafeAudit($db, 'ai_' . $action, null, 'api/ai_publish.php');
+}
 
 // Helper: clean Google Drive ID validator & URL builder
 $resolveDriveViewUrl = static function (array $input, string $idKey = 'drive_file_id', string $urlKey = 'file_url'): string {
@@ -1008,5 +1021,5 @@ try {
     aiPubJson(['ok' => false, 'error' => 'ไม่รองรับ action: ' . $action], 400);
 } catch (Throwable $e) {
     error_log('ai_publish.php error: ' . $e->getMessage());
-    aiPubJson(['ok' => false, 'error' => 'เกิดข้อผิดพลาดในระบบ: ' . $e->getMessage()], 500);
+    aiPubJson(['ok' => false, 'error' => 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้งหรือตรวจสอบบันทึกเซิร์ฟเวอร์'], 500);
 }

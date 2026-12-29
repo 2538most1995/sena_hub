@@ -4,7 +4,10 @@
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/agency_calendar.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 requireLogin();
+
+$isAdminRole = ($_SESSION['admin_role'] ?? '') === 'admin';
 
 $adminTitle = 'จัดการปฏิทินงาน (JSON)';
 $adminLoadRichEditor = false;
@@ -33,12 +36,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $formAction = (string)($_POST['form_action'] ?? '');
 
     if ($formAction === 'save_school_code') {
+        if (!$isAdminRole) {
+            http_response_code(403);
+            exit('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่แก้ไขรหัสสถานศึกษาได้');
+        }
         $newCode = trim((string)($_POST['school_code'] ?? ''));
         if ($newCode !== '' && mb_strlen($newCode, 'UTF-8') < 4) {
             $_SESSION['message'] = 'รหัสสถานศึกษาควรมีความยาวอย่างน้อย 4 ตัวอักษร (หรือเว้นว่างเพื่อปิดการแก้ไขหน้าเว็บ)';
             $_SESSION['message_type'] = 'danger';
         } else {
             agencyCalendarSaveSchoolCode($db, $newCode);
+            senaSafeAudit($db, 'calendar_school_code', null, $newCode !== '' ? 'updated' : 'disabled');
             $_SESSION['message'] = $newCode !== ''
                 ? 'บันทึกรหัสสถานศึกษาสำหรับครูแก้ไขปฏิทินหน้าเว็บเรียบร้อยแล้ว'
                 : 'ปิดสิทธิ์การเพิ่ม/แก้ไขปฏิทินหน้าเว็บสำหรับครูเรียบร้อยแล้ว';
@@ -58,6 +66,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($formAction === 'import_json') {
         $mode = ($_POST['import_mode'] ?? 'merge') === 'replace' ? 'replace' : 'merge';
+        if ($mode === 'replace' && !$isAdminRole) {
+            http_response_code(403);
+            exit('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ใช้โหมดแทนที่ข้อมูลปฏิทินทั้งหมดได้');
+        }
         $jsonRaw = '';
         if (!empty($_FILES['json_file']['tmp_name']) && is_uploaded_file($_FILES['json_file']['tmp_name'])) {
             $jsonRaw = (string)file_get_contents($_FILES['json_file']['tmp_name']);
@@ -65,6 +77,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $jsonRaw = (string)$_POST['json_payload'];
         }
         $res = agencyCalendarImportJson($db, $jsonRaw, $mode);
+        if (!empty($res['ok'])) {
+            senaSafeAudit($db, 'calendar_import', null, 'mode=' . $mode);
+        }
         $_SESSION['message'] = $res['message'];
         $_SESSION['message_type'] = !empty($res['ok']) ? 'success' : 'danger';
         header('Location: ' . BASE_URL . '/admin/calendar.php');
@@ -75,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $delId = (int)($_POST['id'] ?? 0);
         if ($delId > 0) {
             $db->prepare('DELETE FROM agency_calendar_events WHERE id = ?')->execute([$delId]);
+            senaSafeAudit($db, 'calendar_delete', $delId, 'event');
             $_SESSION['message'] = 'ลบกิจกรรมออกจากปฏิทินเรียบร้อยแล้ว';
             $_SESSION['message_type'] = 'success';
         }
@@ -188,6 +204,7 @@ include __DIR__ . '/includes/admin_sidebar.php';
         </form>
     </div>
     <div class="card-body">
+        <?php if ($isAdminRole): ?>
         <form method="POST" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <input type="hidden" name="form_action" value="save_school_code">
@@ -199,6 +216,11 @@ include __DIR__ . '/includes/admin_sidebar.php';
                 <i data-lucide="key-round" style="width:14px;height:14px"></i> บันทึกรหัสสถานศึกษา
             </button>
         </form>
+        <?php else: ?>
+        <p style="margin:0;font-size:.86rem;color:#64748b;">
+            สถานะการแก้ไขด้วยรหัสสถานศึกษา: <strong><?= $schoolCode !== '' ? 'เปิดใช้งาน' : 'ปิดใช้งาน' ?></strong> (เฉพาะผู้ดูแลระบบ Admin เท่านั้นที่เปลี่ยนแปลงได้)
+        </p>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -236,7 +258,9 @@ include __DIR__ . '/includes/admin_sidebar.php';
                     <label>โหมดการนำเข้า</label>
                     <select name="import_mode" class="form-control">
                         <option value="merge">เพิ่มกิจกรรมใหม่ / อัปเดตรายการที่ตรงกัน (เก็บของเดิมไว้)</option>
+                        <?php if ($isAdminRole): ?>
                         <option value="replace">แทนที่ข้อมูลปฏิทินทั้งหมดด้วยไฟล์ JSON นี้</option>
+                        <?php endif; ?>
                     </select>
                 </div>
             </div>

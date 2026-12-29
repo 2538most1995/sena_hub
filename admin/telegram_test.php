@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
-requireLogin();
+requireAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     jsonResponse([
         'success' => false,
         'message' => 'Method not allowed',

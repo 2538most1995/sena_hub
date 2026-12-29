@@ -12,6 +12,7 @@ if (isReportTeacher()) {
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
     jsonResponse([
         'message' => 'คำขอไม่ถูกต้อง',
     ], 405);

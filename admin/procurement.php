@@ -3,6 +3,7 @@
  * Admin - จัดการประกาศจัดซื้อจัดจ้าง
  */
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/sena_operations.php';
 require_once __DIR__ . '/../includes/home_agency_blocks.php';
 require_once __DIR__ . '/../includes/gdrive_storage.php';
 requireLogin();
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($row) {
                 if (!empty($row['file_path'])) deleteStoredUploadFile($row['file_path']);
                 $db->prepare('DELETE FROM procurement_notices WHERE id = ?')->execute([$delId]);
+                senaSafeAudit($db, 'procurement_delete', $delId, 'procurement_notices');
                 $trashedDrive = !empty($row['external_url']) ? gdriveTrashUrlsIfUnused($db, [(string)$row['external_url']]) : 0;
                 $_SESSION['message'] = 'ลบประกาศจัดซื้อจัดจ้างเรียบร้อยแล้ว' . ($trashedDrive > 0 ? ' (ย้ายไฟล์ใน Google Drive ลงถังขยะแล้ว)' : '');
                 $_SESSION['message_type'] = 'success';
